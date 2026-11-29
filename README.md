@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-11-29 | [tinhifi-writechip-zip-cn-domain-tls-block-2026-11-29.md](tinhifi-writechip-zip-cn-domain-tls-block-2026-11-29.md) | troubleshooting |
 | 2026-11-29 | [opencode-auto-compaction-200k-context-2026-11-29.md](opencode-auto-compaction-200k-context-2026-11-29.md) | how-to |
 | 2026-11-28 | [diskos-audit-25-categories-dev-2f705ac-2026-11-28.md](diskos-audit-25-categories-dev-2f705ac-2026-11-28.md) | build-log |
 | 2026-11-28 | [diskos-flash-dev-82ffa18-2026-11-28.md](diskos-flash-dev-82ffa18-2026-11-28.md) | build-log |
@@ -298,6 +299,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [tinhifi-writechip-zip-cn-domain-tls-block-2026-11-29.md](tinhifi-writechip-zip-cn-domain-tls-block-2026-11-29.md) | tinhifi, ueeshop, cloudflare, tls-handshake, curl, mirror, download, dac-firmware, kt02h20, fedora | 2026-11-29 |
 | [agy-tmux-ssh-file-token-relogin-2026-11-28.md](agy-tmux-ssh-file-token-relogin-2026-11-28.md) | antigravity, agy, tmux, ssh, keyring, oauth, token-storage, fedora, cosmic | 2026-11-28 |
 | [camofox-bundle-cache-sweep-durable-install-2026-11-28.md](camofox-bundle-cache-sweep-durable-install-2026-11-28.md) | camofox, camoufox, home, nixos, systemd, hermes, cache-cleanup, provisioning, opencode, websearch | 2026-11-28 |
 | [camofox-browser-missing-binary-http500-2026-11-28.md](camofox-browser-missing-binary-http500-2026-11-28.md) | camofox, camoufox, mcp, headless-browser, browser-automation, home, nixos, systemd, hermes, health-check | 2026-11-28 |

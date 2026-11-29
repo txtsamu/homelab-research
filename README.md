@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-11-29 | [kt02h20-tinhifi-firmware-onto-ja11-crossflash-2026-11-29.md](kt02h20-tinhifi-firmware-onto-ja11-crossflash-2026-11-29.md) | how-to |
 | 2026-11-29 | [tinhifi-writechip-zip-cn-domain-tls-block-2026-11-29.md](tinhifi-writechip-zip-cn-domain-tls-block-2026-11-29.md) | troubleshooting |
 | 2026-11-29 | [opencode-auto-compaction-200k-context-2026-11-29.md](opencode-auto-compaction-200k-context-2026-11-29.md) | how-to |
 | 2026-11-28 | [diskos-audit-25-categories-dev-2f705ac-2026-11-28.md](diskos-audit-25-categories-dev-2f705ac-2026-11-28.md) | build-log |

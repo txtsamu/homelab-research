@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-11-30 | [fedora-43-to-44-cosmic-upgrade-2026-11-30.md](fedora-43-to-44-cosmic-upgrade-2026-11-30.md) | how-to |
 | 2026-11-30 | [kt02h20-tinhifi-44100-tinyalsa-hang-2026-11-30.md](kt02h20-tinhifi-44100-tinyalsa-hang-2026-11-30.md) | investigation |
 | 2026-11-29 | [kt02h20-tinhifi-firmware-onto-ja11-crossflash-2026-11-29.md](kt02h20-tinhifi-firmware-onto-ja11-crossflash-2026-11-29.md) | how-to |
 | 2026-11-29 | [tinhifi-writechip-zip-cn-domain-tls-block-2026-11-29.md](tinhifi-writechip-zip-cn-domain-tls-block-2026-11-29.md) | troubleshooting |

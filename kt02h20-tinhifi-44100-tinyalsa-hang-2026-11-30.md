@@ -239,6 +239,25 @@ Time per period = 4.990225
 
 A clean 44.1 kHz tone. The dongle was not damaged by the experiment; the TINHIFI firmware was the problem. The V2.1 image boots in UAC 1.0, so it tops out at 96 kHz. The UAC 2.0 personality and its higher rates are a separate switch and were not tested here. Full commands: [[kt02h20-tinhifi-firmware-onto-ja11-crossflash-2026-11-29]], section 7.
 
+## Cleanup on the Disc (2026-11-30)
+
+Removed the test residue from `/usr/data`: `alsa-null.conf`, `alsa-src.conf`, `alsa.probe.conf`, `mq_player.start.log`, `fiio/biling_lrc.lrc`, and the 0-byte `fiio/db/music.db`, `/usr/data/sysconfig.db`, and `/usr/data/fiio/*.db` strays. No bind mounts remained, and `/usr/share/alsa/alsa.conf` is the stock 9,625-byte file with no `pcm.!hw` block.
+
+The player's `SYSCONFIG` was compared field by field with the pre-test boot in `fiio_player.log.0` (2026-11-28 20:10). Only two fields differed:
+
+| Field | Pre-test | During test | After cold boot | Restored |
+|---|---|---|---|---|
+| `AUDIO_VOLUME_SET` | 72 | 120 (23:28) | 98 | **72** |
+| `VOL_MODE` | 1 | 0 (18:45) | 1 | 1 (already) |
+
+`AUDIO_VOLUME_SET` was set back with:
+
+```
+sqlite3 /usr/data/fiio/db/sysconfig.db "update SYSCONFIG set AUDIO_VOLUME_SET=72 where ID=1;"
+```
+
+The value held across two checks 10 seconds apart, and the player logged no errors. The player reads it at boot, so a reboot is needed for the running process to use it. The main `VOLUME` was 55 at cleanup time because the user had lowered it; that was left alone.
+
 ## Gotchas
 
 - **`pcm_params_get_min` is the gate, not `stream0`.** Faking `stream0` only changes the player's `min_rate` log line. tinyalsa asks the kernel directly.

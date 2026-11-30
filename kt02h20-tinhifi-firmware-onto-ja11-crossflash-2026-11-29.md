@@ -2,7 +2,7 @@
 type: how-to
 tags: [kt02h20, ktmicro, fiio, jadeaudio, ja11, tinhifi, crossflash, firmware, ktflash, usb-dac, alsa, fedora, linux, diskos, snowsky-disc, mq_player, 44-1khz]
 created: 2026-11-29
-last_verified: 2026-11-29
+last_verified: 2026-11-30
 status: current
 ---
 
@@ -251,7 +251,58 @@ Then unlock `31b2:2003` with the same `T12345678\0` HID write (`d.open(0x31b2, 0
 ktflash flash-cdc --image "/tmp/opencode/ja11-v22/JadeAudio JA11 Firmware V2.2/Firmware/JadeAudio JA11_V2.2.bin" --execute --yes --expect 2972:0102
 ```
 
-Not executed in this session, so treat it as the documented path rather than a verified one.
+That V2.2 command was not executed on this unit, so treat it as the documented path rather than a verified one.
+
+### V2.1 revert, verified 2026-11-30
+
+The same unlock and write path was run from `31b2:2003` with the official V2.1 image, and it works. The ZIP is at `~/Downloads/JadeAudio JA11 Firmware V2.1.zip` (URL in [[fiio-ja11-stuck-bootloader-recover-wrong-firmware-2026-11-27]]). The `.bin` is 67,312 bytes, sha256 `470ba6c0270efd5885c8e9015c381e6279e6c2299d6795843de12c89c10adfff`.
+
+```
+IMG="/tmp/opencode/ja11-v21/JadeAudio JA11 Firmware V2.1/JadeAudio JA11_V2.1.bin"
+sha256sum "$IMG"
+
+sudo ~/sessions/2026-10-26-iem-dsp-eq/venv/bin/python -I -c "
+import hid
+d = hid.device()
+d.open(0x31b2, 0x2003)
+print('sent', d.write(b'T12345678\x00'))
+"
+sleep 3
+lsusb | grep 8888
+
+ktflash flash-cdc --image "$IMG" --execute --yes --expect 2972:0102
+```
+
+Observed:
+
+```
+sent 10
+Bus 001 Device 022: ID 8888:cdc0 KTMicro 2021-07-15-0000-0000
+...
+UPGRADE FIRMWARE SUCESS — device should re-enumerate to normal mode.
+[reprobe] no recognised device re-enumerated after RESET
+error: no recognised device re-enumerated after RESET
+```
+
+The write succeeded; all 67 packets were acknowledged and STP/RESET returned `ok`. The re-probe failed because it expected `2972:0102`, and V2.1 came back in its UAC 1.0 personality, `2972:0101`. That is a normal JA11 state, not a failed flash:
+
+```
+$ lsusb -v -d 2972:0101 | grep -E "Negotiated speed|bcdDevice|bcdADC|iProduct"
+  Negotiated speed: Full Speed (12Mbps)
+  bcdDevice            2.10
+  iProduct                4 JadeAudio JA11
+        bcdADC               1.00
+
+$ aplay -D hw:3,0 --dump-hw-params /dev/zero
+FORMAT: S16_LE S24_3LE
+CHANNELS: 2
+RATE: [44100 96000]
+
+$ speaker-test -D hw:3,0 -c 2 -r 44100 -t sine -f 1000 -l 1
+Time per period = 4.990225
+```
+
+So V2.1 restores 44.1 kHz on this JA11 and returns the dongle to the `2972:0101` UAC 1.0 state it had before the TINHIFI flash. The 192/384 kHz rates need the UAC 2.0 personality; that switch was not exercised. The whole revert took about a minute: unlock under a second, write 4 seconds, then verification.
 
 ## 8. What it breaks on the Snowsky Disc: every 44.1 kHz song
 
@@ -284,29 +335,31 @@ The decisive comparison is in the player's own log, one day apart:
 2026-11-29 18:50  max_rate = 384000, min_rate = 48000   <- JA11 on TINHIFI 1.0.1
 ```
 
-Same Disc, same player binary, same library. `audio_router_manager` derives `min_rate` from the USB descriptor, so the missing 44.1 family is the whole story. `/proc/asound/card1/stream0` on the Disc shows the same four rates Fedora showed.
+Same Disc, same player binary, same library. `audio_router_manager` derives `min_rate` from the USB descriptor, which is why the log line changes. That is not the playback gate, though: the check goes to the kernel (see the update below). `/proc/asound/card1/stream0` on the Disc shows the same four rates Fedora showed.
 
 The `.dsf` failure is **not** a regression: the JA11 reported `DSD support(DSD64=0 ... DSD512=0)` the day before as well, so that dongle never did native DSD on the Disc.
 
-Fix: revert to FiiO firmware (section 7). diskOS has no resampler it will engage on this output, so keeping the TINHIFI image means only 48/96/192/384 kHz files play.
+**Update 2026-11-30: this is a dead end, not a config gap.** The gate is tinyalsa, not alsa-lib. `mq_player` asks `pcm_params_get_min(params, PCM_PARAM_RATE)` at `0x477c0c`; the kernel answers `48000` on this firmware, so `44100` fails before `pcm_open()` and no `plug`/`alsa.conf`/fake-`stream0` trick can change it. An `LD_PRELOAD` shim that widened the check and resampled 44.1 to 48 kHz did start the track (`pcm_control.c: 390> OK`, `sample_rate=44100`, `[START]` at 23:32:41), and then the Disc stopped logging, dropped off Wi-Fi, and stayed down for 15 hours until a manual power cycle. Full evidence and timeline: [[kt02h20-tinhifi-44100-tinyalsa-hang-2026-11-30]]. Do not retry this on the dongle.
+
+Fix: revert to FiiO firmware (section 7). Keeping the TINHIFI image means only 48/96/192/384 kHz files play; forcing CD-rate through it is unsafe.
 
 ## Gotchas
 
 - **`ktflash probe` does not recognise every PID it can flash.** `2972:0101` and `31b2:2003` both return "no device found". Use `lsusb` as the source of truth and drive `flash-cdc` directly.
 - **`ktflash unlock` is allow-listed to `31b2:0111` and `2972:0102`.** Both the pre-flash (UAC 1.0, `0101`) and post-flash (`2003`) states need the hand-rolled HID write, so keep the `hid` venv around.
 - **The TINHIFI bin is generic-firmware-shaped.** Its version string is `1.0.1`, the same version the generic `31b2:1052` board shipped with, and its bands are flat. There is no TINHIFI tuning curve hidden in the image; whatever TINHIFI "sound" exists comes from the app-side EQ.
-- **44.1 kHz is rejected by the hardware afterwards.** Anything CD-rate gets resampled by PipeWire. If bit-perfect 44.1 matters, this image is the wrong choice.
+- **44.1 kHz is rejected by the hardware afterwards.** On Fedora, anything CD-rate gets resampled by PipeWire. On the Disc it is not resampled: the player refuses it, and forcing it through a shim took the system down ([[kt02h20-tinhifi-44100-tinyalsa-hang-2026-11-30]]). If bit-perfect 44.1 matters, this image is the wrong choice.
 - **The vendor's own logs in `writechip/Log/` do not cover this image.** Their `CHP` replies are `0211LC02` and `0210B02` (KT0211L and KT0210B boards). Only the `KT02H20_TINHIFI.bin` header tells you it is a KT02H20B write.
 - **The erase resets the PEQ sector.** Harmless here because the JA11's bands were already flat, but a tuned curve would have gone.
 - Root is needed for the unlock only (`/dev/hidrawN` is `0600 root:root`); the CDC write half is `root:dialout 0660` and `ktflash` runs as the user.
 
 ## What was not verified
 
-- **Reverting.** The documented V2.2 restore path above was not run on this unit.
+- **Reverting to V2.2.** The V2.2 command above was not run on this unit. The V2.1 revert was run and verified on 2026-11-30 (section 7).
 - **Whether TINHIFI's app/WebEQ recognises the reflashed JA11.** The image declares the TINHIFI VID/PID, which is the point, but the app-side handshake was not exercised.
 - **Mic and inline controls.** Only playback was tested. No mic hardware check on this board.
 - **Long-run stability and actual sound quality.** A 1 kHz tone played clean at 48 kHz for five seconds; nobody listened, and the `0x3B` gain-index change (`0xd` → `0xc`) was not measured on an analyser.
-- **Whether the 44.1 kHz descriptor can be enabled by patching the image.** Not investigated.
+- **Whether the 44.1 kHz descriptor can be enabled by patching the image.** Not attempted. It is the only fix that would satisfy the player's kernel-level check, because the player reads the kernel's minimum rate rather than `stream0`. See [[kt02h20-tinhifi-44100-tinyalsa-hang-2026-11-30]].
 
 ## References
 

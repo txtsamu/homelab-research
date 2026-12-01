@@ -166,6 +166,26 @@ grep -a -c setPreferredMixerAttributes amdex/*.dex                   # 0 in all 
 
 Two independent gates fail: the ROM exposes no bit-perfect port, and Apple Music never requests one. Either one alone is enough to keep the flag false.
 
+### Open-source players that call the bit-perfect API (checked 2026-12-01)
+
+GitHub code search for `setPreferredMixerAttributes` (the only way to turn the flag on) finds these among the maintained open-source players:
+
+| App | Repo | License | Notes |
+|---|---|---|---|
+| Shuttle2 | [timusus/Shuttle2](https://github.com/timusus/Shuttle2) | Apache-2.0 | local files plus Jellyfin/Emby/Plex/Navidrome; its own doc comment admits the track is 16-bit PCM, so 24-bit files are truncated |
+| Booming Music | [mardous/BoomingMusic](https://github.com/mardous/BoomingMusic) | GPL-3.0 | checks `getSupportedMixerAttributes` and calls `setPreferredMixerAttributes` |
+| PixelPlayer OSS | [PixelPlayerHQ/PixelPlayerOSS](https://github.com/PixelPlayerHQ/PixelPlayerOSS) | GPL-3.0 | offline player, on F-Droid |
+| Rhythm | [cromaguy/Rhythm](https://github.com/cromaguy/Rhythm) | GPL-3.0 | local library |
+| ArchiveTune | [rukamori/ArchiveTune](https://github.com/rukamori/ArchiveTune) | GPL-3.0 | local files plus YouTube Music |
+| Mornye | [mornyeapp/Mornye](https://github.com/mornyeapp/Mornye) | LGPL-3.0 | Flutter plus Rust |
+| BitChord | [kushagrasinghx/BitChord](https://github.com/kushagrasinghx/BitChord) | GPL-3.0 | YouTube Music client, advertises "bit-perfect USB exclusive output" |
+
+Source-available but not OSI open source: **Namida** ([namidaco/namida](https://github.com/namidaco/namida), custom EULA). It supports the Android 14 API *and* has its own USB direct path that works on any Android version.
+
+Not supported: **Auxio** still has [issue #1210](https://github.com/OxygenCobalt/Auxio/issues/1210) open (feature request, as of 2026-10-20).
+
+Important for this phone: all the API-based apps above will report "not supported" or fall back to the normal mixer on this ROM, because `grep -ci bit-perfect` in its policy is 0. Only an app that drives the USB DAC itself can reach bit-perfect here: Namida's USB direct access, UAPP, or Poweramp's USB direct mode.
+
 ## Verdict
 
 | Layer | Rate | Correct? |
@@ -254,3 +274,9 @@ So in this state there is **no resampling at all**: 24/192 ALAC -> 192 kHz mixer
 - [AOSP `audio-base.h` format enum](https://android.googlesource.com/platform/system/media/+/refs/heads/main/audio/include/system/audio-base.h) — `AUDIO_FORMAT_PCM_FLOAT = 0x5`, `AUDIO_FORMAT_PCM_32_BIT = 0x3`.
 
 Related: [[android-apple-music-usb-dac-bit-perfect-redmi-10-selene]], [[redmi-note-12-pro-hyperos-duplicate-storage-folders-2026-11-19]], [[bitchord-android-usb-exclusive-mode-uac-driver]].
+
+- [Shuttle2](https://github.com/timusus/Shuttle2) and [BitPerfectOutput.kt](https://github.com/timusus/Shuttle2/blob/main/android/playback/src/main/java/com/simplecityapps/playback/BitPerfectOutput.kt) (Apache-2.0, 16-bit output caveat in its own comment).
+- [BoomingMusic](https://github.com/mardous/BoomingMusic) (GPL-3.0, `getSupportedMixerAttributes` + `setPreferredMixerAttributes`).
+- [PixelPlayer OSS](https://github.com/PixelPlayerHQ/PixelPlayerOSS) (GPL-3.0), [Rhythm](https://github.com/cromaguy/Rhythm) (GPL-3.0), [ArchiveTune](https://github.com/rukamori/ArchiveTune) (GPL-3.0), [Mornye](https://github.com/mornyeapp/Mornye) (LGPL-3.0), [BitChord](https://github.com/kushagrasinghx/BitChord) (GPL-3.0).
+- [Namida](https://github.com/namidaco/namida) (custom EULA, source-available) and its [playback docs](https://docs.namida.app/features/playback/) (Bit-perfect and USB direct access sections).
+- [Auxio issue #1210](https://github.com/OxygenCobalt/Auxio/issues/1210) (bit-perfect request still open).

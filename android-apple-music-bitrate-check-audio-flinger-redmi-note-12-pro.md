@@ -131,6 +131,20 @@ adb -s 192.168.50.3:5555 shell "dumpsys media.audio_policy" | grep -A2 "Wired He
 adb -s 192.168.50.3:5555 logcat -d | grep -iE "SVAudioRendererNative"
 ```
 
+Why `BitPerfect` is false, and what that does not mean:
+
+```bash
+adb -s 192.168.50.3:5555 shell "dumpsys media.audio_policy | grep -ci 'bit-perfect'"   # 0
+adb -s 192.168.50.3:5555 shell "dumpsys media.audio_policy | grep -A1 'Preferred mixer audio configuration:'"  # empty
+```
+
+- `BitPerfect` in the track table is a routing flag, not a quality score. It is true only when AudioFlinger sent the track through a **bit-perfect mix port** (`AUDIO_OUTPUT_FLAG_BIT_PERFECT`), which the app must opt into with `AudioMixerAttributes` / `MIXER_BEHAVIOR_BIT_PERFECT` (Android 14 API).
+- Bit-perfect mode means no mixing, no volume adjustment and no effects: the PCM goes to the HAL as-is. Those are exactly the three things this jack path does (4:1 resample, about -19 dB software gain at the current volume index, MiSound + Dolby DAP).
+- AOSP only defines the feature for **USB** devices, and even there the vendor has to add the flag. This phone's policy contains zero `bit-perfect` strings, so no port on it can ever set the flag, jack or USB.
+- Apple Music never calls `setPreferredMixerAttributes`, so it would read `false` even on a device that had the port.
+
+So `false` is the expected value here, not a second defect. The separate, measured problem is the 192 -> 48 kHz resample.
+
 ## Verdict
 
 | Layer | Rate | Correct? |

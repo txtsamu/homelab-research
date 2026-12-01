@@ -9,7 +9,7 @@ status: current
 # Reorganize `~` into projects/, logs/, and tools/probes/ (fedora home dir)
 
 **Repo/branch:** the moves were made directly in `/home/moo` on the user's fedora workstation. This
-note lives in `~/claude-research` on `master`.
+note lives in `~/homelab-research` on `master`.
 
 **Request:** "ls current dir" → "organize it" → "group those too", with the explicit scope choices
 *root tidy only* and *file them, don't delete*.

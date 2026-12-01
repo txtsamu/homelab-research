@@ -12,7 +12,7 @@ last_verified: 2026-09-13
 
 This doc now describes the **final architecture** first, then the ticket-by-ticket history of how it got there, then the original pre-execution plan (§5 onward) kept for reference. For lessons learned / what to do differently next time, see [[warp-vm-nixos-migration-retrospective]] — that's the "how to do better" doc, this one is "what is true now and how we got here."
 
-All 20 tickets (T1-T20, GitHub issues [#9-#28](https://github.com/txtsamu/claude-research/issues?q=is%3Aissue+9..28) in txtsamu/claude-research) are closed. Each issue's own resolution comment has the exact commands/values for its ticket — this doc summarizes, it doesn't replace them.
+All 20 tickets (T1-T20, GitHub issues [#9-#28](https://github.com/txtsamu/homelab-research/issues?q=is%3Aissue+9..28) in txtsamu/homelab-research) are closed. Each issue's own resolution comment has the exact commands/values for its ticket — this doc summarizes, it doesn't replace them.
 
 ## Final architecture (as of 2026-09-10)
 
@@ -191,9 +191,9 @@ Key decisions made before writing Nix (see §6/§7 below for the research behind
 
 ### 6. Decisions (locked 2026-09-09, before execution)
 
-- **Install method: [`nixos-anywhere` + `disko`](https://github.com/txtsamu/claude-research/issues/2)**, over a manual ISO install or `nixos-infect`.
-- **Secrets: [`agenix`](https://github.com/txtsamu/claude-research/issues/3)**, over sops-nix.
-- **k3s topology: [keep single-node](https://github.com/txtsamu/claude-research/issues/4)**, not a separate HA/topology reconsideration.
+- **Install method: [`nixos-anywhere` + `disko`](https://github.com/txtsamu/homelab-research/issues/2)**, over a manual ISO install or `nixos-infect`.
+- **Secrets: [`agenix`](https://github.com/txtsamu/homelab-research/issues/3)**, over sops-nix.
+- **k3s topology: [keep single-node](https://github.com/txtsamu/homelab-research/issues/4)**, not a separate HA/topology reconsideration.
 
 ### 7. Tooling verification pass (2026-09-09, before execution)
 

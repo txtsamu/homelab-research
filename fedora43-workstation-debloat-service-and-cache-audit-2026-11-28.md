@@ -9,7 +9,7 @@ status: current
 # Fedora 43 workstation debloat audit 2026-11-28: lean RPMs, fat caches
 
 **Repo/branch:** survey and cleanup run directly on the fedora workstation (`fedora`, kernel
-`7.3.5-100.fc43.x86_64`, COSMIC desktop). This note lives in `~/claude-research` on `master`.
+`7.3.5-100.fc43.x86_64`, COSMIC desktop). This note lives in `~/homelab-research` on `master`.
 
 **Request:** "check my current machine if there is things we can debloat". Round 1 scope chosen by
 the user: *safe caches only*. Round 2, same session: explicit approval to also clean podman, drop

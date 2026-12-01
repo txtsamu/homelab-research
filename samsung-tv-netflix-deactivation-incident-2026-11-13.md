@@ -9,7 +9,7 @@ status: current
 # Uninstalling Netflix on the T6500: how a deactivation became an outage, and what fixed it
 
 Target: Samsung `UA43T6500AKXXD` (`20_KANTS2_FHD`, Tizen 5.5), `192.168.50.31`.
-Host: fedora, `192.168.50.20`. Repo `~/claude-research`, branch `master`, commit `2ee000d` at start.
+Host: fedora, `192.168.50.20`. Repo `~/homelab-research`, branch `master`, commit `2ee000d` at start.
 
 Requested: "help me uninstall netflix from my tv". Outcome: Netflix was deactivated, could
 **not** be reactivated with `pkgcmd -A`, the Samsung store reinstall failed with

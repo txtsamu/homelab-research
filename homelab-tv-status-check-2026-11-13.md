@@ -12,7 +12,7 @@ Request: "check claude-research and check my tv status". No config was changed. 
 observed state, plus one new symptom worth knowing: the TV's sdb port accepts TCP but the Tizen sdb
 handshake now fails after the local sdb server restarts.
 
-Repo at the time: `~/claude-research`, branch `master`, commit `966e67d` ("Document user-level Prisma
+Repo at the time: `~/homelab-research`, branch `master`, commit `966e67d` ("Document user-level Prisma
 Access Browser cleanup"), working tree clean, in sync with `origin/master`.
 
 ## 1. claude-research state

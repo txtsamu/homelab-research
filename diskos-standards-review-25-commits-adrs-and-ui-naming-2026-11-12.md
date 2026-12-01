@@ -128,4 +128,4 @@ The temp directory was removed after the session; recreate it the same way.
 
 ## Standing instruction
 
-From 2026-11-12 the user wants **every session documented in `~/claude-research` and pushed**. This file is the first under that rule. The rule is also recorded in `~/.claude/CLAUDE.md` and `~/.config/opencode/AGENTS.md` so both agents pick it up.
+From 2026-11-12 the user wants **every session documented in `~/homelab-research` and pushed**. This file is the first under that rule. The rule is also recorded in `~/.claude/CLAUDE.md` and `~/.config/opencode/AGENTS.md` so both agents pick it up.

@@ -196,7 +196,7 @@ Callers keep: the pause/seek/resume ritual, `0715` volume, the Local-and-not-BT 
 - Whether to also add `-Wextra -Wformat=2` to `ui/Makefile` (separate commit, would surface unchecked-return warnings).
 - After step 6: candidate 1 (Working Mode module) is next and absorbs candidate 3; then 4, then 6 (section 1 table). Update this doc's `last_verified` and add a result section when each step lands.
 
-**Prompt to resume** (paste into a new session): "Continue the diskOS outseq refactor. Read `~/claude-research/diskos-ui-architecture-review-output-sequencer-design.md` section 7 and `GLOSSARY.md` in `/home/moo/diskos/diskos`, then do Step 1 only and stop for my device test."
+**Prompt to resume** (paste into a new session): "Continue the diskOS outseq refactor. Read `~/homelab-research/diskos-ui-architecture-review-output-sequencer-design.md` section 7 and `GLOSSARY.md` in `/home/moo/diskos/diskos`, then do Step 1 only and stop for my device test."
 
 ## 8. Result: Step 1 landed (2026-10-27), waiting for the device test
 

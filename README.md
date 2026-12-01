@@ -1,4 +1,4 @@
-# claude-research
+# homelab-research
 
 Working notes from Claude Code sessions on the homelab — deployment write-ups, investigations, and troubleshooting logs. Written primarily so a *future* session (human or AI) can pick up context fast without re-deriving it.
 

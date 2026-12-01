@@ -13,7 +13,7 @@ Reorganized a cluttered `/home/moo` (project folders and loose files mixed in wi
 ## What stayed put, and why
 
 - **XDG default dirs** (`Desktop`, `Documents`, `Downloads`, `Music`, `Pictures`, `Public`, `Templates`, `Videos`) and **all dotfiles/dot-directories** (`.ssh`, `.config`, `.cache`, `.bashrc`, `.gitconfig`, `.vscode`, etc.) — live system/app config, out of scope for a "tidy up project folders" pass.
-- **`claude-research/`** itself — this project's own `CLAUDE.md` hardcodes `~/claude-research` as the write-up destination for the standing auto-push workflow. Archiving it would silently break that convention.
+- **`claude-research/`** itself — this project's own `CLAUDE.md` hardcodes `~/homelab-research` as the write-up destination for the standing auto-push workflow. Archiving it would silently break that convention.
 - **`nfs_photos/`** — an active NFS automount point (`systemd-1 ... type autofs`), not a regular directory. `mv` correctly refused to touch it (`Device or resource busy`).
 - **`backup-llama/`** — root-owned (`uid=0`), needed `sudo mv` instead of a plain move; a plain `mv` failed with `Permission denied`.
 

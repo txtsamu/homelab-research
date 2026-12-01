@@ -18,7 +18,7 @@ Technitium admin UI could be used. This doc is the actual fix.
 
 ## Root cause
 
-`hosts/home/dns.nix` (T3, txtsamu/claude-research#11) wires
+`hosts/home/dns.nix` (T3, txtsamu/homelab-research#11) wires
 `technitium-admin-password` in as an `EnvironmentFile` for
 `technitium-dns-server`, expecting `DNS_SERVER_ADMIN_PASSWORD=...`. That
 env var is only read by the underlying binary **on first-run bootstrap** —

@@ -9,7 +9,7 @@ status: current
 # `~` audit 2026-11-28: what is loose, what is duplicated, what would break if moved
 
 **Repo/branch:** survey performed directly in `/home/moo` on the fedora workstation. This note
-lives in `~/claude-research` on `master`. No files were moved, deleted, or renamed during the audit.
+lives in `~/homelab-research` on `master`. No files were moved, deleted, or renamed during the audit.
 
 **Request:** "ls current dir" → "tree" → "organize dir", then the explicit scope choice *audit
 report, no moves*. The move target for the eight loose scripts was confirmed as

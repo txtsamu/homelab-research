@@ -8,7 +8,7 @@ status: current
 
 # warp-vm → NixOS migration: retrospective
 
-The migration itself is documented ticket-by-ticket in [[warp-vm-nixos-migration-plan]] (20 tickets, T1-T20, tracked as txtsamu/claude-research#9-#28) — that doc is the log of *what happened*. This one is *what we'd do differently*, written the same day the migration finished so the lessons are fresh, not reconstructed later from memory.
+The migration itself is documented ticket-by-ticket in [[warp-vm-nixos-migration-plan]] (20 tickets, T1-T20, tracked as txtsamu/homelab-research#9-#28) — that doc is the log of *what happened*. This one is *what we'd do differently*, written the same day the migration finished so the lessons are fresh, not reconstructed later from memory.
 
 Every finding below actually happened during this migration and is cross-referenced to the ticket/incident it came from. None of this is generic best-practice advice — it's specific to mistakes made and caught in this exact project.
 

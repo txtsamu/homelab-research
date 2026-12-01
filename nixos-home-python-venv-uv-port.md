@@ -12,7 +12,7 @@ status: current
 
 Move Python-service war-vm apps onto the NixOS `home` host declaratively. Learned
 the reusable recipe while doing T8 (hermes-gateway / hermes-mcp / proxmox-mcp-plus,
-txtsamu/claude-research#16). Apply the same recipe to the remaining Python services
+txtsamu/homelab-research#16). Apply the same recipe to the remaining Python services
 (tiktok-bot, headroom-proxy).
 
 ## Key insight: venvs are not portable across OSes, but the *recipe* is

@@ -190,6 +190,21 @@ Rate fidelity spot-checks while switching tracks with the DAC attached (all `Cli
 
 So the app is rate-faithful on both outputs; the loss happens in the phone's HAL.
 
+### 2026-12-01: the same JA11 now opens at 192 kHz
+
+Plugged in again, the dongle is advertised with `sampling rates: 44100, 48000, 88200, 96000, 176400, 192000` (port 4080, `card=1;device=0`), and Android opened the USB output thread at the full source rate:
+
+```
+Output thread AudioOut_555: Sample rate 192000 Hz, HAL PCM_32_BIT,
+  Output devices 0x4000000 (USB_HEADSET), AudioStreamOut flags 0 (NONE),
+  localSR(191987), 0 Effect Chains
+Track 3763 (pid 23389): SRate 192000, Format float, G db -25, BitPerfect false
+```
+
+So in this state there is **no resampling at all**: 24/192 ALAC -> 192 kHz mixer -> PCM_32 -> JA11. The 96 kHz ceiling recorded on 2026-11-26 was not reproducible; it was probably tied to the dongle's firmware state at the time (V2.1 was reflashed on 2026-11-30).
+
+`BitPerfect` is still `false`, for the same structural reasons as the jack: the policy has no bit-perfect port (`grep -ci 'bit-perfect'` = 0, preferred mixer configuration empty) and Apple Music does not call `setPreferredMixerAttributes`. On top of that the software volume is at index 7 of 15, about -25 dB of gain, so samples are scaled in the mixer. At index 15 the gain is 0 dB and the float -> int32 conversion is transparent for 24-bit data, but the flag stays false because it reports the API route, not the signal.
+
 ## Gotchas
 
 - **The USB cable kept dropping.** Kernel log: `usb 1-4: USB disconnect` then `device descriptor read/64, error -110` on a loop, every few seconds. `adb devices` would show the device, then lose it mid-command. Workaround that made the session usable: `adb tcpip 5555` then `adb connect <phone-ip>:5555`, and run everything against `192.168.50.3:5555`. Wireless debugging was already enabled on the phone.

@@ -1,6 +1,6 @@
 ---
 type: investigation
-tags: [android, apple-music, audioflinger, bitrate, lossless, hi-res, redmi-note-12-pro, ruby, adb, dumpsys, bit-perfect, root, magisk, hidl, xiaomi]
+tags: [android, apple-music, audioflinger, bitrate, lossless, hi-res, redmi-note-12-pro, ruby, adb, dumpsys, bit-perfect, root, magisk, hidl, xiaomi, snowsky-disc, usb-hal, mtk, uac2]
 created: 2026-11-26
 last_verified: 2026-12-01
 status: current
@@ -13,6 +13,8 @@ Question: the phone is attached over adb, Apple Music is playing. Is the app dec
 Answer, measured: **the app is correct, the phone's output path is not.** Apple Music opens an `AudioTrack` at the source rate (44100 Hz for a CD-rate track, 192000 Hz for a 24/192 track, same app version, same session), but every track lands in a 48 kHz `MIXER` thread (`AudioOut_15`, HAL `PCM_32_BIT`, `AUDIO_DEVICE_OUT_WIRED_HEADPHONE`), so 192 kHz is resampled down to 48 kHz before the internal DAC. `BitPerfect` is `false` on the track row.
 
 Follow-ups answered below: why `BitPerfect` is false even with a USB DAC, which open-source players call the Android 14 API, whether the missing port is a Xiaomi-wide problem, and whether rooting can enable it (short answer: no, not for Apple Music).
+
+A third case was measured later the same day: the FiiO Snowsky DISC in USB DAC mode. There AudioFlinger really did run at 192 kHz, yet the phone's USB HAL opened the device at 48 kHz and the DISC saw only 48000 on the wire. That is a different failure from the jack case, and it is the one that matters for the DISC question (see the DISC section below and [[diskos-usb-dac-sample-rate-48k-2026-12-01]]).
 
 ## Time estimate
 
@@ -242,8 +244,10 @@ A custom ROM does not help either: on MediaTek, LineageOS and similar reuse the 
 | 3.5 mm DAC | 48 kHz, 32-bit | not the source rate |
 | AudioFlinger mixer thread (JA11 USB) | 192000 Hz on 2026-12-01 (96000 Hz on 2026-11-26) | rate-matched in the later run |
 | JA11 DAC | 192 kHz / 32-bit on 2026-12-01 | the source rate, unchanged |
+| AudioFlinger thread (DISC USB) | 192000 Hz | correct, but not what the wire carried |
+| DISC gadget capture | 48000 Hz, S32_LE | resampled inside the vendor HAL |
 
-So "is it playing the correct bitrate" splits in two: the app is delivering the right stream at the right rate; the phone then resamples it, 4:1 on the jack. Over USB the result depends on the dongle's advertised rates: the first run capped at 96 kHz and resampled 2:1, the 2026-12-01 run advertised 192 kHz and passed the rate through. Even then the flag stays false, because true bit-perfect needs `AUDIO_OUTPUT_FLAG_BIT_PERFECT`, which stock MIUI did not expose on the sibling Redmi 10 test either (see [[android-apple-music-usb-dac-bit-perfect-redmi-10-selene]]).
+So "is it playing the correct bitrate" splits in two: the app is delivering the right stream at the right rate; the phone then resamples it, 4:1 on the jack. Over USB the result depends on the phone's HAL, not only on the dongle's advertised rates: the first JA11 run capped at 96 kHz and resampled 2:1, the 2026-12-01 run opened at 192 kHz and passed the rate through, and the DISC, which advertises 192 kHz as well, was still opened at 48 kHz. Even when the rate is right the flag stays false, because true bit-perfect needs `AUDIO_OUTPUT_FLAG_BIT_PERFECT`, which stock MIUI did not expose on the sibling Redmi 10 test either (see [[android-apple-music-usb-dac-bit-perfect-redmi-10-selene]]).
 
 ## With a USB DAC attached (FiiO JadeAudio JA11, 2026-11-26 session)
 
@@ -292,6 +296,55 @@ So in this state there is **no resampling at all**: 24/192 ALAC -> 192 kHz mixer
 
 `BitPerfect` is still `false`, for the same structural reasons as the jack: the policy has no bit-perfect port (`grep -ci 'bit-perfect'` = 0, preferred mixer configuration empty) and Apple Music does not call `setPreferredMixerAttributes`. On top of that the software volume is at index 7 of 15, about -25 dB of gain, so samples are scaled in the mixer. At index 15 the gain is 0 dB and the float -> int32 conversion is transparent for 24-bit data, but the flag stays false because it reports the API route, not the signal.
 
+### 2026-12-01, evening: the Snowsky DISC is opened at 48 kHz
+
+Same phone, same app version, same 24/192 track, with the FiiO Snowsky DISC in USB DAC mode instead of the JA11. The app and AudioFlinger behave exactly as they did with the dongle. The wire does not.
+
+| Layer | Measured | Source |
+|---|---|---|
+| ALAC decode | 192000 Hz, 24-bit, stereo | `SVAudioRendererNative` |
+| App `AudioTrack` | `sr 192000 ch 2 fmt 5` | `logcat` |
+| MTK HiFi start | `samplerate = 192000 HifiState = 0` | `AudioPolicyManagerCustomImpl` |
+| AudioFlinger thread | `AudioOut_5FD`, 192000 Hz, `USB_HEADSET`, `localSR(192000)` | `dumpsys media.audio_flinger` |
+| MTK USB HAL open | `sample_rate 48000`, `flag 8`, `mDevice = 0x4000000` | `AudioALSAPlaybackHandlerMixer` |
+| DISC UAC2 capture | `S32_LE`, 2 ch, **48000**, buffer 3840 | `/proc/asound/FIIOUAC2Gadget/pcm0c/sub0/hw_params` |
+| DISC DAC out (`pcmC0D3p`) | `S32_LE`, **48000** | `/proc/asound/card0/pcm3p/sub0/hw_params` |
+
+The DISC's own log agrees with the wire, not with the framework:
+
+```
+dmesg: GET_CUR SAM_FREQ 48000, SET_CUR SAM_FREQ 48000 (repeated)
+       no 192000 request at any point
+UAC_SRATE ==== UAC_SRATE=48000        (player uevent, every stream start)
+hw_ptr: 72201648 -> advancing ~48096 frames/s
+```
+
+So three different rates coexist in one playback: 192 kHz in the app and the mixer thread, 48 kHz in the ALSA stream, and 48 kHz in the DISC. That combination is impossible in stock AOSP: `PlaybackThread::readOutputParameters_l()` does `mSampleRate = mOutput->getAudioProperties().sample_rate`, so the thread rate is the HAL stream rate by construction. A thread that reports 192 kHz while its ALSA stream runs at 48 kHz means the vendor HAL is reporting one rate upward and driving another, with software SRC in between.
+
+#### How the rate is chosen: the AOSP 14 chain
+
+| Layer | Decides? | What it decides |
+|---|---|---|
+| `UsbAlsaManager` / `UsbAlsaDevice` (Java) | no | only reports `card=N;device=M` present |
+| AudioPolicyManager | **candidate rate** | USB ports are declared *dynamic* (no profile in `usb_audio_policy_configuration.xml`), so `pickAudioProfile()` chooses from the HAL-fetched list |
+| USB HAL `adev_open_output_stream()` | **final ALSA rate** | honours the request only if it is in the profile, otherwise substitutes the profile default |
+| AudioFlinger mixer thread | no | copies the HAL rate, resamples every track whose rate differs |
+| `snd-usb-audio` | no | issues `SET_CUR SAM_FREQ` only when the host rate differs from `GET_CUR` |
+
+Three facts narrow the DISC case down:
+
+- **The HAL never asked for 192 kHz.** `set_sample_rate_v2v3()` in `sound/usb/clock.c` reads `GET_CUR` and writes `SET_CUR` only on a mismatch; the DISC's dmesg shows 48000 for both, so the rate was chosen inside the phone, not requested by the device.
+- **Advertisement is not the discriminator.** The DISC offers nine discrete rates from 32000 to 384000, 192000 included, and its OUT endpoint (1023-byte max packet) can carry 192 kHz/32-bit stereo with room to spare. The JA11, on the same phone and app, opened at 192 kHz. Two devices that both advertise 192 kHz got different rates.
+- **Stock AOSP would have defaulted to 96000, not 48000.** `std_sample_rates[]` is `{96000, 88200, 192000, ...}` and `profile_get_default_sample_rate()` returns its first entry. The 48 kHz pin is therefore MTK's choice, not AOSP's rate table. This is a different mechanism from the "96 kHz lock" that `usb-samplerate-unlocker` patches.
+
+What is **not** proven is why MTK picked 48000 for this particular device. The tidy theory (the HAL copies the device's current `GET_CUR` clock) does not survive contact with the evidence: after a DISC reboot the clock read 44100 at enumeration and the host still streamed 48000. The choice is internal to the closed HAL, and settling it needs either an attach-time log from `AudioALSAPlaybackHandlerUsb` (not printed on this build) or the clock-warm test below.
+
+#### What would actually change it
+
+1. **Root, then force the HAL's default rate.** `mtk-usb-rate-order` rewrites the 13-entry `std_sample_rates[]` in `/vendor/lib{,64}/libalsautils.so` so 192000 sits first, and `profile_get_default_sample_rate()` then returns 192000. `USB_SampleRate_Changer` rewrites the audio policy XML and reloads audioserver (`--usb-only` mode exists); `Auto Samplerate Changer` packages the same approach as a Magisk/KernelSU module and reports Apple Music tested at 44.1/48/96/192. All three need root; this phone has no `su`, so bootloader unlock comes first. The patch changes the default for every USB device, and MTK's offload path has a separate 96 kHz lock that `usb-samplerate-unlocker` addresses. Whether the DISC then opens at 192 kHz is unproven: the JA11 shows the HAL *can* do 192 kHz, not that it will for the DISC.
+2. **Warm the DISC's clock, then reattach it.** The DISC follows whatever the host streams (a Linux PC already drove it at 96000), and the JA11's 192 kHz state plausibly came from earlier use. The test: play a 192 kHz stream to the DISC from a PC, unplug, replug into the phone, then read `hw_params` and `dmesg` on the DISC. If the HAL opens at 192000, the lever is the device's current clock and no root is needed. If it still opens at 48000, the pin is in the policy/HAL and only root can move it. Not run yet; it needs two cable moves.
+3. **Non-solutions.** The Android 14 bit-perfect API needs an AIDL HAL and an app that calls `setPreferredMixerAttributes` (this ROM is HIDL 7.0; Apple Music has zero hits). A third-party USB-direct player cannot play Apple Music's DRM content. A DISC-side setting does not exist: the DISC already advertises 192 kHz and simply follows the host, so there is nothing to raise on that end ([[diskos-usb-dac-sample-rate-48k-2026-12-01]]).
+
 ## Gotchas
 
 - **The USB cable kept dropping.** Kernel log: `usb 1-4: USB disconnect` then `device descriptor read/64, error -110` on a loop, every few seconds. `adb devices` would show the device, then lose it mid-command. Workaround that made the session usable: `adb tcpip 5555` then `adb connect <phone-ip>:5555`, and run everything against `192.168.50.3:5555`. Wireless debugging was already enabled on the phone.
@@ -306,6 +359,8 @@ So in this state there is **no resampling at all**: 24/192 ALAC -> 192 kHz mixer
 - Whether the 44.1 kHz track was ALAC 16/44.1 or AAC 256. Same song at 44.1 kHz before the setting change, but with no codec trail and an offline file, both look identical to `audio_flinger`.
 - The resampler quality. Android's mixer resampler is not bit-perfect, but how audible the 192 -> 48 conversion is was not measured, and no listening test was done.
 - Whether a policy overlay that adds `AUDIO_OUTPUT_FLAG_BIT_PERFECT` actually yields a clean stream on this HIDL HAL. The phone is not rooted, so this was not tested. Based on the code, the framework would accept it; the vendor HAL behaviour is unknown.
+- Why MTK's USB HAL chose 48000 for the DISC while choosing 192000 for the JA11. The device-clock theory is contradicted by the DISC's own boot-time `GET_CUR` of 44100, and the HAL prints no attach-time rate decision on this build.
+- Whether warming the DISC's clock to 192 kHz before attach changes the HAL's choice, and whether a rooted rate-table patch would survive MTK's offload path for this device. Both are proposed tests, not results.
 
 ## References
 
@@ -332,5 +387,14 @@ So in this state there is **no resampling at all**: 24/192 ALAC -> 192 kHz mixer
 - [HIDL `AudioOutputFlag` enum](https://github.com/LineageOS/android_hardware_interfaces/blob/lineage-21.0/audio/common/6.0/types.hal), no `BIT_PERFECT` value (the enum stops at `INCALL_MUSIC = 0x10000`).
 - [Poweramp: No Resample / Bit Perfect Mode guide](https://forum.powerampapp.com/topic/31368-no-resamplebit-perfect-mode-guide/), bit-perfect via Poweramp's own USB path on a Xiaomi POCO, not the Android flag.
 - [Open-source bit-perfect USB Audio driver for Android (Head-Fi)](https://www.head-fi.org/threads/open-source-bit-perfect-usb-audio-driver-for-android-%E2%80%94-v0-1-0-released.980278/), UAC2 driver over usbdevfs, bypasses AudioFlinger entirely.
+- [AOSP `audio_hal.c` (USB HAL rate resolution)](https://android.googlesource.com/platform/hardware/libhardware/+/refs/heads/android14-release/modules/usbaudio/audio_hal.c), requested rate honoured only if in the profile, otherwise replaced by the profile default.
+- [AOSP `alsa_device_profile.c`](https://android.googlesource.com/platform/system/media/+/refs/heads/android14-release/alsa_utils/alsa_device_profile.c), `std_sample_rates[]` order and `profile_get_default_sample_rate()`.
+- [AOSP `Threads.cpp`](https://android.googlesource.com/platform/frameworks/av/+/refs/heads/android14-release/services/audioflinger/Threads.cpp), `mSampleRate = mOutput->getAudioProperties().sample_rate`.
+- [AOSP `AudioPolicyManager.cpp`](https://android.googlesource.com/platform/frameworks/av/+/refs/heads/android14-release/services/audiopolicy/managerdefault/AudioPolicyManager.cpp), dynamic-profile `pickAudioProfile()` at USB attach.
+- [AOSP `usb_audio_policy_configuration.xml`](https://android.googlesource.com/platform/frameworks/av/+/refs/heads/android14-release/services/audiopolicy/config/usb_audio_policy_configuration.xml), USB mix ports carry no profiles.
+- [Linux `sound/usb/clock.c` (v6.1.60)](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/sound/usb/clock.c?h=v6.1.60), `GET_CUR` read and `SET_CUR` write only on a mismatch.
+- [yzyhk904/USB_SampleRate_Changer](https://github.com/yzyhk904/USB_SampleRate_Changer), root script that rewrites the audio policy and reloads audioserver.
+- [yzyhk904/usb-samplerate-unlocker](https://github.com/yzyhk904/usb-samplerate-unlocker), the `std_sample_rates[]` patch and MTK 96 kHz offload lock.
+- [ArupEn1/Auto-Samplerate-Changer-Android](https://github.com/ArupEn1/Auto-Samplerate-Changer-Android), Magisk/KernelSU module with Apple Music rate reports.
 
-Related: [[android-apple-music-usb-dac-bit-perfect-redmi-10-selene]], [[redmi-note-12-pro-hyperos-duplicate-storage-folders-2026-11-19]], [[bitchord-android-usb-exclusive-mode-uac-driver]].
+Related: [[android-apple-music-usb-dac-bit-perfect-redmi-10-selene]], [[mediatek-usb-audio-hal-mt6768-reverse-engineering]], [[diskos-usb-dac-sample-rate-48k-2026-12-01]], [[redmi-note-12-pro-hyperos-duplicate-storage-folders-2026-11-19]], [[bitchord-android-usb-exclusive-mode-uac-driver]].

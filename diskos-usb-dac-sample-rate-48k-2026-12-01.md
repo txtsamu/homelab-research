@@ -94,6 +94,12 @@ The host saw a device whose current-rate control read 44100, and still streamed 
 
 Only rows 1 and 2 are real, supported answers. Rows 3 and 4 are the only device-side changes that do anything at all, and row 4 is proven ineffective.
 
+### Android is the exception: rows 1 and 2 have no user-facing control
+
+On Windows, macOS and a normal Linux desktop the host's output format is a setting, so the DISC follows it. Stock Android has no such setting: AudioPolicyManager picks one rate from the HAL's dynamic profile at USB attach, AudioFlinger copies that rate into its mixer thread and resamples every track to it, and the app only states what it wants. Measured with this DISC on the Redmi Note 12 Pro (2026-12-01, Apple Music 24/192): the app opened at 192000, AudioFlinger ran `AudioOut_5FD` at 192000, and yet the MTK USB HAL opened the device at `sample_rate 48000`, so `pcmC0D3p` and the DISC's `pcm0c` both sat at 48000 and the DISC's dmesg saw only 48000. The DISC advertised 192 kHz throughout; the phone ignored it.
+
+On that host the only paths are root (rewrite `libalsautils.so`'s `std_sample_rates[]`, or the audio policy, and reload audioserver) or warming the DISC's clock before attach, neither of which is proven for this phone. The phone-side measurements and the exact AOSP decision chain are in [[android-apple-music-bitrate-check-audio-flinger-redmi-note-12-pro]].
+
 ## The experiment that settles 192 kHz on your hardware
 
 It needs the host, not the DISC. Set the host's output for the DISC to 192000 Hz (Windows: Sound → Playback → DISC → Properties → Advanced → Default Format → 32 bit, 192000 Hz; or use an exclusive-mode player), then read the DISC:
@@ -148,3 +154,5 @@ About 2 hours of analysis, plus a forced reboot after the configfs hang. The rea
 - [[diskos-usb-audio-reverse-engineering-mq-player]] — the opposite direction: DISC as USB host driving an external dongle ("USB AUDIO" mode)
 - [[kt02h20-tinhifi-44100-tinyalsa-hang-2026-11-30]] — how the player negotiates rates with a downstream dongle, and another 44.1 kHz refusal
 - [[diskos-firmware-re-status-2026-11-22]] — decompilation workspace and tooling
+- [[android-apple-music-bitrate-check-audio-flinger-redmi-note-12-pro]] — the phone side: Apple Music at 192 kHz, AudioFlinger at 192 kHz, MTK HAL at 48 kHz
+- [[mediatek-usb-audio-hal-mt6768-reverse-engineering]] — `libalsautils` rate-table order and the `mtk-usb-rate-order` patch

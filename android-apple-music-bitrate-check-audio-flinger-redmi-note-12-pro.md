@@ -2,7 +2,7 @@
 type: investigation
 tags: [android, apple-music, audioflinger, bitrate, lossless, hi-res, redmi-note-12-pro, ruby, adb, dumpsys, bit-perfect]
 created: 2026-11-26
-last_verified: 2026-11-26
+last_verified: 2026-12-01
 status: current
 ---
 
@@ -96,6 +96,40 @@ AAC in Apple Music tops out at 44.1/48 kHz, so a 192000 Hz `AudioTrack` cannot b
 Network volume is useless for confirming this on a downloaded song: wifi `rx_bytes` measured **120,747 B in 90 s (1.3 KB/s)** on the 44.1 k track and **61,091 B in 45 s (~10 kbps)** on the 192 k one. Both were offline files, so the stream bitrate is not observable from traffic. If you need to measure an online stream, read `/proc/net/dev` (`wlan0` rx) before and after a 60-90 s window; per-uid numbers are not available without root.
 
 Also ruled out: `dumpsys media.codec` on this build prints `Can't find service: media.codec`, and `dumpsys media.metrics` holds **zero** `mime=audio` records for uid 10953 (only `video/hevc` for the animated artwork), so Apple Music decodes audio in its own native stack rather than through Java `MediaCodec`. There is no codec-name trail to read; the sample rate on the AudioTrack is the strongest available signal.
+
+### Decoder evidence from the app's own native stack (2026-12-01 re-check)
+
+An earlier version of this note said there is no codec trail to read. That is true for `MediaCodec`, but Apple Music's own native renderer logs the ALAC header, which is stronger evidence than the `AudioTrack` rate alone:
+
+```bash
+adb -s 192.168.50.3:5555 logcat -d | grep -iE "SVAudioRendererNative|audioTrackData"
+```
+
+```
+D SVAudioRendererNative: ALAC Decoder output format: FormatID:1819304813 SampleRate:192000 BitsPerChannel:24 ChannelsPerFrame:2 FramesPerPacket: 1 BytesPerFrame:6 BytesPerPacket: 6 FormatFlags: 12 Reserved: 0
+D AudioTrack: [audioTrackData][fine] 30s(...) : pid 23389 uid 10953 sessionId 18377 sr 192000 ch 2 fmt 5  mMaxAmplitude 32756
+```
+
+Readout that session (same track, Surfaces *Sunday Best* / *Where the Light Is*, jack connected):
+
+| Layer | Value | Source |
+|---|---|---|
+| ALAC decode | 192000 Hz, 24-bit, 2 ch | `SVAudioRendererNative` |
+| App `AudioTrack` | `sr 192000 ch 2 fmt 5` (float), session 18377, pid 23389 | `logcat` + `dumpsys media.audio_flinger` |
+| Mixer thread `AudioOut_15` | `Sample rate: 48000 Hz`, `HAL format: 0x3 (PCM_32_BIT)`, `Output devices: 0x8 (WIRED_HEADPHONE)` | `dumpsys media.audio_flinger` |
+| Wired Headphones port 4064 | `sampling rates: 44100, 48000` | `dumpsys media.audio_policy` |
+| Track row | `SRate 192000`, `BitPerfect false` | `dumpsys media.audio_flinger` |
+
+This confirms both the lossless tier (24/192 ALAC, not AAC 256) and the 4:1 resample on the jack. One extra wrinkle visible on this build: the output thread's effect chain carries **MiSound** (`5b8e36a5-...`) and **Dolby DAP** (`9d4921da-...`) on session 0, so the jack path is not only resampled but also processed by the vendor sound effects. The `AudioOut_15` dump also shows `No FastMixer` and `AUDIO_OUTPUT_FLAG_DEEP_BUFFER`, i.e. a plain mixer thread, not a direct/offload path.
+
+Reproduce:
+
+```bash
+adb -s 192.168.50.3:5555 shell "dumpsys media.audio_flinger" > af.txt
+grep -nE "Standby: no|Sample rate:|HAL format:|Output devices:" af.txt
+adb -s 192.168.50.3:5555 shell "dumpsys media.audio_policy" | grep -A2 "Wired Headphones"
+adb -s 192.168.50.3:5555 logcat -d | grep -iE "SVAudioRendererNative"
+```
 
 ## Verdict
 

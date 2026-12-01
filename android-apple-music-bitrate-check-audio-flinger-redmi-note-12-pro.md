@@ -242,15 +242,15 @@ So in this state there is **no resampling at all**: 24/192 ALAC -> 192 kHz mixer
 
 ## References
 
-- [Preferred mixer attributes on USB devices (AOSP)](https://source.android.com/docs/core/audio/preferred-mixer-attr) — mandatory for USB on Android 14; `AUDIO_OUTPUT_FLAG_BIT_PERFECT` optional, AIDL HAL only, USB only.
-- [Improve audio playback (Android Developers)](https://developer.android.com/media/platform/improve-audio-playback) — `MIXER_BEHAVIOR_BIT_PERFECT` means no mixing, volume adjustment or effects.
-- [AudioMixerAttributes API reference](https://developer.android.com/reference/android/media/AudioMixerAttributes) — `MIXER_BEHAVIOR_BIT_PERFECT = 1`.
-- [Bit-Perfect Audio Detector (branches78)](https://github.com/branches78/Bit-Perfect-Audio-Detector) — manufacturer + app must both opt in; detection via `getSupportedMixerAttributes`.
-- [namida issue #1281: Can't enable bit perfect mode on Android 14+](https://github.com/namidaco/namida/issues/1281) — same symptom on a Samsung A55; `BitPerfect false` even when a player claims otherwise.
-- [Lossless USB audio support in Apple Music (Apple Community)](https://discussions.apple.com/thread/255445496) — open request for Apple to adopt the Android 14 bit-perfect API.
+- [Preferred mixer attributes on USB devices (AOSP)](https://source.android.com/docs/core/audio/preferred-mixer-attr), mandatory for USB on Android 14; `AUDIO_OUTPUT_FLAG_BIT_PERFECT` optional, AIDL HAL only, USB only.
+- [Improve audio playback (Android Developers)](https://developer.android.com/media/platform/improve-audio-playback), `MIXER_BEHAVIOR_BIT_PERFECT` means no mixing, volume adjustment or effects.
+- [AudioMixerAttributes API reference](https://developer.android.com/reference/android/media/AudioMixerAttributes), `MIXER_BEHAVIOR_BIT_PERFECT = 1`.
+- [Bit-Perfect Audio Detector (branches78)](https://github.com/branches78/Bit-Perfect-Audio-Detector), manufacturer + app must both opt in; detection via `getSupportedMixerAttributes`.
+- [namida issue #1281: Can't enable bit perfect mode on Android 14+](https://github.com/namidaco/namida/issues/1281), same symptom on a Samsung A55; `BitPerfect false` even when a player claims otherwise.
+- [Lossless USB audio support in Apple Music (Apple Community)](https://discussions.apple.com/thread/255445496), open request for Apple to adopt the Android 14 bit-perfect API.
 - [Bit perfect Android? (r/AppleMusic)](https://www.reddit.com/r/AppleMusic/comments/16uq1yq/bit_perfect_android/)
 - [Android 14 supports bit-perfect USB audio (Audio Science Review)](https://www.audiosciencereview.com/forum/index.php?threads/android-14-supports-bit-perfect-usb-audio.44675/)
-- [About lossless audio in Apple Music (Apple Support, updated 2026-11-12)](https://support.apple.com/en-us/HT212183) — Android section confirms lossless is supported with a wired connection and that rates above 48 kHz may need an external DAC.
+- [About lossless audio in Apple Music (Apple Support, updated 2026-11-12)](https://support.apple.com/en-us/HT212183), Android section confirms lossless is supported with a wired connection and that rates above 48 kHz may need an external DAC.
 - [AOSP `audio-base.h` format enum](https://android.googlesource.com/platform/system/media/+/refs/heads/main/audio/include/system/audio-base.h) — `AUDIO_FORMAT_PCM_FLOAT = 0x5`, `AUDIO_FORMAT_PCM_32_BIT = 0x3`.
 
 Related: [[android-apple-music-usb-dac-bit-perfect-redmi-10-selene]], [[redmi-note-12-pro-hyperos-duplicate-storage-folders-2026-11-19]], [[bitchord-android-usb-exclusive-mode-uac-driver]].

@@ -145,6 +145,27 @@ adb -s 192.168.50.3:5555 shell "dumpsys media.audio_policy | grep -A1 'Preferred
 
 So `false` is the expected value here, not a second defect. The separate, measured problem is the 192 -> 48 kHz resample.
 
+### What other people report (2026-12-01 research)
+
+This is a known pattern, not something specific to this phone or to the JA11:
+
+- **AOSP**: preferred mixer attributes are mandatory for USB audio on Android 14, but the bit-perfect attribute is optional and only exists in the AIDL HAL. Vendors must add `AUDIO_OUTPUT_FLAG_BIT_PERFECT` to a dynamic mix port, and only USB devices may use it.
+- **Bit-Perfect Audio Detector** (open-source app, Android 14+): "having Android 14 is not enough: the manufacturer must enable it in the phone's audio configuration, and the music app must request it." Its verdict comes from `AudioManager.getSupportedMixerAttributes(dac)` containing `MIXER_BEHAVIOR_BIT_PERFECT`.
+- **namida issue #1281** (Samsung A55, One UI 8): Poweramp claimed bit-perfect, but `audio_flinger` showed `BitPerfect false` with volume applied. The maintainer's reply: "a real bit-perfect track shows `BitPerfect true` on its own bit-perfect output ... your ROM doesn't offer Android's bit-perfect mode".
+- **Apple Community**: an open feature request asking Apple to use the Android 14 API for USB DACs in Apple Music. Not implemented as of this check.
+
+Device checks for this phone:
+
+```bash
+adb shell "dumpsys media.audio_policy | grep -ci bit-perfect"        # 0
+adb shell "dumpsys media.audio_policy | grep 'hifi_playback'"        # 0x0000 (AUDIO_OUTPUT_FLAG_NONE)
+adb shell pm path com.apple.android.music                            # base.apk
+adb pull <base.apk> am.apk && unzip -o -q am.apk 'classes*.dex' -d amdex
+grep -a -c setPreferredMixerAttributes amdex/*.dex                   # 0 in all four dex files
+```
+
+Two independent gates fail: the ROM exposes no bit-perfect port, and Apple Music never requests one. Either one alone is enough to keep the flag false.
+
 ## Verdict
 
 | Layer | Rate | Correct? |
@@ -221,6 +242,14 @@ So in this state there is **no resampling at all**: 24/192 ALAC -> 192 kHz mixer
 
 ## References
 
+- [Preferred mixer attributes on USB devices (AOSP)](https://source.android.com/docs/core/audio/preferred-mixer-attr) — mandatory for USB on Android 14; `AUDIO_OUTPUT_FLAG_BIT_PERFECT` optional, AIDL HAL only, USB only.
+- [Improve audio playback (Android Developers)](https://developer.android.com/media/platform/improve-audio-playback) — `MIXER_BEHAVIOR_BIT_PERFECT` means no mixing, volume adjustment or effects.
+- [AudioMixerAttributes API reference](https://developer.android.com/reference/android/media/AudioMixerAttributes) — `MIXER_BEHAVIOR_BIT_PERFECT = 1`.
+- [Bit-Perfect Audio Detector (branches78)](https://github.com/branches78/Bit-Perfect-Audio-Detector) — manufacturer + app must both opt in; detection via `getSupportedMixerAttributes`.
+- [namida issue #1281: Can't enable bit perfect mode on Android 14+](https://github.com/namidaco/namida/issues/1281) — same symptom on a Samsung A55; `BitPerfect false` even when a player claims otherwise.
+- [Lossless USB audio support in Apple Music (Apple Community)](https://discussions.apple.com/thread/255445496) — open request for Apple to adopt the Android 14 bit-perfect API.
+- [Bit perfect Android? (r/AppleMusic)](https://www.reddit.com/r/AppleMusic/comments/16uq1yq/bit_perfect_android/)
+- [Android 14 supports bit-perfect USB audio (Audio Science Review)](https://www.audiosciencereview.com/forum/index.php?threads/android-14-supports-bit-perfect-usb-audio.44675/)
 - [About lossless audio in Apple Music (Apple Support, updated 2026-11-12)](https://support.apple.com/en-us/HT212183) — Android section confirms lossless is supported with a wired connection and that rates above 48 kHz may need an external DAC.
 - [AOSP `audio-base.h` format enum](https://android.googlesource.com/platform/system/media/+/refs/heads/main/audio/include/system/audio-base.h) — `AUDIO_FORMAT_PCM_FLOAT = 0x5`, `AUDIO_FORMAT_PCM_32_BIT = 0x3`.
 

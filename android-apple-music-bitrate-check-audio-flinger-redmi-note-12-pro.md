@@ -186,6 +186,29 @@ Not supported: **Auxio** still has [issue #1210](https://github.com/OxygenCobalt
 
 Important for this phone: all the API-based apps above will report "not supported" or fall back to the normal mixer on this ROM, because `grep -ci bit-perfect` in its policy is 0. Only an app that drives the USB DAC itself can reach bit-perfect here: Namida's USB direct access, UAPP, or Poweramp's USB direct mode.
 
+### Is the missing port a known Xiaomi problem? (checked 2026-12-01)
+
+Yes, as far as the available crowd data goes, and the cause is visible in the HAL.
+
+The Bit-Perfect Audio Detector site publishes its anonymous reports at `https://bitperfectaudiodetector.com/data/reports.json`. Snapshot of 69 reports on 2026-12-01:
+
+- **11 Xiaomi / Redmi / POCO entries, Android 14 through 17, all 11 `bitPerfect: false`**: Xiaomi 17, 11T, Mi 9T Pro, 13 Pro, 15T Pro, 18 Pro, POCO X6 Pro, X7 Pro, X8 Pro Max, Redmi 15 4G, Redmi Note 9 Pro.
+- Across every brand only **Google (5)** and **OnePlus (1)** have `confirmed` entries; Samsung (11), Motorola (13), Nothing (4), vivo (4), OPPO (2) and Xiaomi (11) are all `no`.
+
+So it is a Xiaomi-wide pattern in that dataset, not a defect of this unit. The dataset is self-selected and small, so treat it as strong evidence rather than a census.
+
+Cause on this device:
+
+```bash
+adb shell lshal | grep audio
+# android.hardware.audio@7.0::IDevicesFactory/default     <- HIDL, not AIDL
+adb shell grep -E '<module name=' /vendor/etc/audio_policy_configuration.xml
+# <module name="primary" halVersion="3.0">
+adb shell getprop ro.vendor.audio.hifi   # false
+```
+
+AOSP states the bit-perfect attribute "is optional and is supported only in the AIDL implementation of the Audio HAL". This phone runs the HIDL 7.0 audio HAL, so the port cannot exist regardless of what the XML says. Xiaomi kept HIDL on this MTK platform; a fix would require a ROM that migrates the audio HAL to AIDL.
+
 ## Verdict
 
 | Layer | Rate | Correct? |
@@ -280,3 +303,6 @@ Related: [[android-apple-music-usb-dac-bit-perfect-redmi-10-selene]], [[redmi-no
 - [PixelPlayer OSS](https://github.com/PixelPlayerHQ/PixelPlayerOSS) (GPL-3.0), [Rhythm](https://github.com/cromaguy/Rhythm) (GPL-3.0), [ArchiveTune](https://github.com/rukamori/ArchiveTune) (GPL-3.0), [Mornye](https://github.com/mornyeapp/Mornye) (LGPL-3.0), [BitChord](https://github.com/kushagrasinghx/BitChord) (GPL-3.0).
 - [Namida](https://github.com/namidaco/namida) (custom EULA, source-available) and its [playback docs](https://docs.namida.app/features/playback/) (Bit-perfect and USB direct access sections).
 - [Auxio issue #1210](https://github.com/OxygenCobalt/Auxio/issues/1210) (bit-perfect request still open).
+
+- [Bit-Perfect Audio Detector crowd reports](https://bitperfectaudiodetector.com/data/reports.json) (fetched 2026-12-01: 11/11 Xiaomi no, Google and OnePlus the only confirmed).
+- [AIDL Audio HAL (AOSP)](https://source.android.com/docs/core/audio/aidl-implement) (bit-perfect only in the AIDL HAL implementation).

@@ -1,6 +1,6 @@
 ---
 type: investigation
-tags: [android, apple-music, audioflinger, bitrate, lossless, hi-res, redmi-note-12-pro, ruby, adb, dumpsys, bit-perfect]
+tags: [android, apple-music, audioflinger, bitrate, lossless, hi-res, redmi-note-12-pro, ruby, adb, dumpsys, bit-perfect, root, magisk, hidl, xiaomi]
 created: 2026-11-26
 last_verified: 2026-12-01
 status: current
@@ -12,9 +12,11 @@ Question: the phone is attached over adb, Apple Music is playing. Is the app dec
 
 Answer, measured: **the app is correct, the phone's output path is not.** Apple Music opens an `AudioTrack` at the source rate (44100 Hz for a CD-rate track, 192000 Hz for a 24/192 track, same app version, same session), but every track lands in a 48 kHz `MIXER` thread (`AudioOut_15`, HAL `PCM_32_BIT`, `AUDIO_DEVICE_OUT_WIRED_HEADPHONE`), so 192 kHz is resampled down to 48 kHz before the internal DAC. `BitPerfect` is `false` on the track row.
 
+Follow-ups answered below: why `BitPerfect` is false even with a USB DAC, which open-source players call the Android 14 API, whether the missing port is a Xiaomi-wide problem, and whether rooting can enable it (short answer: no, not for Apple Music).
+
 ## Time estimate
 
-About 10 minutes of hands-on work, plus two passive waits that are measured here: 45 s and 90 s of network sampling, and 3 x 4 s audio_flinger polls. Roughly 1 of those 10 minutes went to fighting a flapping USB cable (see Gotchas).
+About 10 minutes of hands-on work, plus two passive waits that are measured here: 45 s and 90 s of network sampling, and 3 x 4 s audio_flinger polls. Roughly 1 of those 10 minutes went to fighting a flapping USB cable (see Gotchas). The 2026-12-01 follow-up (USB re-check plus the bit-perfect, Xiaomi and root research) added about an hour of desk work and 15 minutes on the device.
 
 ## Device state
 
@@ -140,7 +142,7 @@ adb -s 192.168.50.3:5555 shell "dumpsys media.audio_policy | grep -A1 'Preferred
 
 - `BitPerfect` in the track table is a routing flag, not a quality score. It is true only when AudioFlinger sent the track through a **bit-perfect mix port** (`AUDIO_OUTPUT_FLAG_BIT_PERFECT`), which the app must opt into with `AudioMixerAttributes` / `MIXER_BEHAVIOR_BIT_PERFECT` (Android 14 API).
 - Bit-perfect mode means no mixing, no volume adjustment and no effects: the PCM goes to the HAL as-is. Those are exactly the three things this jack path does (4:1 resample, about -19 dB software gain at the current volume index, MiSound + Dolby DAP).
-- AOSP only defines the feature for **USB** devices, and even there the vendor has to add the flag. This phone's policy contains zero `bit-perfect` strings, so no port on it can ever set the flag, jack or USB.
+- AOSP only defines the feature for **USB** devices, and even there the vendor has to add the flag. On stock this phone's policy contains zero `bit-perfect` strings, so no port can set the flag, jack or USB. A root policy overlay can add the string, but the HIDL HAL has no bit-perfect path (see "Can root enable it?" below).
 - Apple Music never calls `setPreferredMixerAttributes`, so it would read `false` even on a device that had the port.
 
 So `false` is the expected value here, not a second defect. The separate, measured problem is the 192 -> 48 kHz resample.
@@ -164,7 +166,7 @@ adb pull <base.apk> am.apk && unzip -o -q am.apk 'classes*.dex' -d amdex
 grep -a -c setPreferredMixerAttributes amdex/*.dex                   # 0 in all four dex files
 ```
 
-Two independent gates fail: the ROM exposes no bit-perfect port, and Apple Music never requests one. Either one alone is enough to keep the flag false.
+On stock, two independent gates fail: the ROM exposes no bit-perfect port, and Apple Music never requests one. Either one alone is enough to keep the flag false.
 
 ### Open-source players that call the bit-perfect API (checked 2026-12-01)
 
@@ -184,7 +186,7 @@ Source-available but not OSI open source: **Namida** ([namidaco/namida](https://
 
 Not supported: **Auxio** still has [issue #1210](https://github.com/OxygenCobalt/Auxio/issues/1210) open (feature request, as of 2026-10-20).
 
-Important for this phone: all the API-based apps above will report "not supported" or fall back to the normal mixer on this ROM, because `grep -ci bit-perfect` in its policy is 0. Only an app that drives the USB DAC itself can reach bit-perfect here: Namida's USB direct access, UAPP, or Poweramp's USB direct mode.
+Important for this phone: on stock, all the API-based apps above will report "not supported" or fall back to the normal mixer, because `grep -ci bit-perfect` in its policy is 0. Only an app that drives the USB DAC itself can reach bit-perfect here: Namida's USB direct access, UAPP, or Poweramp's USB direct mode.
 
 ### Is the missing port a known Xiaomi problem? (checked 2026-12-01)
 
@@ -213,7 +215,14 @@ AOSP states the bit-perfect attribute "is optional and is supported only in the 
 
 No, not on its own, and for Apple Music not even with a policy edit. Three separate things have to be true.
 
-**1. A USB-routable port with the flag.** This is the only part root can change. A Magisk overlay can add `AUDIO_OUTPUT_FLAG_BIT_PERFECT` to the dynamic `hifi_playback` mix port (or to `usb_device output` in `usb_audio_policy_configuration.xml`). The framework side can carry it: the phone's own `/system/lib64/libaudiohal@7.0.so` contains the string `AUDIO_OUTPUT_FLAG_BIT_PERFECT`, so `DeviceHalHidl` will not reject it during flag conversion. What the MediaTek HIDL HAL does with the extra flag is undefined. It has no bit-perfect code path (AOSP only defines one for AIDL), so the realistic outcomes are: the flag is silently ignored (the detector then reports a false "yes" while the DSP still processes the stream), the output fails to open (no sound), or, by luck, it opens untouched.
+**1. A USB-routable port with the flag.** This is the only part root can change. A Magisk overlay can add `AUDIO_OUTPUT_FLAG_BIT_PERFECT` to the dynamic `hifi_playback` mix port (or to `usb_device output` in `usb_audio_policy_configuration.xml`). The framework side can carry it: the phone's own `/system/lib64/libaudiohal@7.0.so` contains the string `AUDIO_OUTPUT_FLAG_BIT_PERFECT`, so `DeviceHalHidl` will not reject it during flag conversion.
+
+```bash
+adb -s 192.168.50.3:5555 pull /system/lib64/libaudiohal@7.0.so /tmp/libaudiohal70.so
+strings /tmp/libaudiohal70.so | grep -c AUDIO_OUTPUT_FLAG_BIT_PERFECT   # 1
+```
+
+What the MediaTek HIDL HAL does with the extra flag is undefined. It has no bit-perfect code path (AOSP only defines one for AIDL), so the realistic outcomes are: the flag is silently ignored (the detector then reports a false "yes" while the DSP still processes the stream), the output fails to open (no sound), or, by luck, it opens untouched.
 
 **2. The app must request it.** `setPreferredMixerAttributes` is per-app. Apple Music's dex has 0 references to it (checked), so a policy edit alone changes nothing for Apple Music. Root would need an LSPosed hook that calls the API inside Apple Music's process, or a patched and re-signed APK, which breaks Apple's signature checks and DRM.
 
@@ -236,9 +245,9 @@ A custom ROM does not help either: on MediaTek, LineageOS and similar reuse the 
 
 So "is it playing the correct bitrate" splits in two: the app is delivering the right stream at the right rate; the phone then resamples it, 4:1 on the jack. Over USB the result depends on the dongle's advertised rates: the first run capped at 96 kHz and resampled 2:1, the 2026-12-01 run advertised 192 kHz and passed the rate through. Even then the flag stays false, because true bit-perfect needs `AUDIO_OUTPUT_FLAG_BIT_PERFECT`, which stock MIUI did not expose on the sibling Redmi 10 test either (see [[android-apple-music-usb-dac-bit-perfect-redmi-10-selene]]).
 
-## With a USB DAC attached (FiiO JadeAudio JA11, same session)
+## With a USB DAC attached (FiiO JadeAudio JA11, 2026-11-26 session)
 
-Plugging the dongle in changes the ceiling, not the behaviour. The app keeps requesting the source rate; Android now opens a 96 kHz output thread for the USB device instead of the 48 kHz jack thread.
+Plugging the dongle in changes the ceiling, not the behaviour. The app keeps requesting the source rate; in that session Android opened a 96 kHz output thread for the USB device instead of the 48 kHz jack thread. The 2026-12-01 re-check below shows the same dongle at 192 kHz.
 
 ```
 Output thread ..., name AudioOut_1A5, tid 6098, type 0 (MIXER):
@@ -311,14 +320,11 @@ So in this state there is **no resampling at all**: 24/192 ALAC -> 192 kHz mixer
 - [About lossless audio in Apple Music (Apple Support, updated 2026-11-12)](https://support.apple.com/en-us/HT212183), Android section confirms lossless is supported with a wired connection and that rates above 48 kHz may need an external DAC.
 - [AOSP `audio-base.h` format enum](https://android.googlesource.com/platform/system/media/+/refs/heads/main/audio/include/system/audio-base.h) — `AUDIO_FORMAT_PCM_FLOAT = 0x5`, `AUDIO_FORMAT_PCM_32_BIT = 0x3`.
 
-Related: [[android-apple-music-usb-dac-bit-perfect-redmi-10-selene]], [[redmi-note-12-pro-hyperos-duplicate-storage-folders-2026-11-19]], [[bitchord-android-usb-exclusive-mode-uac-driver]].
-
 - [Shuttle2](https://github.com/timusus/Shuttle2) and [BitPerfectOutput.kt](https://github.com/timusus/Shuttle2/blob/main/android/playback/src/main/java/com/simplecityapps/playback/BitPerfectOutput.kt) (Apache-2.0, 16-bit output caveat in its own comment).
 - [BoomingMusic](https://github.com/mardous/BoomingMusic) (GPL-3.0, `getSupportedMixerAttributes` + `setPreferredMixerAttributes`).
 - [PixelPlayer OSS](https://github.com/PixelPlayerHQ/PixelPlayerOSS) (GPL-3.0), [Rhythm](https://github.com/cromaguy/Rhythm) (GPL-3.0), [ArchiveTune](https://github.com/rukamori/ArchiveTune) (GPL-3.0), [Mornye](https://github.com/mornyeapp/Mornye) (LGPL-3.0), [BitChord](https://github.com/kushagrasinghx/BitChord) (GPL-3.0).
 - [Namida](https://github.com/namidaco/namida) (custom EULA, source-available) and its [playback docs](https://docs.namida.app/features/playback/) (Bit-perfect and USB direct access sections).
 - [Auxio issue #1210](https://github.com/OxygenCobalt/Auxio/issues/1210) (bit-perfect request still open).
-
 - [Bit-Perfect Audio Detector crowd reports](https://bitperfectaudiodetector.com/data/reports.json) (fetched 2026-12-01: 11/11 Xiaomi no, Google and OnePlus the only confirmed).
 - [AIDL Audio HAL (AOSP)](https://source.android.com/docs/core/audio/aidl-implement) (bit-perfect only in the AIDL HAL implementation).
 - [BitPerfect DAC Magisk module (varunpilankar)](https://github.com/varunpilankar/BitPerfect-DAC), root module that pins the USB mixer rate; its README explicitly says it does not make apps request Android's bit-perfect mode and does not guarantee bit-perfect output.
@@ -326,3 +332,5 @@ Related: [[android-apple-music-usb-dac-bit-perfect-redmi-10-selene]], [[redmi-no
 - [HIDL `AudioOutputFlag` enum](https://github.com/LineageOS/android_hardware_interfaces/blob/lineage-21.0/audio/common/6.0/types.hal), no `BIT_PERFECT` value (the enum stops at `INCALL_MUSIC = 0x10000`).
 - [Poweramp: No Resample / Bit Perfect Mode guide](https://forum.powerampapp.com/topic/31368-no-resamplebit-perfect-mode-guide/), bit-perfect via Poweramp's own USB path on a Xiaomi POCO, not the Android flag.
 - [Open-source bit-perfect USB Audio driver for Android (Head-Fi)](https://www.head-fi.org/threads/open-source-bit-perfect-usb-audio-driver-for-android-%E2%80%94-v0-1-0-released.980278/), UAC2 driver over usbdevfs, bypasses AudioFlinger entirely.
+
+Related: [[android-apple-music-usb-dac-bit-perfect-redmi-10-selene]], [[redmi-note-12-pro-hyperos-duplicate-storage-folders-2026-11-19]], [[bitchord-android-usb-exclusive-mode-uac-driver]].

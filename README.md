@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-12-01 | [github-repo-rename-and-history-purge-2026-12-01.md](github-repo-rename-and-history-purge-2026-12-01.md) | how-to |
 | 2026-11-30 | [fedora-43-to-44-cosmic-upgrade-2026-11-30.md](fedora-43-to-44-cosmic-upgrade-2026-11-30.md) | how-to |
 | 2026-11-30 | [kt02h20-tinhifi-44100-tinyalsa-hang-2026-11-30.md](kt02h20-tinhifi-44100-tinyalsa-hang-2026-11-30.md) | investigation |
 | 2026-11-29 | [kt02h20-tinhifi-firmware-onto-ja11-crossflash-2026-11-29.md](kt02h20-tinhifi-firmware-onto-ja11-crossflash-2026-11-29.md) | how-to |
@@ -198,6 +199,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [github-repo-rename-and-history-purge-2026-12-01.md](github-repo-rename-and-history-purge-2026-12-01.md) | github, git, history-rewrite, repo-migration, gh-cli, graphql, privacy | 2026-12-01 |
 | [kt02h20-tinhifi-firmware-onto-ja11-crossflash-2026-11-29.md](kt02h20-tinhifi-firmware-onto-ja11-crossflash-2026-11-29.md) | kt02h20, ktmicro, fiio, jadeaudio, ja11, tinhifi, crossflash, firmware, ktflash, usb-dac, alsa, fedora, linux, diskos, snowsky-disc, mq_player, 44-1khz | 2026-11-30 |
 | [opencode-auto-compaction-200k-context-2026-11-29.md](opencode-auto-compaction-200k-context-2026-11-29.md) | opencode, compaction, config, context-window, deepseek, opencode-go, fedora | 2026-11-29 |
 | [home-directory-reorg-projects-logs-probes-2026-11-27.md](home-directory-reorg-projects-logs-probes-2026-11-27.md) | fedora, home, organization, filesystem, mv, projects, systemd, dotfiles, agent-config, diskos, immich, oxigram, ktflash, probes, cleanup | 2026-11-27 |

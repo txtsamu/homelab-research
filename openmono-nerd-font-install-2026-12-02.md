@@ -135,6 +135,11 @@ numbers in the same directory if you want to tune size.
 
 ### 7. Optional: editor and other terminals
 
+Applied on this machine on 2026-12-02 (after backing up both files):
+`~/.config/Code/User/settings.json` and `~/.config/zed/settings.json` now name
+`OpenMono` for buffers and `OpenMono Nerd` for their integrated terminals. Zed's
+copy uses `"buffer_font_features": { "calt": true }` to keep ligatures on.
+
 The README's settings, reproduced so this note stands alone:
 
 VS Code `settings.json`:
@@ -177,6 +182,19 @@ OpenMonoNerd-Regular.ttf: "OpenMono Nerd" "Regular"
 Full family enumeration showed all 90 OpenMono styles, all 90 OpenMono Kinky
 styles, and the single `OpenMono Nerd` family with 4 faces. The 90 styles are
 9 weights x 5 widths x upright/italic.
+
+The two editor configs were validated by parsing them after the edit (VS Code
+with `json.load`, Zed after stripping its `//` comments and trailing commas,
+since it is JSONC and would fail a plain `json.load`):
+
+```
+vscode: ok, 7 keys
+zed: ok, buffer_font_family= OpenMono terminal= {'font_family': 'OpenMono Nerd'}
+```
+
+Backups taken before editing:
+`~/.config/Code/User/settings.json.bak-20261202-084810` and
+`~/.config/zed/settings.json.bak-20261202-084810`.
 
 Not verified by command: that `cosmic-term` actually renders with the new face
 after restart. There is no CLI to query the running app's resolved font, and

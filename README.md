@@ -200,6 +200,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [openmono-nerd-font-install-2026-12-02.md](openmono-nerd-font-install-2026-12-02.md) | fonts, openmono, opencode, cosmic-term, fedora, terminal, fontconfig, nerd-fonts | 2026-12-02 |
 | [github-repo-rename-and-history-purge-2026-12-01.md](github-repo-rename-and-history-purge-2026-12-01.md) | github, git, history-rewrite, repo-migration, gh-cli, graphql, privacy | 2026-12-01 |
 | [kt02h20-tinhifi-firmware-onto-ja11-crossflash-2026-11-29.md](kt02h20-tinhifi-firmware-onto-ja11-crossflash-2026-11-29.md) | kt02h20, ktmicro, fiio, jadeaudio, ja11, tinhifi, crossflash, firmware, ktflash, usb-dac, alsa, fedora, linux, diskos, snowsky-disc, mq_player, 44-1khz | 2026-11-30 |
 | [opencode-auto-compaction-200k-context-2026-11-29.md](opencode-auto-compaction-200k-context-2026-11-29.md) | opencode, compaction, config, context-window, deepseek, opencode-go, fedora | 2026-11-29 |

@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-12-04 | [flameshot-14-to-15-local-rpm-rebuild-2026-12-04.md](flameshot-14-to-15-local-rpm-rebuild-2026-12-04.md) | how-to |
 | 2026-12-03 | [workstation-access-proxmox-nat-lab-subnet-2026-12-03.md](workstation-access-proxmox-nat-lab-subnet-2026-12-03.md) | how-to |
 | 2026-12-01 | [diskos-usb-dac-sample-rate-48k-2026-12-01.md](diskos-usb-dac-sample-rate-48k-2026-12-01.md) | investigation |
 | 2026-12-01 | [android-apple-music-bitrate-check-audio-flinger-redmi-note-12-pro.md](android-apple-music-bitrate-check-audio-flinger-redmi-note-12-pro.md) | investigation |
@@ -201,6 +202,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [flameshot-14-to-15-local-rpm-rebuild-2026-12-04.md](flameshot-14-to-15-local-rpm-rebuild-2026-12-04.md) | flameshot, fedora, rpm, rpmbuild, wayland, cosmic, screenshot, qt6, kdsingleapplication, packaging | 2026-12-04 |
 | [workstation-access-proxmox-nat-lab-subnet-2026-12-03.md](workstation-access-proxmox-nat-lab-subnet-2026-12-03.md) | ssh, networking, networkmanager, proxmox, fedora, ssh-config, static-route, lab | 2026-12-04 |
 | [openmono-nerd-font-install-2026-12-02.md](openmono-nerd-font-install-2026-12-02.md) | fonts, openmono, opencode, cosmic-term, fedora, terminal, fontconfig, nerd-fonts | 2026-12-02 |
 | [github-repo-rename-and-history-purge-2026-12-01.md](github-repo-rename-and-history-purge-2026-12-01.md) | github, git, history-rewrite, repo-migration, gh-cli, graphql, privacy | 2026-12-01 |

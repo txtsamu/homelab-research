@@ -229,6 +229,99 @@ link fontconfig, so the family will be visible to the app.
 - **Three long arrows are missing** from the Nerd build on purpose: `⟵ ⟶ ⟷`
   cannot be one cell wide, so the patcher output drops them.
 
+## Follow-up: "cosmic-term still shows the old font"
+
+Investigated 2026-12-02 and 2026-12-04 after the first restart looked
+unchanged. Both font knobs were in fact correct, and the font resolves
+through the same stack the terminal uses. What was learned:
+
+1. **There are two font knobs, not one.** `cosmic-term`'s own
+   `~/.config/cosmic/com.system76.CosmicTerm/v1/font_name` is applied with
+   `db.set_monospace_family(config.font_name)` in `App::init`. Separately, the
+   COSMIC-wide monospace font lives in
+   `~/.config/cosmic/com.system76.CosmicTk/v1/monospace_font` as a RON struct:
+
+   ```
+   (
+       family: "OpenMono Nerd",
+       weight: Normal,
+       stretch: Normal,
+       style: Normal,
+   )
+   ```
+
+   That second one was written at 08:47:25 on 2026-12-02, three minutes after
+   the install, so it was set through COSMIC Settings > Appearance during the
+   same debugging session. Both now name the same family.
+2. **`cosmic-text` defaults monospace to `Noto Sans Mono` in code**
+   (`FontSystem::new` calls `db.set_monospace_family("Noto Sans Mono")`), which
+   is the font everyone sees when the override does not land. `FontSystem::db_mut()`
+   does clear the match cache, so there is no stale-cache trap.
+3. **The font itself is valid for the app's filters.** A probe built against
+   `cosmic-text 0.19` (the version in `cosmic-term` 1.11.0's `Cargo.lock`) proved:
+   all 4 faces register with `monospaced=true`, weight 400/700, `Stretch::Normal`,
+   `set_monospace_family("OpenMono Nerd")` sticks, and `get_font_matches` returns
+   `OpenMonoNerd-Regular` first. These are the exact conditions
+   `cosmic-term`'s `font_name_faces_map.retain(...)` demands before it will list a
+   family.
+4. **`strace` shows the binary opens our files.** A traced launch
+   (`strace -f -e trace=openat` ) opened
+   `~/.local/share/fonts/OpenMonoNerd/*.ttf` about 1,400 times, so the fonts are
+   in the database, not silently skipped.
+5. **`cosmic-term` daemonizes.** `main()` calls `fork::daemon(true, true)` before
+   it reads config, so a visible window can belong to a daemon older than the
+   config edit. Closing windows and relaunching is normally enough (each launch
+   forks a fresh daemon), but "restart" is not as clean as it looks, and a daemon
+   that predates the edit keeps the old `font_name` in memory.
+
+Config state at the end of the session: `font_name` = `"OpenMono Nerd"`,
+`CosmicTk.monospace_font.family` = `"OpenMono Nerd"`, no `cosmic-term` running,
+so the next launch is a clean read. Visual confirmation still pending; the
+discriminator is the zero glyph (OpenMono's default zero has a dot, `cv01` gives
+a tall slash) plus the narrower Iosevka body compared with Noto Sans Mono.
+
+Diagnostic commands worth reusing:
+
+```bash
+# what the app will read, and whether it parses as a RON string
+cat ~/.config/cosmic/com.system76.CosmicTerm/v1/font_name
+
+# the COSMIC-wide monospace font
+cat ~/.config/cosmic/com.system76.CosmicTk/v1/monospace_font
+
+# does the family exist for fontconfig consumers
+fc-match "OpenMono Nerd"
+
+# which font files a launch actually touches
+strace -f -e trace=openat -o /tmp/ct.trace cosmic-term >/dev/null 2>&1
+grep -c openmono /tmp/ct.trace
+
+# is the loaded config string in the live process (heap scan)
+python3 - <<'EOF'
+import re
+pid = int(open('/tmp/ct.pid').read())
+mem = open(f"/proc/{pid}/mem", "rb", 0)
+hits = 0
+for line in open(f"/proc/{pid}/maps"):
+    m = re.match(r"([0-9a-f]+)-([0-9a-f]+) (\S+)", line)
+    if not m or 'r' not in m.group(3):
+        continue
+    a, b = int(m.group(1), 16), int(m.group(2), 16)
+    if b - a > 200 * 1024 * 1024:
+        continue
+    try:
+        mem.seek(a); data = mem.read(b - a)
+    except Exception:
+        continue
+    hits += data.count(b"OpenMono Nerd")
+print("heap occurrences:", hits)
+EOF
+```
+
+Watch for: `cosmic-term` crashes on close on Fedora 44 1.11.0 (a core dump was
+logged at 08:46:46 while closing the pre-change window). Nothing about that
+crash touched the config file.
+
 ## Related
 
 - [[cosmic-de-install-fedora43]]

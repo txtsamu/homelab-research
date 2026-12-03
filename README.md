@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-12-04 | [teapot-control-and-android-apk-build-2026-12-04.md](teapot-control-and-android-apk-build-2026-12-04.md) | how-to |
 | 2026-12-04 | [flameshot-14-to-15-local-rpm-rebuild-2026-12-04.md](flameshot-14-to-15-local-rpm-rebuild-2026-12-04.md) | how-to |
 | 2026-12-03 | [workstation-access-proxmox-nat-lab-subnet-2026-12-03.md](workstation-access-proxmox-nat-lab-subnet-2026-12-03.md) | how-to |
 | 2026-12-01 | [diskos-usb-dac-sample-rate-48k-2026-12-01.md](diskos-usb-dac-sample-rate-48k-2026-12-01.md) | investigation |
@@ -202,6 +203,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [teapot-control-and-android-apk-build-2026-12-04.md](teapot-control-and-android-apk-build-2026-12-04.md) | teapot, self-host, cloudflare-workers, hono, d1, bun, wrangler, flutter, android, apk, iroh, rustup, android-ndk, gradle, fedora | 2026-12-04 |
 | [flameshot-14-to-15-local-rpm-rebuild-2026-12-04.md](flameshot-14-to-15-local-rpm-rebuild-2026-12-04.md) | flameshot, fedora, rpm, rpmbuild, wayland, cosmic, screenshot, qt6, kdsingleapplication, packaging | 2026-12-04 |
 | [workstation-access-proxmox-nat-lab-subnet-2026-12-03.md](workstation-access-proxmox-nat-lab-subnet-2026-12-03.md) | ssh, networking, networkmanager, proxmox, fedora, ssh-config, static-route, lab | 2026-12-04 |
 | [openmono-nerd-font-install-2026-12-02.md](openmono-nerd-font-install-2026-12-02.md) | fonts, openmono, opencode, cosmic-term, fedora, terminal, fontconfig, nerd-fonts | 2026-12-02 |

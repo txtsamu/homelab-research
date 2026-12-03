@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-12-03 | [workstation-access-proxmox-nat-lab-subnet-2026-12-03.md](workstation-access-proxmox-nat-lab-subnet-2026-12-03.md) | how-to |
 | 2026-12-01 | [diskos-usb-dac-sample-rate-48k-2026-12-01.md](diskos-usb-dac-sample-rate-48k-2026-12-01.md) | investigation |
 | 2026-12-01 | [android-apple-music-bitrate-check-audio-flinger-redmi-note-12-pro.md](android-apple-music-bitrate-check-audio-flinger-redmi-note-12-pro.md) | investigation |
 | 2026-12-01 | [github-repo-rename-and-history-purge-2026-12-01.md](github-repo-rename-and-history-purge-2026-12-01.md) | how-to |
@@ -200,6 +201,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [workstation-access-proxmox-nat-lab-subnet-2026-12-03.md](workstation-access-proxmox-nat-lab-subnet-2026-12-03.md) | ssh, networking, networkmanager, proxmox, fedora, ssh-config, static-route, lab | 2026-12-04 |
 | [openmono-nerd-font-install-2026-12-02.md](openmono-nerd-font-install-2026-12-02.md) | fonts, openmono, opencode, cosmic-term, fedora, terminal, fontconfig, nerd-fonts | 2026-12-02 |
 | [github-repo-rename-and-history-purge-2026-12-01.md](github-repo-rename-and-history-purge-2026-12-01.md) | github, git, history-rewrite, repo-migration, gh-cli, graphql, privacy | 2026-12-01 |
 | [kt02h20-tinhifi-firmware-onto-ja11-crossflash-2026-11-29.md](kt02h20-tinhifi-firmware-onto-ja11-crossflash-2026-11-29.md) | kt02h20, ktmicro, fiio, jadeaudio, ja11, tinhifi, crossflash, firmware, ktflash, usb-dac, alsa, fedora, linux, diskos, snowsky-disc, mq_player, 44-1khz | 2026-11-30 |

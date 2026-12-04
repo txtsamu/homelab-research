@@ -129,7 +129,16 @@ ps -o pid,lstart,comm -p <cosmic-settings-daemon-pid>
 The daemon started 2026-11-30 17:45:40 and had not restarted since. PipeWire
 was stopped and started at 2026-12-04 05:49:48 and again at 17:07:29. The
 17:07 restart immediately followed `systemctl stop waydroid-container` run by
-the user; the trigger for the 05:49 restart was not identified.
+the user. The 05:49 restart coincided with an agent session working on the
+Apple Music / Waydroid setup (the sudo log shows `lxc-attach` into
+`com.apple.android.music` in that window). A scan of `crontab -l`, user timers
+and shell scripts under `~` found no job that restarts PipeWire, so both
+restarts were one-off manual or agent-driven actions, not a scheduled task.
+
+This is the same failure documented in
+[[pipewire-native-sample-rate-usb-dac-cosmic-volume-keys]] on Fedora 43. The
+1.11 symptom is the varlink `NoActiveSink` error rather than the older
+"no active sink device to apply operation to" log line.
 
 ## Root cause
 
@@ -252,9 +261,10 @@ A supervisor unit for `cosmic-settings-daemon` would conflict with
 - Why the daemon's PipeWire connection did not trigger its own reconnect loop
   was inferred from the source, not observed live. No panic or
   `pipewire service` log line was recorded for it.
-- The exact trigger of the 05:49:48 PipeWire restart was not found. The
-  17:07:29 restart followed a Waydroid container stop, but no Waydroid hook
-  that restarts PipeWire was located.
+- The exact command that restarted PipeWire at 05:49:48 was not found in the
+  logs. No cron job, systemd user timer or shell script does it, and no
+  Waydroid hook that restarts PipeWire was located. It was most likely run
+  manually inside the concurrent Waydroid/Apple Music agent session.
 - Whether the panel applet's UI refreshed correctly without a panel restart was
   not checked visually; the API and media keys were verified instead.
 - The `DefaultSink` response still has an empty `name` field. Volume control
@@ -272,6 +282,7 @@ A supervisor unit for `cosmic-settings-daemon` would conflict with
 
 ## Related
 
+- [[pipewire-native-sample-rate-usb-dac-cosmic-volume-keys]]
 - [[cosmic-de-install-fedora43]]
 - [[fedora-43-to-44-cosmic-upgrade-2026-11-30]]
 - [[fedora-pipewire-snowsky-disc-missing-falls-back-analog-2026-11-18]]

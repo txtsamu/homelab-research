@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-12-04 | [cosmic-volume-keys-dead-cosmic-settings-daemon-noactivesink-2026-12-04.md](cosmic-volume-keys-dead-cosmic-settings-daemon-noactivesink-2026-12-04.md) | troubleshooting |
 | 2026-12-04 | [waydroid-apple-music-bitperfect-fedora-2026-12-04.md](waydroid-apple-music-bitperfect-fedora-2026-12-04.md) | investigation |
 | 2026-12-04 | [teapot-control-and-android-apk-build-2026-12-04.md](teapot-control-and-android-apk-build-2026-12-04.md) | how-to |
 | 2026-12-04 | [flameshot-14-to-15-local-rpm-rebuild-2026-12-04.md](flameshot-14-to-15-local-rpm-rebuild-2026-12-04.md) | how-to |
@@ -314,6 +315,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [cosmic-volume-keys-dead-cosmic-settings-daemon-noactivesink-2026-12-04.md](cosmic-volume-keys-dead-cosmic-settings-daemon-noactivesink-2026-12-04.md) | cosmic, fedora, pipewire, wireplumber, audio, volume-keys, media-keys, varlink, cosmic-settings-daemon, alsa | 2026-12-04 |
 | [tinhifi-writechip-zip-cn-domain-tls-block-2026-11-29.md](tinhifi-writechip-zip-cn-domain-tls-block-2026-11-29.md) | tinhifi, ueeshop, cloudflare, tls-handshake, curl, mirror, download, dac-firmware, kt02h20, fedora | 2026-11-29 |
 | [agy-tmux-ssh-file-token-relogin-2026-11-28.md](agy-tmux-ssh-file-token-relogin-2026-11-28.md) | antigravity, agy, tmux, ssh, keyring, oauth, token-storage, fedora, cosmic | 2026-11-28 |
 | [camofox-bundle-cache-sweep-durable-install-2026-11-28.md](camofox-bundle-cache-sweep-durable-install-2026-11-28.md) | camofox, camoufox, home, nixos, systemd, hermes, cache-cleanup, provisioning, opencode, websearch | 2026-11-28 |

@@ -10,13 +10,14 @@ status: current
 
 ## Time estimate
 
-About 10 minutes wall clock in total. Measured: first SSH attempt at 08:04 WIB, device node restored at 08:09:18 WIB, verification (git probe, `hermes update --check`, logrotate, `systemctl --failed`) finished by about 08:12 WIB.
+About 13 minutes of actual work, spread across 08:04 to 09:01 WIB (the update was run later, after the diagnosis and the go-ahead). Measured: first SSH attempt at 08:04 WIB, device node restored at 08:09:18 WIB, verification (git probe, `hermes update --check`, logrotate, `systemctl --failed`) done by about 08:12 WIB, then `hermes update --gateway` from 08:58:54 to 09:01:36 WIB.
 
 | Step | Time | Measured or estimate |
 |---|---|---|
 | SSH host key verification against the agenix recipient | ~2 min | estimate |
 | Read `update.log`, receipts, and reproduce the git probe | ~5 min | estimate |
 | Restore `/dev/null` and verify | <2 min | measured (08:09:18 for logrotate start, checks right after) |
+| `hermes update --gateway`, 2545 commits plus TUI/web builds | 2 min 42 s | measured (receipt `started_at` to `finished_at`) |
 
 ## Symptom
 
@@ -154,6 +155,51 @@ active
 active
 ```
 
+## Applied the upgrade
+
+Ran the real update after the device node was restored:
+
+```
+$ sudo env -u PYTHONPATH HOME=/root hermes update --gateway
+...
+✓ Code updated!
+→ 2 plugin update(s) from the new catalog in this profile: mcp-serve, qqbot
+→ Syncing bundled skills to all profiles...
+→ Checking configuration for new options...
+  ✓ Profile 'audio': config format updated (v54 → v56)
+  ...
+✓ Update complete! (v0.23.5 → v0.23.6) [detached @ a6d60eda2a]
+
+→ Installing cua-driver (default tool; opt out with `hermes pm install --without cua-driver`)...
+  ⚠ cua-driver was not installed: ... cua-driver: error while loading shared libraries: libX11.so.6: cannot open shared object file
+Fleet version check:
+  ✓ default (pid 2864241) @ a6d60eda — up to date
+EXIT=0
+```
+
+Post-state:
+
+```
+$ git -C /opt/hermes-source log -1 --format="%H %s"
+a6d60eda2aa6d0bf59189a79647ca8e35600a141 fix(sessions): re-statement display covers JSON parts, ...
+
+$ systemctl is-active hermes-gateway hermes-mcp
+active
+active
+$ systemctl --failed
+0 loaded units listed.
+$ ls -l /dev/null
+crw-rw-rw- 1 root root 1, 3 Dec  5 08:09 /dev/null
+```
+
+The receipt flipped from `channel_unresolved` to `"outcome": "success"`, pre `0.23.5` / post `0.23.6`, exit code absent (clean), 2 min 42 s end to end.
+
+Non-blocking follow-ups from this run:
+
+- `launch_files` still warns about the read-only NixOS-managed `/etc/systemd/system/hermes-gateway.service`. Expected on this box, see [[hermes-update-broken-git-and-nixos-uv]].
+- `cua-driver` still fails to install: `libX11.so.6: cannot open shared object file`. It is a default optional tool, not needed by the gateway.
+- 12 profiles were migrated from config format v54 to v56, and the plugin catalog now offers `mcp-serve` and `qqbot` updates. Applying those is a separate `hermes plugins update`.
+
 ## Gotchas
 
 - The updater hides git's stderr. `returned non-zero exit status 128` with no message is easy to misread as a network or auth problem. If a hermes git probe fails, rerun the exact command with `GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null` first.
@@ -165,8 +211,9 @@ active
 ## What was not verified
 
 - Which process replaced `/dev/null` with a regular file. Birth time was 02:46:35, the contents are an iptables-save style line from the k3s/flannel rule set, and no journal entry names a creator. A 6.6 MB command dump in `/root/hermes-workspace/.../cmds.json` from the same minute was unrelated agent work, and the scripts around it were probing a Samsung TV over SSH. A container or FHS sandbox with host `/dev` bind-mounted is a plausible writer, but I have no proof.
-- The actual upgrade to v0.23.6 was not run, only `--check`. The update path has known follow-ups documented in [[hermes-update-broken-git-and-nixos-uv]]: the read-only NixOS-managed systemd unit warning, and the `cua-driver` install failing on missing `libX11.so.6`.
 - Whether the unknown writer will recreate the file and break things again. Watch `journalctl -g '/dev/null'` and `systemctl --failed` after the next reboot or container restart.
+- The gateway came up on the new build and the receipt is clean, but no functional smoke test of the new release (Telegram turn, plugin, cron job) was run beyond the fleet version check.
+- The `cua-driver` dependency gap (`libX11.so.6`) was not fixed; `nix-ld` is enabled but does not provide X11 libraries by default, so closing it would need `programs.nix-ld.libraries` additions.
 
 ## Related
 

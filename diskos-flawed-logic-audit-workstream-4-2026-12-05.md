@@ -31,6 +31,12 @@ Total: about 15 min of agent wall clock. The hand-run re-verification commands b
 
 ## Bug 1: `vbus_plain_charger()` failed open on an unreadable UDC state
 
+> **Reversed later the same day.** Workstream 4A changed this to treat an empty/unreadable UDC state as "no
+> attached host", matching `usb_host_attached()` in `ui/main.c`. The caller analysis below is wrong:
+> `vbus_plain_charger()` only gates the charging overlay and does not power USB Audio on (that path uses
+> `vbus_external_input()`). See
+> [[diskos-workstream-4a-ui-usb-route-modes-2026-12-05]] for the current behaviour and tests.
+
 File `ui/vbus.c:40-46`. The function treats "plain charger" as "every UDC state file says `not attached`". Two
 error paths skipped the state entirely:
 

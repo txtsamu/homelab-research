@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-12-06 | [cosmic-applet-audio-high-cpu-pipewire-pulse-down-2026-12-06.md](cosmic-applet-audio-high-cpu-pipewire-pulse-down-2026-12-06.md) | troubleshooting |
 | 2026-12-06 | [diskos-workstream-4-cleanup-dac-standardize-commit-2026-12-06.md](diskos-workstream-4-cleanup-dac-standardize-commit-2026-12-06.md) | build-log |
 | 2026-12-05 | [diskos-workstream-4a-ui-usb-route-modes-2026-12-05.md](diskos-workstream-4a-ui-usb-route-modes-2026-12-05.md) | build-log |
 | 2026-12-05 | [diskos-flawed-logic-audit-workstream-4-2026-12-05.md](diskos-flawed-logic-audit-workstream-4-2026-12-05.md) | build-log |
@@ -319,6 +320,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [cosmic-applet-audio-high-cpu-pipewire-pulse-down-2026-12-06.md](cosmic-applet-audio-high-cpu-pipewire-pulse-down-2026-12-06.md) | cosmic, fedora, pipewire, pipewire-pulse, audio, cpu, iced, systemd, wayland, malloc_trim | 2026-12-06 |
 | [hermes-update-failed-dev-null-not-a-device-2026-12-05.md](hermes-update-failed-dev-null-not-a-device-2026-12-05.md) | hermes, hermes-agent, home, nixos, git, dev-null, devtmpfs, systemd, logrotate, update | 2026-12-05 |
 | [cosmic-volume-keys-dead-cosmic-settings-daemon-noactivesink-2026-12-04.md](cosmic-volume-keys-dead-cosmic-settings-daemon-noactivesink-2026-12-04.md) | cosmic, fedora, pipewire, wireplumber, audio, volume-keys, media-keys, varlink, cosmic-settings-daemon, alsa | 2026-12-04 |
 | [tinhifi-writechip-zip-cn-domain-tls-block-2026-11-29.md](tinhifi-writechip-zip-cn-domain-tls-block-2026-11-29.md) | tinhifi, ueeshop, cloudflare, tls-handshake, curl, mirror, download, dac-firmware, kt02h20, fedora | 2026-11-29 |

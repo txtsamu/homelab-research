@@ -325,11 +325,53 @@ restarted in the first place was not investigated.
 
 ## What was not verified
 
-- No clean rebuild. `make -C ui` was incremental, so only the touched sources plus the link are proven.
+- A full clean rebuild was run after the continuation commit (23.7 s, see the post-closeout section below). Only
+  on-device behaviour remains unverified.
 - No flash and no on-device USB DAC test. The 10 s settle, the re-select rebind and the reconnect reconciliation
   are host-test and compile verified, not behaviour verified against a real Android phone.
 - `modes.c` has no host harness, so the `now_nonzero()` change there is compile-verified only.
 - The `cosmic-applet-audio` fix was not re-checked after a reboot, and `pipewire-pulse` was not enabled.
+
+## Post-closeout continuation (2026-12-06)
+
+The closeout was not the end of the session. Another commit landed on `dev` between the closeout and the final
+push (a parallel workstream, not this one), and one documentation commit followed:
+
+- `07e9794` Guard serial_stop fuser against nodes that are not serial ports
+- `f67fc9b` Refresh comments.md dacinfo anchors and entry counts
+
+`f67fc9b` fixes three documentation defects the closeout left behind: the `ui/dacinfo.h` section still anchored
+`L24` at the old `dacinfo_get()` declaration (that line is now `dacinfo_reset()`), `ui/dacinfo.c` still described
+the removed `if(!g_uev_seen) s.rate_hz = alsa_rate();` line, and the index counts for six files were stale. The
+new entries document `dacinfo_reset()`, `dacinfo_reconcile()` and the ALSA-read-on-every-call behaviour in
+`dacinfo_get()`. Pushed as `07e9794..f67fc9b`.
+
+A clean cross-build replaced the incremental one:
+
+```
+$ rm -f ui/*.o && time make -C ui
+real 0m23.667s
+artifact: mq_ui
+md5: 9db5b66c7df3ba39f69c8c58b9dd003b
+size: 5538836
+cc: mipsel-linux-musl-gcc (GCC) 11.2.0
+```
+
+The Python suite was run per module (`python3 -m unittest discover -s tests -p test_X.py`) because a single
+`discover` process was repeatedly killed by server restarts. All 33 modules were covered. Four failure groups
+reproduce unchanged at the base commit `df8b802` in a throwaway worktree, so they are environmental and not caused
+by this work:
+
+| Module | Result | Cause |
+|---|---|---|
+| `test_gui_theme` | 3 errors | `ModuleNotFoundError: tkinter` (host Python 3.14 without Tk) |
+| `test_windows_driver_setup` | 4 errors | same missing `tkinter` |
+| `test_usbboot_transport` | 2 failures | compiled mock exits with SIGSEGV (`returncode -11`) on `case=4` |
+| `test_windows_cli` | 1 failure | release spec inventory differs from the built vendor tree |
+
+Verified clean on the final tree: `make -C ui check-theme checkpunct check-spdx` (exit 0, `checkpunct: clean`,
+`check-spdx: clean`), `make -C ui/tests` (exit 0, all host C tests), `gadget_list_test.py` (PASS),
+`outseq_guard_test.py` (5 tests OK).
 
 ## Related
 

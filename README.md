@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-12-07 | [antigravity-tarball-install-fedora-2026-12-07.md](antigravity-tarball-install-fedora-2026-12-07.md) | how-to |
 | 2026-12-06 | [cosmic-volume-keys-dead-settings-daemon-socket-unlinked-2026-12-06.md](cosmic-volume-keys-dead-settings-daemon-socket-unlinked-2026-12-06.md) | troubleshooting |
 | 2026-12-06 | [cosmic-applet-audio-high-cpu-pipewire-pulse-down-2026-12-06.md](cosmic-applet-audio-high-cpu-pipewire-pulse-down-2026-12-06.md) | troubleshooting |
 | 2026-12-06 | [diskos-workstream-4-cleanup-dac-standardize-commit-2026-12-06.md](diskos-workstream-4-cleanup-dac-standardize-commit-2026-12-06.md) | build-log |
@@ -211,6 +212,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [antigravity-tarball-install-fedora-2026-12-07.md](antigravity-tarball-install-fedora-2026-12-07.md) | antigravity, linux, fedora, electron, install, desktop-entry, asar | 2026-12-07 |
 | [teapot-control-and-android-apk-build-2026-12-04.md](teapot-control-and-android-apk-build-2026-12-04.md) | teapot, self-host, cloudflare-workers, hono, d1, bun, wrangler, flutter, android, apk, iroh, rustup, android-ndk, gradle, fedora | 2026-12-04 |
 | [flameshot-14-to-15-local-rpm-rebuild-2026-12-04.md](flameshot-14-to-15-local-rpm-rebuild-2026-12-04.md) | flameshot, fedora, rpm, rpmbuild, wayland, cosmic, screenshot, qt6, kdsingleapplication, packaging | 2026-12-04 |
 | [workstation-access-proxmox-nat-lab-subnet-2026-12-03.md](workstation-access-proxmox-nat-lab-subnet-2026-12-03.md) | ssh, networking, networkmanager, proxmox, fedora, ssh-config, static-route, lab | 2026-12-04 |

@@ -322,8 +322,9 @@ checkpoint: no tracked changes
 
 ## What was not verified
 
-- The ablation ran on `b750dd9`, one commit before the final prune. Condition C matches the
-  final tree, but the final tree was not re-evaluated.
+- The ablation ran on `b750dd9`, one commit before the final prune. Condition C deleted
+  `tests/test_agent_docs.py`; the final tree ships a rewritten version that asserts the new
+  shape. The final tree itself was not re-evaluated.
 - T2 tests host-compiled C only. No cross-build, no flash, no on-device run.
 - No clean rebuild of the full installer payload.
 - Three replicates per cell, and both the run agent and the judge are LLMs. The 2-point

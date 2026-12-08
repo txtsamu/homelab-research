@@ -264,7 +264,7 @@ curl -X DELETE -u "$E:$P" \
   "http://192.168.50.230:5080/api/default/streams/system_cpu_load_average_15m?type=metrics"
 ```
 
-The active hosts re-reported within 30s. `system_cpu_load_average_15m` then held exactly nine `host_name` values, one `home`, and the Hosts page renders a single row. The delete drops up to 3h of load-average history; every other stream is untouched. The old pods' `system_cpu_load_average_1m`/`5m` samples remain but are unreachable from the page because the pods are not in the host list.
+The active hosts re-reported within 30s. `system_cpu_load_average_15m` then held exactly nine `host_name` values, one `home`, and a browser re-check at 18:03 confirmed 9 rows, 9 active, one `home`. The delete drops up to 3h of load-average history; every other stream is untouched. The old pods' `system_cpu_load_average_1m`/`5m` samples remain but are unreachable from the page because the pods are not in the host list.
 
 ## Verification
 
@@ -353,6 +353,7 @@ The Kubernetes page was also re-checked in a browser: the cluster picker offers 
 - cAdvisor/prometheus-autodiscovery on the gateway times out against the MetalLB speaker `192.168.50.200:7472`. Pre-existing, unrelated to this rollout.
 - The collector agent's `failed to read usage at /hostfs/root/evomem-kb: permission denied` error, which it used to log every 30s, disappeared when its `hostmetrics` receiver was removed.
 - Metrics are still double-covered in places: vmagent scrapes node-exporter and KSM, the chart scrapes kubeletstats and cAdvisor. The hostmetrics duplicate on `home` is gone after Step 6. Labels differ, but quotas and dashboards should be reviewed before adding more.
+- The Hosts page's OS column is `—` for `home` because the native collector does not send `os.type`; the removed agent pods did. Cosmetic. Add `os.type=linux` to the host collector resource attributes if the column matters.
 - `vmagent-home` still carries the OpenObserve basic-auth credential URL-encoded in its `-remoteWrite.url` argument, visible in the pod spec. A Secret-backed flag would be better.
 
 ## References

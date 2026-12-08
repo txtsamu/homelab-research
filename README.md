@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-12-08 | [pdf-form-overlay-reportlab-pypdf-2026-12-08.md](pdf-form-overlay-reportlab-pypdf-2026-12-08.md) | how-to |
 | 2026-12-08 | [openobserve-proxmox-dashboard-host-filter-2026-12-08.md](openobserve-proxmox-dashboard-host-filter-2026-12-08.md) | how-to |
 | 2026-12-08 | [openobserve-collector-fleet-rollout-2026-12-08.md](openobserve-collector-fleet-rollout-2026-12-08.md) | how-to |
 | 2026-12-08 | [libvirt-remove-vm-full-cleanup-2026-12-08.md](libvirt-remove-vm-full-cleanup-2026-12-08.md) | how-to |
@@ -216,6 +217,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [pdf-form-overlay-reportlab-pypdf-2026-12-08.md](pdf-form-overlay-reportlab-pypdf-2026-12-08.md) | pdf, reportlab, pypdf, form-filling, insurance | 2026-12-08 |
 | [openobserve-proxmox-dashboard-host-filter-2026-12-08.md](openobserve-proxmox-dashboard-host-filter-2026-12-08.md) | openobserve, dashboards, promql, proxmox, pve-exporter, homelab, observability, variables | 2026-12-08 |
 | [openobserve-collector-fleet-rollout-2026-12-08.md](openobserve-collector-fleet-rollout-2026-12-08.md) | openobserve, opentelemetry, otel-collector, observability, k3s, kubernetes, journald, hostmetrics, nixos, homelab, fleet, kube-state-metrics | 2026-12-08 |
 | [libvirt-remove-vm-full-cleanup-2026-12-08.md](libvirt-remove-vm-full-cleanup-2026-12-08.md) | libvirt, kvm, qemu, virsh, vm, cleanup, fedora, storage-pool, br0, selinux | 2026-12-08 |

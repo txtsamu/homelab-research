@@ -351,8 +351,8 @@ The Kubernetes page was also re-checked in a browser: the cluster picker offers 
 - `mikrotik` cannot run a collector. It stays SNMP-scraped by `snmp-exporter`.
 - The chart gateway still logs a failed scrape for `kube-state-metrics.kube-system.svc.cluster.local` every 30s. Harmless but noisy; consolidating KSM into one source is deliberate future work.
 - cAdvisor/prometheus-autodiscovery on the gateway times out against the MetalLB speaker `192.168.50.200:7472`. Pre-existing, unrelated to this rollout.
-- The collector agent logs `failed to read usage at /hostfs/root/evomem-kb: permission denied` every 30s from its filesystem scraper.
-- Metrics are now double-covered in places: vmagent scrapes node-exporter and KSM, the chart scrapes kubeletstats and cAdvisor. Labels differ, but quotas and dashboards should be reviewed before adding more.
+- The collector agent's `failed to read usage at /hostfs/root/evomem-kb: permission denied` error, which it used to log every 30s, disappeared when its `hostmetrics` receiver was removed.
+- Metrics are still double-covered in places: vmagent scrapes node-exporter and KSM, the chart scrapes kubeletstats and cAdvisor. The hostmetrics duplicate on `home` is gone after Step 6. Labels differ, but quotas and dashboards should be reviewed before adding more.
 - `vmagent-home` still carries the OpenObserve basic-auth credential URL-encoded in its `-remoteWrite.url` argument, visible in the pod spec. A Secret-backed flag would be better.
 
 ## References

@@ -305,6 +305,29 @@ survived the move with its remote intact.
 - `~/.config/Code`, Ghidra's full config tree and other IDE state were not audited beyond the
   `java_home.save` hit; a stale `recently opened` entry is expected and harmless.
 
+## Follow-up (same day): the rules are now in `AGENTS.md`
+
+A layout that only lives in chat is a layout the next session undoes. So the same day, `~/AGENTS.md`
+(the file the agent tooling reads) got a new section: *"Home directory layout: keep `~` tidy, no loose
+files (2026-12-09)"*. It states the allowed top level, a table routing each kind of write into
+`code/`, `toolchains/`, `data/`, `media/` or `/tmp/opencode/`, and six hard rules:
+
+- never recreate any of the 18 collapsed top-level names (the old `~/venvs`, `~/projects`, `~/Music`
+  and so on, listed in full in the AGENTS.md section);
+- never move `~/nfs_photos` (autofs, `/etc/fstab`);
+- leave `Desktop`/`Public`/`Templates` empty, XDG paths resolve via `user-dirs.dirs`;
+- grep for stored absolute paths before any future move;
+- use the existing `GOPATH`/`ANDROID_HOME`/`ANDROID_SDK_ROOT`/`GHIDRA_INSTALL_DIR` instead of hardcoding;
+- anything dropped in the root during a task gets moved before the session reports done.
+
+Two stale references inherited from the move were fixed in the same edit: the "write it up in
+`~/homelab-research`" instruction pointed at a path that no longer exists, and would have recreated
+exactly the loose top-level dir this session removed. It now names `~/code/homelab-research`, as does
+the README index instruction.
+
+`~/AGENTS.md` is not in a git repo, so there is no commit for it. The backup rule still applies: it is
+plain markdown in the home root, next to `CLAUDE.md`.
+
 ## Related
 
 - [[home-directory-reorg-projects-logs-probes-2026-11-27]] — first tidy pass, and the source of the

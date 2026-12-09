@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-12-10 | [mikrotik-pc-usb-tether-loop-guard-and-tls-stall-2026-12-10.md](mikrotik-pc-usb-tether-loop-guard-and-tls-stall-2026-12-10.md) | troubleshooting |
 | 2026-12-09 | [downloads-into-data-via-symlink-2026-12-09.md](downloads-into-data-via-symlink-2026-12-09.md) | how-to |
 | 2026-12-09 | [perses-proxmox-dashboard-host-selector-2026-12-09.md](perses-proxmox-dashboard-host-selector-2026-12-09.md) | how-to |
 | 2026-12-09 | [home-reorg-code-toolchains-data-media-2026-12-09.md](home-reorg-code-toolchains-data-media-2026-12-09.md) | how-to |
@@ -340,6 +341,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [mikrotik-pc-usb-tether-loop-guard-and-tls-stall-2026-12-10.md](mikrotik-pc-usb-tether-loop-guard-and-tls-stall-2026-12-10.md) | mikrotik, routeros, usb-tethering, wan-backup, routing-loop, blackhole-route, systemd, tcp, retransmissions, packet-loss, xl-axiata, rndis, technitium | 2026-12-10 |
 | [px2-unreachable-arp-failed-wol-not-woken-2026-12-07.md](px2-unreachable-arp-failed-wol-not-woken-2026-12-07.md) | proxmox, px2, homelab, networking, arp, wake-on-lan, wol, victoriametrics, blackbox-exporter, node-exporter, outage, monitoring | 2026-12-09 |
 | [cosmic-bg-wl-shm-pool-protocol-error-wallpaper-stuck-2026-12-09.md](cosmic-bg-wl-shm-pool-protocol-error-wallpaper-stuck-2026-12-09.md) | cosmic-desktop, cosmic-bg, cosmic-session, fedora, wayland, wallpaper, wl_shm, journald, oom, system76 | 2026-12-09 |
 | [cosmic-volume-keys-dead-settings-daemon-socket-unlinked-2026-12-06.md](cosmic-volume-keys-dead-settings-daemon-socket-unlinked-2026-12-06.md) | cosmic, fedora, fedora44, wayland, audio, pipewire, volume-keys, media-keys, cosmic-settings-daemon, varlink, unix-socket, logitech | 2026-12-06 |
@@ -398,7 +400,7 @@ One combined view across all three tables below, so the latest work is visible a
 | [homelab-cloudflared-tunnel-stopped.md](homelab-cloudflared-tunnel-stopped.md) | cloudflared, cloudflare-tunnel, systemd, homelab | 2026-08-28 |
 | [homelab-lvm-thin-reclaim-fstrim.md](homelab-lvm-thin-reclaim-fstrim.md) | proxmox, lvm-thin, xfs, fstrim, storage, podman, homelab-vm | 2026-08-23 |
 | [immich-random-stops-automount-root-cause.md](immich-random-stops-automount-root-cause.md) | immich, systemd, automount, nfs, quadlet, podman, forensics, nextcloud, podman-auto-update | 2026-08-23 |
-| [mikrotik-pc-usb-tether-wan-failover.md](mikrotik-pc-usb-tether-wan-failover.md) | mikrotik, routeros, failover, wan-backup, usb-tethering, firewalld, nat, warp | 2026-08-12 |
+| [mikrotik-pc-usb-tether-wan-failover.md](mikrotik-pc-usb-tether-wan-failover.md) | mikrotik, routeros, failover, wan-backup, usb-tethering, firewalld, nat, warp | 2026-12-10 |
 | [vpd-ssh-cloudflared-slow-connect.md](vpd-ssh-cloudflared-slow-connect.md) | ssh, cloudflared, cloudflare-access, pam, ssh-multiplexing | 2026-08-03 |
 | [llama-server-qwen9b-crash-loop-cpu-heat.md](llama-server-qwen9b-crash-loop-cpu-heat.md) | llama-server, systemd, rocm, cpu-temp, crash-loop, fedora | 2026-07-31 |
 | [fedora-perf-audit-openrgb-i2c-dup-scan.md](fedora-perf-audit-openrgb-i2c-dup-scan.md) | fedora, performance, use-method, sysstat, openrgb, i2c, cosmic-de | 2026-07-26 |

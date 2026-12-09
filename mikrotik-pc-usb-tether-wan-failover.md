@@ -2,7 +2,7 @@
 type: troubleshooting
 tags: [mikrotik, routeros, failover, wan-backup, usb-tethering, firewalld, nat, warp]
 created: 2026-08-12
-last_verified: 2026-08-12
+last_verified: 2026-12-10
 status: current
 ---
 
@@ -309,6 +309,23 @@ All three succeeded with real data, not just connection resets. Final proof
 was this doc's own publish: `git push origin master` from the homelab box,
 previously failing with `Could not resolve host` / `Connection timed out`,
 completed normally once the `ip rule` fix was in place.
+
+## 2026-12-10 update: loop guard, and the real cause of the TLS stalls
+
+Two follow-ups, both in [[mikrotik-pc-usb-tether-loop-guard-and-tls-stall-2026-12-10]]:
+
+- The PC now carries `blackhole default metric 1000`, persisted by
+  `tether-loopguard.service`. Without it, losing the tether made the PC fall
+  back to `default via 192.168.50.1` and bounce LAN packets back to the router
+  forever. The guard is between the DHCP tether default (101) and the static
+  `br0` default (20425), so it only ever wins when the tether is gone.
+- The multi-second TLS handshakes are **not** a cable fault. A packet capture
+  shows the last handshake segment dropped upstream of the phone, followed by a
+  4.4 s sender RTO, on every destination. A 10 MB download retransmitted 49% of
+  its bytes (42% of 1400-byte segments) while 1500-byte DF pings ran at 0% loss
+  and RTT stayed flat under load. Phone counters, the USB link and MTU were all
+  ruled out, so this is carrier-side burst policing: single flows get 0.5 to
+  0.8 MB/s, parallel flows reach 9 to 19 Mbps.
 
 ## Notes on secrets
 

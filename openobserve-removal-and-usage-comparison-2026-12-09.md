@@ -42,6 +42,22 @@ Conclusion: a full TSDB plus dashboard server is overkill for one k3s node and a
 
 Untouched on purpose: VictoriaMetrics (62d retention), vmalert, kube-state-metrics, Perses, the scrape config, and the LB pool membership of .230.
 
+## Follow-up: the collector half (same evening)
+
+The OO rollout on 8 Dec also installed an OpenTelemetry pipeline that nobody remembered to remove with it. Both namespaces were 28h old, sitting in a broken state:
+
+| Layer | Object |
+|---|---|
+| k3s / helm | release `o2c` (chart openobserve-collector-0.10.0) in `openobserve-collector`: DaemonSet agent, StatefulSet gateway, 6 services, secret `openobserve-collector-auth` |
+| k3s / cluster | `opentelemetry-operator-system` namespace, 4 OTel CRDs, 2 admission webhooks, 3 ClusterRoles, 2 ClusterRoleBindings |
+
+It exported to `http://openobserve.homelab.svc:5080/api/default/` and had been failing since the delete with `lookup openobserve.homelab.svc.cluster.local: no such host`, retrying and dropping batches (57 items in a single line of the log). Cost while broken: 130 MiB (agent) + 222 MiB (gateway) + 34 MiB (operator), about 0.034 cores, all wasted.
+
+Removed with `helm uninstall o2c`, the two namespaces, the four CRDs, both webhooks, the RBAC and the two aggregated APIServices. Nothing else in the cluster referenced OTel: zero other collector CRs, zero Instrumentations, zero otel env vars in `homelab`.
+
+`cert-manager` was audited at the same time and kept: it is pre-existing (Oct 9) and its only current consumer was the operator's own serving certificate, so it is now idle but available for future TLS. Left alone by choice, along with the empty `default` namespace.
+
+
 ## What was preserved
 
 - `openobserve-archive/dashboards/` in this repo: all 9 OO dashboards as JSON, exported through `/api/default/dashboards` before the delete. OO had no alerts, destinations, pipelines or functions (all empty), so the dashboards are the whole state.

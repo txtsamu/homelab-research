@@ -338,6 +338,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [px2-unreachable-arp-failed-wol-not-woken-2026-12-07.md](px2-unreachable-arp-failed-wol-not-woken-2026-12-07.md) | proxmox, px2, homelab, networking, arp, wake-on-lan, wol, victoriametrics, blackbox-exporter, node-exporter, outage, monitoring | 2026-12-09 |
 | [cosmic-bg-wl-shm-pool-protocol-error-wallpaper-stuck-2026-12-09.md](cosmic-bg-wl-shm-pool-protocol-error-wallpaper-stuck-2026-12-09.md) | cosmic-desktop, cosmic-bg, cosmic-session, fedora, wayland, wallpaper, wl_shm, journald, oom, system76 | 2026-12-09 |
 | [cosmic-volume-keys-dead-settings-daemon-socket-unlinked-2026-12-06.md](cosmic-volume-keys-dead-settings-daemon-socket-unlinked-2026-12-06.md) | cosmic, fedora, fedora44, wayland, audio, pipewire, volume-keys, media-keys, cosmic-settings-daemon, varlink, unix-socket, logitech | 2026-12-06 |
 | [cosmic-applet-audio-high-cpu-pipewire-pulse-down-2026-12-06.md](cosmic-applet-audio-high-cpu-pipewire-pulse-down-2026-12-06.md) | cosmic, fedora, pipewire, pipewire-pulse, audio, cpu, iced, systemd, wayland, malloc_trim | 2026-12-06 |

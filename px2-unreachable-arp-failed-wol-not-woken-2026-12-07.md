@@ -193,18 +193,65 @@ sent eight hours earlier.
 
 WoL needs three things, and any one missing kills it:
 
-1. NIC firmware listening in soft-off. On Debian/Proxmox that is armed with
-   `ethtool -s <iface> wol g`; `ethtool --help` on px1 shows the syntax
-   (`wol p|u|m|b|a|g|s|f|d...`, `g` is magic packet). This is not persistent
-   across reboots by default and nobody records having set it on px2.
-2. BIOS/UEFI "Wake on LAN" enabled and standby power left on the slot.
-3. The machine actually in S5/S4/S3. A hung kernel or a dead PSU never reads
-   the packet. Our cold boot at 07:33 the next morning is consistent with a
-   manual power-on or power returning, not with WoL.
+1. NIC firmware listening in soft-off, armed with `ethtool -s <iface> wol g`.
+   Checked on 2026-12-09: **this was already on.** `ethtool eno1` on px2 reports
+   `Supports Wake-on: pumbg` and `Wake-on: g`, and it survived the cold boot,
+   because the `e1000e` driver reads the setting from the NIC NVM. So the NIC
+   side is not the culprit.
+2. BIOS/UEFI "Wake on LAN" enabled and standby power left on the slot. Cannot be
+   read remotely. The fact that `g` came back after a full power cycle suggests
+   the firmware APM/WoL bits are set, but it is not proof.
+3. The machine actually in S5/S4/S3. A hung kernel or a dead PSU never reads the
+   packet. With the NIC armed, this is now the most likely explanation: either
+   the box was not in a soft-off state, or it had no standby power at all, which
+   is exactly what a PSU or breaker event looks like. The cold boot at 07:33 is
+   consistent with a manual power-on or power returning, not with our packet.
 
-None of these can be confirmed remotely. The next time px2 is up, the durable
-fix is: `ethtool -s eno1 wol g`, persist it via a systemd unit or network hook,
-and enable "Wake on LAN" plus "Restore on AC Power Loss = Power On" in the BIOS.
+### What was done about it (2026-12-09)
+
+Discovery, read only:
+
+```bash
+ssh px2 'ethtool eno1 | grep -iA1 "Wake-on"'
+#  Supports Wake-on: pumbg
+#  Wake-on: g
+
+ssh px2 'grep -rn wol /etc/network/interfaces /etc/network/interfaces.d/ /etc/rc.local /etc/systemd/system/ /etc/udev/rules.d/ 2>/dev/null'
+# no output: nothing re-applied it, the value came from the NIC NVM
+```
+
+Since nothing persisted the setting explicitly, a one-shot unit was added so it
+is deterministic even if a driver update or NVM change loses it. The unit does
+not touch the link and needs no reboot:
+
+```ini
+# /etc/systemd/system/wol-eno1.service
+[Unit]
+Description=Enable Wake-on-LAN (magic packet) on eno1
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/ethtool -s eno1 wol g
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+systemctl daemon-reload
+systemctl enable --now wol-eno1.service
+systemctl is-enabled wol-eno1.service   # enabled
+systemctl is-active  wol-eno1.service   # active
+ethtool eno1 | grep -iA1 "Wake-on"      # Wake-on: g
+ip -br link show eno1                   # still UP, no flap
+```
+
+Still open on the hardware side: the BIOS "Wake on LAN" option and "Restore on
+AC Power Loss = Power On" can only be set at the console. And WoL cannot be
+tested without powering the host down, which was explicitly out of scope here.
+
 
 ## Gotchas found along the way
 
@@ -232,8 +279,11 @@ and enable "Wake on LAN" plus "Restore on AC Power Loss = Power On" in the BIOS.
 - Root cause. Power loss, PSU failure, hard hang and physical link loss all fit
   the data. Nothing distinguishes them without being at the machine.
 - Whether WoL is enabled on px2's NIC or BIOS. The packets were correct and
-  reached the LAN broadcast domain (the MAC was right), but the NIC may simply
-  be deaf in soft-off. Do not read the failure as "WoL is broken on the network".
+  reached the LAN broadcast domain (the MAC was right). On 2026-12-09 the NIC
+  was confirmed armed (`Wake-on: g`), so the NIC is not deaf; the BIOS option is
+  still unverified. Do not read the failed wake as "WoL is broken on the network".
+- Whether a magic packet actually wakes px2 now. That needs a power-off, which
+  was out of scope. The systemd unit only guarantees the NIC setting.
 - The MikroTik DHCP reservation and MAC for px2, blocked on router credentials.
 - Whether the switch port or cable was involved.
 

@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-12-09 | [cosmic-bg-wl-shm-pool-protocol-error-wallpaper-stuck-2026-12-09.md](cosmic-bg-wl-shm-pool-protocol-error-wallpaper-stuck-2026-12-09.md) | troubleshooting |
 | 2026-12-08 | [pdf-form-overlay-reportlab-pypdf-2026-12-08.md](pdf-form-overlay-reportlab-pypdf-2026-12-08.md) | how-to |
 | 2026-12-08 | [openobserve-proxmox-dashboard-host-filter-2026-12-08.md](openobserve-proxmox-dashboard-host-filter-2026-12-08.md) | how-to |
 | 2026-12-08 | [openobserve-collector-fleet-rollout-2026-12-08.md](openobserve-collector-fleet-rollout-2026-12-08.md) | how-to |
@@ -332,6 +333,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [cosmic-bg-wl-shm-pool-protocol-error-wallpaper-stuck-2026-12-09.md](cosmic-bg-wl-shm-pool-protocol-error-wallpaper-stuck-2026-12-09.md) | cosmic-desktop, cosmic-bg, cosmic-session, fedora, wayland, wallpaper, wl_shm, journald, oom, system76 | 2026-12-09 |
 | [cosmic-volume-keys-dead-settings-daemon-socket-unlinked-2026-12-06.md](cosmic-volume-keys-dead-settings-daemon-socket-unlinked-2026-12-06.md) | cosmic, fedora, fedora44, wayland, audio, pipewire, volume-keys, media-keys, cosmic-settings-daemon, varlink, unix-socket, logitech | 2026-12-06 |
 | [cosmic-applet-audio-high-cpu-pipewire-pulse-down-2026-12-06.md](cosmic-applet-audio-high-cpu-pipewire-pulse-down-2026-12-06.md) | cosmic, fedora, pipewire, pipewire-pulse, audio, cpu, iced, systemd, wayland, malloc_trim | 2026-12-06 |
 | [hermes-update-failed-dev-null-not-a-device-2026-12-05.md](hermes-update-failed-dev-null-not-a-device-2026-12-05.md) | hermes, hermes-agent, home, nixos, git, dev-null, devtmpfs, systemd, logrotate, update | 2026-12-05 |

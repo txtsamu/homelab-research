@@ -1,0 +1,1610 @@
+{
+  "v1": null,
+  "v2": null,
+  "v3": null,
+  "v4": null,
+  "v5": null,
+  "v6": null,
+  "v7": null,
+  "v8": {
+    "version": 8,
+    "dashboardId": "7535974898896732160",
+    "title": "07 Network",
+    "description": "MikroTik WAN, interfaces, DHCP and system health",
+    "role": "",
+    "owner": "monitor@ssamu.id",
+    "created": "2026-12-08T07:53:47.540573717Z",
+    "tabs": [
+      {
+        "tabId": "tab_1",
+        "name": "Overview",
+        "panels": [
+          {
+            "id": "wanrx",
+            "type": "metric",
+            "title": "WAN DL",
+            "description": "WAN download. ifHCInOctets (octets counter) of pppoe-out1, rate()*8 = bits/s. SNMP polled every 30 s.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "Mb/s",
+              "decimals": 2.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "(rate(ifHCInOctets{job=\"snmp-if_mib\",ifname=\"pppoe-out1\"}[2m]) * 8) / 1e6",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "ifHCInOctets",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 1
+            }
+          },
+          {
+            "id": "wanup",
+            "type": "metric",
+            "title": "WAN link",
+            "description": "ifOperStatus of the PPPoE session to the ISP: 1 = up, 2 = down.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#d03b3b"
+                  },
+                  {
+                    "value": 1.0,
+                    "color": "#2e9e5b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "ifOperStatus{job=\"snmp-if_mib\",ifname=\"pppoe-out1\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "ifOperStatus",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 48,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 2
+            }
+          },
+          {
+            "id": "wantx",
+            "type": "metric",
+            "title": "WAN UL",
+            "description": "WAN upload. ifHCOutOctets of pppoe-out1, rate()*8 = bits/s.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "Mb/s",
+              "decimals": 2.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "(rate(ifHCOutOctets{job=\"snmp-if_mib\",ifname=\"pppoe-out1\"}[2m]) * 8) / 1e6",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "ifHCOutOctets",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 3
+            }
+          },
+          {
+            "id": "iploss",
+            "type": "metric",
+            "title": "Loss 1h",
+            "description": "Internet packet loss (1h). Share of failed ICMP probes to 1.1.1.1 and 8.8.8.8 over the last hour (probe_success averaged, inverted). Percent 0-100.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 2.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 1.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 5.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "100 * (1 - avg(avg_over_time(probe_success{job=\"blackbox-icmp\",name=~\"internet-.*\"}[1h])))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_success",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 144,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 4
+            }
+          },
+          {
+            "id": "wanrxsum",
+            "type": "metric",
+            "title": "DL total",
+            "description": "Downloaded (range). Bytes received on pppoe-out1 during the selected time range ($__range).",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "bytes",
+              "decimals": 2.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "increase(ifHCInOctets{job=\"snmp-if_mib\",ifname=\"pppoe-out1\"}[$__range])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "ifHCInOctets",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 8,
+              "w": 48,
+              "h": 6,
+              "i": 5
+            }
+          },
+          {
+            "id": "iprtt",
+            "type": "metric",
+            "title": "RTT",
+            "description": "Internet RTT (1.1.1.1). ICMP round-trip time from blackbox-exporter (running in the cluster) to 1.1.1.1, i.e. through this router and the ISP.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "seconds",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 0.05,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 0.15,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "probe_icmp_duration_seconds{job=\"blackbox-icmp\",phase=\"rtt\",name=\"internet-cloudflare\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_icmp_duration_seconds",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 48,
+              "y": 8,
+              "w": 48,
+              "h": 6,
+              "i": 6
+            }
+          },
+          {
+            "id": "geardown",
+            "type": "metric",
+            "title": "Gear down",
+            "description": "Network gear unreachable. Count of routers/switches that fail their ICMP probe right now (see the Reachability section for which ones).",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 1.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "count(probe_success{job=\"blackbox-icmp\",name=~\"mikrotik.*|switch-.*\"} == 0) or vector(0)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_success",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 8,
+              "w": 48,
+              "h": 6,
+              "i": 7
+            }
+          },
+          {
+            "id": "wantxsum",
+            "type": "metric",
+            "title": "UL total",
+            "description": "Uploaded (range). Bytes sent on pppoe-out1 during the selected time range ($__range).",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "bytes",
+              "decimals": 2.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "increase(ifHCOutOctets{job=\"snmp-if_mib\",ifname=\"pppoe-out1\"}[$__range])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "ifHCOutOctets",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 144,
+              "y": 8,
+              "w": 48,
+              "h": 6,
+              "i": 8
+            }
+          }
+        ]
+      },
+      {
+        "tabId": "tab_5",
+        "name": "Reachability",
+        "panels": [
+          {
+            "id": "ploss",
+            "type": "line",
+            "title": "Internet packet loss (5m)",
+            "description": "Percent of failed ICMP probes over a 5-minute window (0-100).",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "100 * (1 - avg_over_time(probe_success{job=\"blackbox-icmp\",name=~\"internet-.*\"}[5m]))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_success",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 96,
+              "h": 16,
+              "i": 1
+            }
+          },
+          {
+            "id": "loss",
+            "type": "line",
+            "title": "Internet ping latency",
+            "description": "RTT to 1.1.1.1 and 8.8.8.8. Gaps = lost probes.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "seconds",
+              "decimals": 2.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "probe_icmp_duration_seconds{job=\"blackbox-icmp\",phase=\"rtt\",name=~\"internet-.*\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_icmp_duration_seconds",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 0,
+              "w": 96,
+              "h": 16,
+              "i": 2
+            }
+          },
+          {
+            "id": "lanrtt",
+            "type": "line",
+            "title": "Network gear latency",
+            "description": "ICMP RTT per router/switch. Spikes on some switches are normal (management CPU deprioritises ICMP).",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "seconds",
+              "decimals": 2.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "probe_icmp_duration_seconds{job=\"blackbox-icmp\",name=~\"mikrotik.*|switch-.*\",phase=\"rtt\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_icmp_duration_seconds",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 18,
+              "w": 96,
+              "h": 16,
+              "i": 3
+            }
+          },
+          {
+            "id": "r12",
+            "type": "line",
+            "title": "Gear reachability (1 = up)",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "max by (name) (probe_success{job=\"blackbox-icmp\",name=~\"mikrotik.*|switch-.*\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_success",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 18,
+              "w": 96,
+              "h": 16,
+              "i": 4
+            }
+          },
+          {
+            "id": "r13",
+            "type": "line",
+            "title": "Gear reachability over time",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "probe_success{job=\"blackbox-icmp\",name=~\"mikrotik.*|switch-.*\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_success",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 36,
+              "w": 96,
+              "h": 16,
+              "i": 5
+            }
+          },
+          {
+            "id": "dnsrtt",
+            "type": "line",
+            "title": "DNS probe time",
+            "description": "Time for the A-record query against each Technitium resolver and 1.1.1.1. Failures of the Technitium probes alert via TechnitiumDnsDown.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "seconds",
+              "decimals": 2.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "probe_duration_seconds{job=\"blackbox-dns\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_duration_seconds",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 36,
+              "w": 96,
+              "h": 16,
+              "i": 6
+            }
+          },
+          {
+            "id": "inet",
+            "type": "line",
+            "title": "Internet HTTPS probe time",
+            "description": "Total HTTPS fetch time (DNS+TCP+TLS+response) to www.cloudflare.com and www.google.com.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "seconds",
+              "decimals": 2.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "probe_duration_seconds{job=\"blackbox-internet\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_duration_seconds",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 54,
+              "w": 96,
+              "h": 16,
+              "i": 7
+            }
+          }
+        ]
+      },
+      {
+        "tabId": "tab_2",
+        "name": "Traffic",
+        "panels": [
+          {
+            "id": "wan",
+            "type": "line",
+            "title": "WAN traffic (pppoe-out1)",
+            "description": "Counters are octets, so rate() * 8 gives bits/s.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "legends_type": "table",
+              "unit": "custom",
+              "unit_custom": "Mb/s",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "(rate(ifHCInOctets{job=\"snmp-if_mib\",ifname=\"pppoe-out1\"}[2m]) * 8) / 1e6",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "ifHCInOctets",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "download"
+                }
+              },
+              {
+                "query": "(rate(ifHCOutOctets{job=\"snmp-if_mib\",ifname=\"pppoe-out1\"}[2m]) * 8) / 1e6",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "ifHCOutOctets",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "upload"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 192,
+              "h": 16,
+              "i": 1
+            }
+          },
+          {
+            "id": "pkts",
+            "type": "line",
+            "title": "WAN packets per second",
+            "description": "Unicast packets per second on the PPPoE interface.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "pkt/s",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "rate(ifHCInUcastPkts{job=\"snmp-if_mib\",ifname=\"pppoe-out1\"}[2m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "ifHCInUcastPkts",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "in"
+                }
+              },
+              {
+                "query": "rate(ifHCOutUcastPkts{job=\"snmp-if_mib\",ifname=\"pppoe-out1\"}[2m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "ifHCOutUcastPkts",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "out"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 18,
+              "w": 192,
+              "h": 16,
+              "i": 2
+            }
+          },
+          {
+            "id": "ifrx",
+            "type": "line",
+            "title": "Receive per port",
+            "description": "Per-interface receive rate. Use the Interface selector at the top to narrow it down. bridgeLocal repeats traffic that is also counted on the member ports.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "legends_type": "table",
+              "unit": "custom",
+              "unit_custom": "Mb/s",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "(rate(ifHCInOctets{job=\"snmp-if_mib\",ifname=~\"$interface\"}[2m]) * 8) / 1e6",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "ifHCInOctets",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{ifName}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 36,
+              "w": 96,
+              "h": 16,
+              "i": 3
+            }
+          },
+          {
+            "id": "iftx",
+            "type": "line",
+            "title": "Transmit per port",
+            "description": "Per-interface transmit rate.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "legends_type": "table",
+              "unit": "custom",
+              "unit_custom": "Mb/s",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "(rate(ifHCOutOctets{job=\"snmp-if_mib\",ifname=~\"$interface\"}[2m]) * 8) / 1e6",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "ifHCOutOctets",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{ifName}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 36,
+              "w": 96,
+              "h": 16,
+              "i": 4
+            }
+          }
+        ]
+      },
+      {
+        "tabId": "tab_3",
+        "name": "Ports",
+        "panels": [
+          {
+            "id": "r9",
+            "type": "line",
+            "title": "Port status (1 = up)",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "max by (ifname) (ifOperStatus{job=\"snmp-if_mib\",ifname=~\"$interface\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "if_mib",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{ifname}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 192,
+              "h": 16,
+              "i": 1
+            }
+          },
+          {
+            "id": "r10",
+            "type": "line",
+            "title": "Port speed",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "max by (ifname) (ifHighSpeed{job=\"snmp-if_mib\",ifname=~\"$interface\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "if_mib",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{ifname}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 18,
+              "w": 192,
+              "h": 16,
+              "i": 2
+            }
+          },
+          {
+            "id": "r11",
+            "type": "line",
+            "title": "Port state over time",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "ifOperStatus{job=\"snmp-if_mib\",ifname=~\"$interface\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "if_mib",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{ifname}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 36,
+              "w": 192,
+              "h": 16,
+              "i": 3
+            }
+          },
+          {
+            "id": "ifdrop",
+            "type": "line",
+            "title": "Router RX drops per port",
+            "description": "mtxrInterfaceStatsRxDrop (MikroTik switch-chip/driver counter) as rate. Small non-zero values on LAN ports are normal (e.g. unknown-VLAN or STP frames).",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "c/s",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "rate(mtxrInterfaceStatsRxDrop{ifname=~\"$interface\"}[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "mtxrInterfaceStatsRxDrop",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{ifName}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 54,
+              "w": 96,
+              "h": 16,
+              "i": 4
+            }
+          },
+          {
+            "id": "iferr",
+            "type": "line",
+            "title": "Errors & discards per port",
+            "description": "Standard IF-MIB error and discard counters (in+out) as per-second rate. A flat zero is the healthy state.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "c/s",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum by(ifname) (rate(ifInErrors{job=\"snmp-if_mib\",ifname=~\"$interface\"}[5m]) + rate(ifOutErrors{job=\"snmp-if_mib\",ifname=~\"$interface\"}[5m]))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "ifInErrors",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{ifName} errors"
+                }
+              },
+              {
+                "query": "sum by(ifname) (rate(ifInDiscards{job=\"snmp-if_mib\",ifname=~\"$interface\"}[5m]) + rate(ifOutDiscards{job=\"snmp-if_mib\",ifname=~\"$interface\"}[5m]))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "ifInDiscards",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{ifName} discards"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 72,
+              "w": 192,
+              "h": 16,
+              "i": 5
+            }
+          }
+        ]
+      },
+      {
+        "tabId": "tab_4",
+        "name": "Router health",
+        "panels": [
+          {
+            "id": "rt",
+            "type": "line",
+            "title": "Router temperature",
+            "description": "Board temperature, tenths of a degree divided by 10.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "°C",
+              "decimals": 1.0,
+              "y_axis_min": 15.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "mtxrHlTemperature / 10",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "mtxrHlTemperature",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "temperature"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 96,
+              "h": 16,
+              "i": 1
+            }
+          },
+          {
+            "id": "dhcpts",
+            "type": "line",
+            "title": "DHCP leases",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "mtxrDHCPLeaseCount",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "mtxrDHCPLeaseCount",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "leases"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 0,
+              "w": 96,
+              "h": 16,
+              "i": 2
+            }
+          },
+          {
+            "id": "rv",
+            "type": "line",
+            "title": "Supply voltage",
+            "description": "Input voltage in volts (mtxrHlVoltage / 10).",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "mtxrHlVoltage / 10",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "mtxrHlVoltage",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "voltage"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 18,
+              "w": 96,
+              "h": 16,
+              "i": 3
+            }
+          },
+          {
+            "id": "ct",
+            "type": "line",
+            "title": "Connection tracking",
+            "description": "Total conntrack entries; mtxrCtIP4Entries is identical here (IPv6 count is 0), so only the total is plotted.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "mtxrCtTotalEntries",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "mtxrCtTotalEntries",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "tracked connections"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 18,
+              "w": 96,
+              "h": 16,
+              "i": 4
+            }
+          },
+          {
+            "id": "snmpd",
+            "type": "line",
+            "title": "SNMP scrape duration",
+            "description": "Total SNMP exporter time per module and the walk portion. Should stay well below the 30 s scrape interval.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "seconds",
+              "decimals": 2.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "snmp_scrape_duration_seconds{job=~\"snmp-.*\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "snmp_scrape_duration_seconds",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{job}"
+                }
+              },
+              {
+                "query": "snmp_scrape_walk_duration_seconds{job=~\"snmp-.*\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "snmp_scrape_walk_duration_seconds",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{job} (walk only)"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 36,
+              "w": 96,
+              "h": 16,
+              "i": 5
+            }
+          },
+          {
+            "id": "snmppdu",
+            "type": "line",
+            "title": "SNMP objects returned",
+            "description": "Number of SNMP PDUs per walk; a sudden drop means the router stopped answering part of the MIB.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "snmp_scrape_pdus_returned{job=~\"snmp-.*\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "snmp_scrape_pdus_returned",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{job}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 36,
+              "w": 96,
+              "h": 16,
+              "i": 6
+            }
+          }
+        ]
+      }
+    ],
+    "variables": {
+      "list": [
+        {
+          "type": "query_values",
+          "name": "interface",
+          "label": "interface",
+          "query_data": {
+            "stream_type": "metrics",
+            "stream": "ifOperStatus",
+            "field": "ifName",
+            "max_record_size": 100,
+            "filter": []
+          },
+          "value": "",
+          "options": [],
+          "multiSelect": true,
+          "hideOnDashboard": false,
+          "selectAllValueForMultiSelect": "all",
+          "scope": "global"
+        }
+      ],
+      "showDynamicFilters": false
+    },
+    "defaultDatetimeDuration": {
+      "type": "relative",
+      "relativeTimePeriod": "3h"
+    }
+  },
+  "version": 8,
+  "hash": "4541407938549931008",
+  "folder_id": "default",
+  "folder_name": "default",
+  "dashboard_id": "7535974898896732160",
+  "title": "07 Network",
+  "description": "MikroTik WAN, interfaces, DHCP and system health",
+  "role": "",
+  "owner": "monitor@ssamu.id",
+  "created": "2026-12-08T07:53:47.540573717Z",
+  "updatedAt": 1796724589663479
+}

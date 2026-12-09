@@ -1,0 +1,2610 @@
+{
+  "v1": null,
+  "v2": null,
+  "v3": null,
+  "v4": null,
+  "v5": null,
+  "v6": null,
+  "v7": null,
+  "v8": {
+    "version": 8,
+    "dashboardId": "7535974899706232832",
+    "title": "08 Stack",
+    "description": "Cloudflare tunnels, vmagent, OpenObserve and exporters",
+    "role": "",
+    "owner": "monitor@ssamu.id",
+    "created": "2026-12-08T07:53:47.732988489Z",
+    "tabs": [
+      {
+        "tabId": "tab_1",
+        "name": "Overview",
+        "panels": [
+          {
+            "id": "ovdown",
+            "type": "metric",
+            "title": "Scrape err",
+            "description": "Scrape targets down. Number of scrape targets (all jobs) whose last scrape failed. Alerts exist for node_exporter (HostNodeExporterDown).",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 1.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "count(up == 0) or vector(0)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "up",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 64,
+              "h": 6,
+              "i": 1
+            }
+          },
+          {
+            "id": "ovprobe",
+            "type": "metric",
+            "title": "Failing",
+            "description": "Failing probes. Blackbox probes (ICMP/HTTP/DNS) currently failing. See 'Probe failures by job' below for the split.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 1.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 5.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "count(probe_success{job=~\"blackbox-.*\"} == 0) or vector(0)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_success",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 64,
+              "y": 0,
+              "w": 64,
+              "h": 6,
+              "i": 2
+            }
+          },
+          {
+            "id": "ovvm",
+            "type": "metric",
+            "title": "VM down",
+            "description": "VictoriaMetrics shutdown. vm_app_prev_shutdown_unclean: whether the previous VictoriaMetrics process stopped cleanly. UNCLEAN usually means an OOM kill - see the memory panel in the VictoriaMetrics section.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 1.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "vm_app_prev_shutdown_unclean",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "vm_app_prev_shutdown_unclean",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 128,
+              "y": 0,
+              "w": 64,
+              "h": 6,
+              "i": 3
+            }
+          },
+          {
+            "id": "ovtotal",
+            "type": "metric",
+            "title": "Targets",
+            "description": "Scrape targets. All targets known to the VictoriaMetrics scraper (vmsingle embeds the scraper; it is the only scraper, plus vmagent-home for the home host).",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "count(up)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "up",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 8,
+              "w": 64,
+              "h": 6,
+              "i": 4
+            }
+          },
+          {
+            "id": "ovha",
+            "type": "metric",
+            "title": "Tunnels",
+            "description": "Tunnel connections. Total edge connections across both tunnels (4 per cloudflared replica = 8 when healthy).",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#d03b3b"
+                  },
+                  {
+                    "value": 4.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 8.0,
+                    "color": "#2e9e5b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum(cloudflared_tunnel_ha_connections)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "cloudflared_tunnel_ha_connections",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 64,
+              "y": 8,
+              "w": 64,
+              "h": 6,
+              "i": 5
+            }
+          },
+          {
+            "id": "ovtun",
+            "type": "metric",
+            "title": "CF tunnels",
+            "description": "Cloudflare tunnels. UP when every cloudflared metrics endpoint answers.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#d03b3b"
+                  },
+                  {
+                    "value": 1.0,
+                    "color": "#2e9e5b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "min(up{job=\"cloudflared\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "up",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 128,
+              "y": 8,
+              "w": 64,
+              "h": 6,
+              "i": 6
+            }
+          }
+        ]
+      },
+      {
+        "tabId": "tab_2",
+        "name": "Cloudflare tunnels",
+        "panels": [
+          {
+            "id": "cfha",
+            "type": "metric",
+            "title": "HA conns",
+            "description": "Tunnel HA conns. Edge connections per tunnel replica (cloudflared opens 4). Below 4 means degraded redundancy, 0 means the tunnel is down.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#d03b3b"
+                  },
+                  {
+                    "value": 2.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 4.0,
+                    "color": "#2e9e5b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "cloudflared_tunnel_ha_connections",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "cloudflared_tunnel_ha_connections",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{host}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 96,
+              "h": 6,
+              "i": 1
+            }
+          },
+          {
+            "id": "cf",
+            "type": "metric",
+            "title": "CF up",
+            "description": "cloudflared up. Scrape status of each cloudflared metrics endpoint.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#d03b3b"
+                  },
+                  {
+                    "value": 1.0,
+                    "color": "#2e9e5b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "up{job=\"cloudflared\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "up",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{host}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 0,
+              "w": 96,
+              "h": 6,
+              "i": 2
+            }
+          },
+          {
+            "id": "cferr",
+            "type": "line",
+            "title": "Tunnel request errors / s",
+            "description": "Proxy request errors (origin unreachable etc.). 0 is healthy.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "c/s",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "rate(cloudflared_tunnel_request_errors[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "cloudflared_tunnel_request_errors",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{host}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 16,
+              "w": 96,
+              "h": 16,
+              "i": 3
+            }
+          },
+          {
+            "id": "cfreg",
+            "type": "line",
+            "title": "Tunnel (re)registrations / h",
+            "description": "Successful tunnel connection registrations in the last hour. The counter also increments on every reconnect, so non-zero values mean the tunnel reconnected.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum by(host) (increase(cloudflared_tunnel_tunnel_register_success[1h]))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "cloudflared_tunnel_tunnel_register_success",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{host}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 16,
+              "w": 96,
+              "h": 16,
+              "i": 4
+            }
+          },
+          {
+            "id": "cfreq",
+            "type": "line",
+            "title": "Tunnel requests / s",
+            "description": "HTTP requests proxied through each tunnel. Flat zero means no HTTP traffic is currently using the tunnel; the lifetime counter is small.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "req/s",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "rate(cloudflared_tunnel_total_requests[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "cloudflared_tunnel_total_requests",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{host}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 34,
+              "w": 96,
+              "h": 16,
+              "i": 5
+            }
+          },
+          {
+            "id": "cfmem",
+            "type": "line",
+            "title": "cloudflared memory",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "bytes",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "process_resident_memory_bytes{job=\"cloudflared\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "process_resident_memory_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{host}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 34,
+              "w": 96,
+              "h": 16,
+              "i": 6
+            }
+          },
+          {
+            "id": "r14",
+            "type": "line",
+            "title": "cloudflared versions",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "build_info{job=\"cloudflared\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "build_info",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{version}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 52,
+              "w": 96,
+              "h": 16,
+              "i": 7
+            }
+          },
+          {
+            "id": "cfloss",
+            "type": "line",
+            "title": "QUIC packet loss",
+            "description": "Lost QUIC packets per second by detection reason, summed over connections. Only arm1 exports quic_* metrics.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "pkt/s",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum by(host, reason) (rate(quic_client_lost_packets[5m]))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "quic_client_lost_packets",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{host} {reason}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 52,
+              "w": 96,
+              "h": 16,
+              "i": 8
+            }
+          },
+          {
+            "id": "cfrtt",
+            "type": "line",
+            "title": "QUIC round-trip time",
+            "description": "Latest QUIC RTT per edge connection. Only arm1 exports quic_* metrics (px1 runs a different cloudflared build).",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "milliseconds",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "quic_client_latest_rtt",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "quic_client_latest_rtt",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{host} conn {conn_index}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 70,
+              "w": 96,
+              "h": 16,
+              "i": 9
+            }
+          },
+          {
+            "id": "cfresp",
+            "type": "line",
+            "title": "QUIC traffic",
+            "description": "Bytes/s sent to and received from the Cloudflare edge, summed over connections (keep-alive traffic when idle).",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "bps",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum by(host) (rate(quic_client_sent_bytes[5m]))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "quic_client_sent_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{host} sent"
+                }
+              },
+              {
+                "query": "sum by(host) (rate(quic_client_receive_bytes[5m]))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "quic_client_receive_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{host} received"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 70,
+              "w": 96,
+              "h": 16,
+              "i": 10
+            }
+          },
+          {
+            "id": "cfconc",
+            "type": "line",
+            "title": "Concurrent requests",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "cloudflared_tunnel_concurrent_requests_per_tunnel",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "cloudflared_tunnel_concurrent_requests_per_tunnel",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{host}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 88,
+              "w": 96,
+              "h": 16,
+              "i": 11
+            }
+          }
+        ]
+      },
+      {
+        "tabId": "tab_4",
+        "name": "VictoriaMetrics",
+        "panels": [
+          {
+            "id": "vmdisk",
+            "type": "metric",
+            "title": "Data size",
+            "description": "VM data size. Total size of VictoriaMetrics data (sum of vm_data_size_bytes over all parts).",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "bytes",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum(vm_data_size_bytes)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "vm_data_size_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 1
+            }
+          },
+          {
+            "id": "vmfree",
+            "type": "gauge",
+            "title": "Disk used",
+            "description": "VM disk used. Used share of the filesystem holding /storage (percent, 0-100).",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 70.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 85.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "100 * (1 - vm_free_disk_space_bytes{path=\"/storage\"} / vm_total_disk_space_bytes{path=\"/storage\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "vm_free_disk_space_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "/storage"
+                }
+              }
+            ],
+            "layout": {
+              "x": 48,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 2
+            }
+          },
+          {
+            "id": "vmup",
+            "type": "metric",
+            "title": "VM uptime",
+            "description": "Time since the VictoriaMetrics process started; red/orange right after a restart.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "d",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#d03b3b"
+                  },
+                  {
+                    "value": 600.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 3600.0,
+                    "color": "#2e9e5b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "(vm_app_uptime_seconds) / 86400",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "vm_app_uptime_seconds",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 3
+            }
+          },
+          {
+            "id": "series",
+            "type": "metric",
+            "title": "Series",
+            "description": "Active time series. Series that received samples in the last hour (vm_cache_entries{type=storage/hour_metric_ids}).",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "vm_cache_entries{type=\"storage/hour_metric_ids\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "vm_cache_entries",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 144,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 4
+            }
+          },
+          {
+            "id": "vmsize",
+            "type": "line",
+            "title": "VM data size by part",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "bytes",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "vm_data_size_bytes",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "vm_data_size_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{type}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 16,
+              "w": 96,
+              "h": 16,
+              "i": 5
+            }
+          },
+          {
+            "id": "vmmem",
+            "type": "line",
+            "title": "VM memory vs limit",
+            "description": "vmsingle container working set vs its Kubernetes memory limit. Hitting the limit gets the pod OOM-killed (see 'VictoriaMetrics shutdown').",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "bytes",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "max(container_memory_working_set_bytes{namespace=\"homelab\",container=\"vmsingle\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "container_memory_working_set_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "working set"
+                }
+              },
+              {
+                "query": "max(kube_pod_container_resource_limits{namespace=\"homelab\",container=\"vmsingle\",resource=\"memory\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "kube_pod_container_resource_limits",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "limit"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 16,
+              "w": 96,
+              "h": 16,
+              "i": 6
+            }
+          },
+          {
+            "id": "ingest",
+            "type": "line",
+            "title": "Remote write throughput",
+            "description": "Rows inserted into storage vs samples scraped per second.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "bps",
+              "decimals": 2.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum(rate(vmagent_remotewrite_bytes_sent_total[5m]))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "vm_rows_inserted_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "inserted"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 34,
+              "w": 96,
+              "h": 16,
+              "i": 7
+            }
+          },
+          {
+            "id": "churn",
+            "type": "line",
+            "title": "New series / s (churn)",
+            "description": "Rate of newly created series (churn) and slow inserts (inserts that had to touch the index). Spikes follow pod restarts.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "c/s",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "rate(vm_new_timeseries_created_total[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "vm_new_timeseries_created_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "new series"
+                }
+              },
+              {
+                "query": "rate(vm_slow_row_inserts_total[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "vm_slow_row_inserts_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "slow inserts"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 34,
+              "w": 96,
+              "h": 16,
+              "i": 8
+            }
+          },
+          {
+            "id": "vmquery",
+            "type": "line",
+            "title": "Query requests / s",
+            "description": "Query load from Perses/vmalert and query errors.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "req/s",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum by(path) (rate(vm_http_requests_total{path=~\"/api/v1/query.*\"}[5m]))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "vm_http_requests_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{path}"
+                }
+              },
+              {
+                "query": "sum(rate(vm_http_request_errors_total{path=~\"/api/v1/query.*\"}[5m]))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "vm_http_request_errors_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "errors"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 52,
+              "w": 96,
+              "h": 16,
+              "i": 9
+            }
+          },
+          {
+            "id": "vmlat",
+            "type": "line",
+            "title": "Query latency (p99)",
+            "description": "99th percentile query duration (vm_request_duration_seconds summary).",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "seconds",
+              "decimals": 2.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "vm_request_duration_seconds{quantile=\"0.99\",path=~\"/api/v1/query.*\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "vm_request_duration_seconds",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{path}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 52,
+              "w": 96,
+              "h": 16,
+              "i": 10
+            }
+          }
+        ]
+      },
+      {
+        "tabId": "tab_5",
+        "name": "Monitoring pods",
+        "panels": [
+          {
+            "id": "m3",
+            "type": "metric",
+            "title": "Restarts",
+            "description": "Restarts 24h.",
+            "config": {
+              "show_legends": false,
+              "legends_position": null,
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum(increase(kube_pod_container_status_restarts_total{namespace=\"homelab\",pod=~\"vmsingle.*|vmagent.*|vmalert.*|alertmanager.*|blackbox.*|snmp-exporter.*|pve-exporter.*|perses.*|node-exporter.*|kube-state.*\"}[24h])) or vector(0)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "kube_pod_container_status_restarts_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 1
+            }
+          },
+          {
+            "id": "m4",
+            "type": "metric",
+            "title": "Memory",
+            "description": "Memory total.",
+            "config": {
+              "show_legends": false,
+              "legends_position": null,
+              "unit": "bytes",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum(container_memory_working_set_bytes{namespace=\"homelab\",container!=\"\",pod=~\"vmsingle.*|vmagent.*|vmalert.*|alertmanager.*|blackbox.*|snmp-exporter.*|pve-exporter.*|perses.*|node-exporter.*|kube-state.*\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "container_memory_working_set_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 48,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 2
+            }
+          },
+          {
+            "id": "m1",
+            "type": "metric",
+            "title": "Pods",
+            "description": "Monitoring pods.",
+            "config": {
+              "show_legends": false,
+              "legends_position": null,
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "count(kube_pod_status_ready{namespace=\"homelab\",condition=\"true\",pod=~\"vmsingle.*|vmagent.*|vmalert.*|alertmanager.*|blackbox.*|snmp-exporter.*|pve-exporter.*|perses.*|node-exporter.*|kube-state.*\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "kube_pod_status_ready",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 3
+            }
+          },
+          {
+            "id": "m2",
+            "type": "metric",
+            "title": "Not ready",
+            "description": "",
+            "config": {
+              "show_legends": false,
+              "legends_position": null,
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "count(kube_pod_status_ready{namespace=\"homelab\",condition=\"true\",pod=~\"vmsingle.*|vmagent.*|vmalert.*|alertmanager.*|blackbox.*|snmp-exporter.*|pve-exporter.*|perses.*|node-exporter.*|kube-state.*\"} == 0) or vector(0)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "kube_pod_status_ready",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 144,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 4
+            }
+          },
+          {
+            "id": "m5",
+            "type": "line",
+            "title": "Memory by pod",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "bytes",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum by (pod) (container_memory_working_set_bytes{namespace=\"homelab\",container!=\"\",pod=~\"vmsingle.*|vmagent.*|vmalert.*|alertmanager.*|blackbox.*|snmp-exporter.*|pve-exporter.*|perses.*|node-exporter.*|kube-state.*\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "container_memory_working_set_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{pod}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 16,
+              "w": 96,
+              "h": 16,
+              "i": 5
+            }
+          },
+          {
+            "id": "m6",
+            "type": "line",
+            "title": "CPU by pod",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "cores",
+              "decimals": 3.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"homelab\",container!=\"\",pod=~\"vmsingle.*|vmagent.*|vmalert.*|alertmanager.*|blackbox.*|snmp-exporter.*|pve-exporter.*|perses.*|node-exporter.*|kube-state.*\"}[5m]))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "container_cpu_usage_seconds_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{pod}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 16,
+              "w": 96,
+              "h": 16,
+              "i": 6
+            }
+          },
+          {
+            "id": "m7",
+            "type": "line",
+            "title": "Perses API requests / s",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "req/s",
+              "decimals": 2.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum by (code) (rate(perses_http_request_total[5m]))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "perses_http_request_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 34,
+              "w": 96,
+              "h": 16,
+              "i": 7
+            }
+          },
+          {
+            "id": "m8",
+            "type": "line",
+            "title": "Rows ingested / s",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "rows/s",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum(rate(vm_rows_inserted_total[5m]))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "vm_rows_inserted_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 34,
+              "w": 96,
+              "h": 16,
+              "i": 8
+            }
+          }
+        ]
+      },
+      {
+        "tabId": "tab_3",
+        "name": "Scraping & probes",
+        "panels": [
+          {
+            "id": "s3",
+            "type": "metric",
+            "title": "Scrape err",
+            "description": "Scrape targets down.",
+            "config": {
+              "show_legends": false,
+              "legends_position": null,
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "count(up == 0) or vector(0)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "up",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 1
+            }
+          },
+          {
+            "id": "s4",
+            "type": "metric",
+            "title": "Fails/s",
+            "description": "Failed scrapes /s.",
+            "config": {
+              "show_legends": false,
+              "legends_position": null,
+              "unit": "custom",
+              "unit_custom": "fails/s",
+              "decimals": 3.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum(rate(vm_promscrape_scrapes_failed_total[5m]))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "vm_promscrape_scrapes_failed_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 48,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 2
+            }
+          },
+          {
+            "id": "s2",
+            "type": "metric",
+            "title": "Targets",
+            "description": "Scrape targets.",
+            "config": {
+              "show_legends": false,
+              "legends_position": null,
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "count(up)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "up",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 3
+            }
+          },
+          {
+            "id": "s1",
+            "type": "metric",
+            "title": "Jobs",
+            "description": "",
+            "config": {
+              "show_legends": false,
+              "legends_position": null,
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "count(count by (job) (up))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "up",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 144,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 4
+            }
+          },
+          {
+            "id": "j0",
+            "type": "metric",
+            "title": "bb-icmp",
+            "description": "blackbox-icmp.",
+            "config": {
+              "show_legends": false,
+              "legends_position": null,
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "count(up{job=\"blackbox-icmp\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "up",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 8,
+              "w": 48,
+              "h": 6,
+              "i": 5
+            }
+          },
+          {
+            "id": "j2",
+            "type": "metric",
+            "title": "node",
+            "description": "",
+            "config": {
+              "show_legends": false,
+              "legends_position": null,
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "count(up{job=\"node\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "up",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 48,
+              "y": 8,
+              "w": 48,
+              "h": 6,
+              "i": 6
+            }
+          },
+          {
+            "id": "j4",
+            "type": "metric",
+            "title": "cert-mgr",
+            "description": "cert-manager.",
+            "config": {
+              "show_legends": false,
+              "legends_position": null,
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "count(up{job=\"cert-manager\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "up",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 8,
+              "w": 48,
+              "h": 6,
+              "i": 7
+            }
+          },
+          {
+            "id": "j1",
+            "type": "metric",
+            "title": "bb-http",
+            "description": "blackbox-http.",
+            "config": {
+              "show_legends": false,
+              "legends_position": null,
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "count(up{job=\"blackbox-http\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "up",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 144,
+              "y": 8,
+              "w": 48,
+              "h": 6,
+              "i": 8
+            }
+          },
+          {
+            "id": "j3",
+            "type": "metric",
+            "title": "bb-dns",
+            "description": "blackbox-dns.",
+            "config": {
+              "show_legends": false,
+              "legends_position": null,
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "count(up{job=\"blackbox-dns\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "up",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 16,
+              "w": 48,
+              "h": 6,
+              "i": 9
+            }
+          },
+          {
+            "id": "j5",
+            "type": "metric",
+            "title": "cloudflared",
+            "description": "",
+            "config": {
+              "show_legends": false,
+              "legends_position": null,
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "count(up{job=\"cloudflared\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "up",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 48,
+              "y": 16,
+              "w": 48,
+              "h": 6,
+              "i": 10
+            }
+          },
+          {
+            "id": "s9",
+            "type": "line",
+            "title": "Failed and timed out scrapes",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "fails/s",
+              "decimals": 3.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "rate(vm_promscrape_scrapes_failed_total[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "vm_promscrape_scrapes_failed_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "failed"
+                }
+              },
+              {
+                "query": "rate(vm_promscrape_scrapes_timed_out_total[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "vm_promscrape_scrapes_timed_out_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "timed out"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 32,
+              "w": 96,
+              "h": 16,
+              "i": 11
+            }
+          },
+          {
+            "id": "s7",
+            "type": "line",
+            "title": "Scrape duration by job",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "seconds",
+              "decimals": 3.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "max by (job) (scrape_duration_seconds)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "scrape_duration_seconds",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{job}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 32,
+              "w": 96,
+              "h": 16,
+              "i": 12
+            }
+          },
+          {
+            "id": "s8",
+            "type": "line",
+            "title": "Samples per job",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum by (job) (scrape_samples_scraped)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "scrape_samples_scraped",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{job}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 50,
+              "w": 96,
+              "h": 16,
+              "i": 13
+            }
+          },
+          {
+            "id": "s10",
+            "type": "line",
+            "title": "Probe failures by job",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum by (job) (1 - probe_success{job=~\"blackbox-.*\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_success",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{job}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 50,
+              "w": 96,
+              "h": 16,
+              "i": 14
+            }
+          },
+          {
+            "id": "s11",
+            "type": "line",
+            "title": "Probe duration by job",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "seconds",
+              "decimals": 3.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "avg by (job) (probe_duration_seconds{job=~\"blackbox-.*\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_duration_seconds",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{job}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 68,
+              "w": 96,
+              "h": 16,
+              "i": 15
+            }
+          }
+        ]
+      }
+    ],
+    "variables": {
+      "list": [
+        {
+          "type": "query_values",
+          "name": "job",
+          "label": "job",
+          "query_data": {
+            "stream_type": "metrics",
+            "stream": "up",
+            "field": "job",
+            "max_record_size": 100,
+            "filter": []
+          },
+          "value": "",
+          "options": [],
+          "multiSelect": true,
+          "hideOnDashboard": false,
+          "selectAllValueForMultiSelect": "all",
+          "scope": "global"
+        }
+      ],
+      "showDynamicFilters": false
+    },
+    "defaultDatetimeDuration": {
+      "type": "relative",
+      "relativeTimePeriod": "6h"
+    }
+  },
+  "version": 8,
+  "hash": "12226058853752401361",
+  "folder_id": "default",
+  "folder_name": "default",
+  "dashboard_id": "7535974899706232832",
+  "title": "08 Stack",
+  "description": "Cloudflare tunnels, vmagent, OpenObserve and exporters",
+  "role": "",
+  "owner": "monitor@ssamu.id",
+  "created": "2026-12-08T07:53:47.732988489Z",
+  "updatedAt": 1796724389772868
+}

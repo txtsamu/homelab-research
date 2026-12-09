@@ -1,0 +1,2554 @@
+{
+  "v1": null,
+  "v2": null,
+  "v3": null,
+  "v4": null,
+  "v5": null,
+  "v6": null,
+  "v7": null,
+  "v8": {
+    "version": 8,
+    "dashboardId": "7535974899383271424",
+    "title": "06 Proxmox",
+    "description": "px1 and px2 guest, storage and cluster state",
+    "role": "",
+    "owner": "monitor@ssamu.id",
+    "created": "2026-12-08T07:53:47.656194127Z",
+    "tabs": [
+      {
+        "tabId": "tab_1",
+        "name": "Overview",
+        "panels": [
+          {
+            "id": "nbk",
+            "type": "metric",
+            "title": "No backup",
+            "description": "Not backed up. pve_not_backed_up_total: guests not covered by any scheduled backup job. This is the only backup metric pve-exporter provides (no last-backup age).",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 1.0,
+                    "color": "#d9a400"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum(pve_not_backed_up_total{host=~\"$host\"}) or vector(0)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "pve_not_backed_up_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "not backed up"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 1
+            }
+          },
+          {
+            "id": "gruncount",
+            "type": "metric",
+            "title": "Running",
+            "description": "Guests running. Number of non-template VMs/containers currently running.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#8a8f98"
+                  },
+                  {
+                    "value": 1.0,
+                    "color": "#2e9e5b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum(pve_up{id=~\"qemu/.*|lxc/.*\",host=~\"$host\"} * on(host, id) group_left() pve_guest_info{template=\"0\",host=~\"$host\"}) or vector(0)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "pve_up",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "running"
+                }
+              }
+            ],
+            "layout": {
+              "x": 48,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 2
+            }
+          },
+          {
+            "id": "nodeup",
+            "type": "metric",
+            "title": "Node status",
+            "description": "pve_up for the node (1 = online in the cluster view). Single-node setup, so no quorum/HA metrics apply.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 2.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#d03b3b"
+                  },
+                  {
+                    "value": 1.0,
+                    "color": "#2e9e5b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "pve_up{id=~\"node/.*\",host=~\"$host\"} * on(host, id) group_left(name) pve_node_info{host=~\"$host\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "pve_up",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 3
+            }
+          },
+          {
+            "id": "nodecpu",
+            "type": "metric",
+            "title": "Node CPU",
+            "description": "Host CPU utilisation (16 threads).",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 70.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 90.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "100 * pve_cpu_usage_ratio{id=~\"node/.*\",host=~\"$host\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "pve_cpu_usage_ratio",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{host} cpu"
+                }
+              }
+            ],
+            "layout": {
+              "x": 144,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 4
+            }
+          },
+          {
+            "id": "nodemem",
+            "type": "metric",
+            "title": "Node memory",
+            "description": "",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 80.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 92.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "100 * pve_memory_usage_bytes{id=~\"node/.*\",host=~\"$host\"} / pve_memory_size_bytes{id=~\"node/.*\",host=~\"$host\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "pve_memory_usage_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{host} mem"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 8,
+              "w": 48,
+              "h": 6,
+              "i": 5
+            }
+          },
+          {
+            "id": "gstopcount",
+            "type": "metric",
+            "title": "Stopped",
+            "description": "Guests stopped. Non-template guests that exist but are not running (may be intentional).",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 1.0,
+                    "color": "#8a8f98"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "count(pve_up{id=~\"qemu/.*|lxc/.*\",host=~\"$host\"} * on(host, id) group_left() pve_guest_info{template=\"0\",host=~\"$host\"} == 0) or vector(0)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "pve_up",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "stopped"
+                }
+              }
+            ],
+            "layout": {
+              "x": 48,
+              "y": 8,
+              "w": 48,
+              "h": 6,
+              "i": 6
+            }
+          },
+          {
+            "id": "nodeup_t",
+            "type": "metric",
+            "title": "Node uptime",
+            "description": "",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "d",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "(pve_uptime_seconds{id=~\"node/.*\",host=~\"$host\"}) / 86400",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "pve_uptime_seconds",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{host} uptime"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 8,
+              "w": 48,
+              "h": 6,
+              "i": 7
+            }
+          },
+          {
+            "id": "pveversion",
+            "type": "metric",
+            "title": "PVE ver",
+            "description": "Proxmox VE version. Version label of pve_version_info.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 2.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "pve_version_info{host=~\"$host\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "pve_version_info",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{host} {version}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 144,
+              "y": 8,
+              "w": 48,
+              "h": 6,
+              "i": 8
+            }
+          },
+          {
+            "id": "ncpu",
+            "type": "line",
+            "title": "Node CPU",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 70.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 90.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "100 * pve_cpu_usage_ratio{id=~\"node/.*\",host=~\"$host\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "pve_cpu_usage_ratio",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{host} cpu"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 24,
+              "w": 96,
+              "h": 16,
+              "i": 9
+            }
+          },
+          {
+            "id": "nmem",
+            "type": "line",
+            "title": "Node memory",
+            "description": "Used = memory in use per Proxmox (excludes page cache).",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "bytes",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "pve_memory_usage_bytes{id=~\"node/.*\",host=~\"$host\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "pve_memory_usage_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{host} used"
+                }
+              },
+              {
+                "query": "pve_memory_size_bytes{id=~\"node/.*\",host=~\"$host\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "pve_memory_size_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{host} total"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 24,
+              "w": 96,
+              "h": 16,
+              "i": 10
+            }
+          },
+          {
+            "id": "r8",
+            "type": "line",
+            "title": "Guest CPU %",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "100 * pve_cpu_usage_ratio{id=~\"qemu/.*|lxc/.*\",host=~\"$host\"} * on(host, id) group_left() pve_guest_info{name=~\"$guest\",host=~\"$host\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "pve_cpu_usage_ratio",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 42,
+              "w": 192,
+              "h": 16,
+              "i": 11
+            }
+          },
+          {
+            "id": "r9",
+            "type": "line",
+            "title": "Guest memory %",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "100 * pve_memory_usage_bytes{id=~\"qemu/.*|lxc/.*\",host=~\"$host\"} / pve_memory_size_bytes{id=~\"qemu/.*|lxc/.*\",host=~\"$host\"} * on(host, id) group_left() pve_guest_info{name=~\"$guest\",host=~\"$host\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "pve_memory_usage_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 60,
+              "w": 192,
+              "h": 16,
+              "i": 12
+            }
+          }
+        ]
+      },
+      {
+        "tabId": "tab_3",
+        "name": "Guests",
+        "panels": [
+          {
+            "id": "guestup",
+            "type": "metric",
+            "title": "Guests up",
+            "description": "Per-guest running state (pve_up joined to pve_guest_info for the name).",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#8a8f98"
+                  },
+                  {
+                    "value": 1.0,
+                    "color": "#2e9e5b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "count(pve_up{id=~\"qemu/.*|lxc/.*\",host=~\"$host\"} == 1)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "pve_up",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name} ({host})"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 1
+            }
+          },
+          {
+            "id": "gmemp",
+            "type": "line",
+            "title": "Guest memory %",
+            "description": "Used / allocated memory. Without the QEMU guest agent Proxmox reports host-side usage, which can sit near 100%.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "y_axis_max": 100.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 85.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 95.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "100 * pve_memory_usage_bytes{id=~\"qemu/.*|lxc/.*\",host=~\"$host\"} / pve_memory_size_bytes{id=~\"qemu/.*|lxc/.*\",host=~\"$host\"} * on(host, id) group_left(name, type) pve_guest_info{name=~\"$guest\",host=~\"$host\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "pve_memory_usage_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name} ({host})"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 16,
+              "w": 96,
+              "h": 16,
+              "i": 2
+            }
+          },
+          {
+            "id": "gcpu",
+            "type": "line",
+            "title": "Guest CPU",
+            "description": "Share of the guest's own vCPUs in use (0-100% of its allocation).",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "100 * pve_cpu_usage_ratio{id=~\"qemu/.*|lxc/.*\",host=~\"$host\"} * on(host, id) group_left(name, type) pve_guest_info{name=~\"$guest\",host=~\"$host\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "pve_cpu_usage_ratio",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name} ({host})"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 16,
+              "w": 96,
+              "h": 16,
+              "i": 3
+            }
+          },
+          {
+            "id": "gnet",
+            "type": "line",
+            "title": "Guest network",
+            "description": "Receive plots upwards, transmit downwards.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "bps",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "rate(pve_network_receive_bytes_total{id=~\"qemu/.*|lxc/.*\",host=~\"$host\"}[5m]) * on(host, id) group_left(name, type) pve_guest_info{name=~\"$guest\",host=~\"$host\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "pve_network_receive_bytes_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name} ({host}) rx"
+                }
+              },
+              {
+                "query": "rate(pve_network_transmit_bytes_total{id=~\"qemu/.*|lxc/.*\",host=~\"$host\"}[5m]) * on(host, id) group_left(name, type) pve_guest_info{name=~\"$guest\",host=~\"$host\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "pve_network_transmit_bytes_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name} ({host}) tx"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 34,
+              "w": 96,
+              "h": 16,
+              "i": 4
+            }
+          },
+          {
+            "id": "gmem",
+            "type": "line",
+            "title": "Guest memory used",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "bytes",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "pve_memory_usage_bytes{id=~\"qemu/.*|lxc/.*\",host=~\"$host\"} * on(host, id) group_left(name, type) pve_guest_info{name=~\"$guest\",host=~\"$host\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "pve_memory_usage_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name} ({host})"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 34,
+              "w": 96,
+              "h": 16,
+              "i": 5
+            }
+          },
+          {
+            "id": "gup",
+            "type": "bar",
+            "title": "Guest uptime",
+            "description": "Time since the guest was started (0 = stopped).",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "d",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "(pve_uptime_seconds{id=~\"qemu/.*|lxc/.*\",host=~\"$host\"} * on(host, id) group_left(name, type) pve_guest_info{name=~\"$guest\",host=~\"$host\"}) / 86400",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "pve_uptime_seconds",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name} ({host})"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 52,
+              "w": 96,
+              "h": 16,
+              "i": 6
+            }
+          },
+          {
+            "id": "gdisk",
+            "type": "line",
+            "title": "Guest disk I/O",
+            "description": "Reads plot upwards, writes downwards.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "bps",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "rate(pve_disk_read_bytes_total{id=~\"qemu/.*|lxc/.*\",host=~\"$host\"}[5m]) * on(host, id) group_left(name, type) pve_guest_info{name=~\"$guest\",host=~\"$host\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "pve_disk_read_bytes_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name} ({host}) read"
+                }
+              },
+              {
+                "query": "rate(pve_disk_written_bytes_total{id=~\"qemu/.*|lxc/.*\",host=~\"$host\"}[5m]) * on(host, id) group_left(name, type) pve_guest_info{name=~\"$guest\",host=~\"$host\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "pve_disk_written_bytes_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name} ({host}) write"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 52,
+              "w": 96,
+              "h": 16,
+              "i": 7
+            }
+          }
+        ]
+      },
+      {
+        "tabId": "tab_4",
+        "name": "Storage",
+        "panels": [
+          {
+            "id": "storg",
+            "type": "gauge",
+            "title": "Fullest",
+            "description": "Fullest pool. Used / size per Proxmox storage. Storages reporting size 0 (the iSCSI base 'nas-lvm-base') are omitted.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 75.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 90.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "max(100 * pve_disk_usage_bytes{id=~\"storage/.*\",host=~\"$host\"} / (pve_disk_size_bytes{id=~\"storage/.*\",host=~\"$host\"} > 0))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "pve_disk_usage_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{storage} ({host})"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 1
+            }
+          },
+          {
+            "id": "r10",
+            "type": "line",
+            "title": "Storage used %",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "100 * pve_disk_usage_bytes{id=~\"storage/.*\",host=~\"$host\"} / (pve_disk_size_bytes{id=~\"storage/.*\",host=~\"$host\"} > 0)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "pve_disk_usage_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 16,
+              "w": 192,
+              "h": 16,
+              "i": 2
+            }
+          },
+          {
+            "id": "stor",
+            "type": "line",
+            "title": "Storage used % over time",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "y_axis_max": 100.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 75.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 90.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "100 * pve_disk_usage_bytes{id=~\"storage/.*\",host=~\"$host\"} / (pve_disk_size_bytes{id=~\"storage/.*\",host=~\"$host\"} > 0) * on(host, id) group_left(storage, plugintype) pve_storage_info{host=~\"$host\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "pve_disk_usage_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{storage} ({host})"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 34,
+              "w": 96,
+              "h": 16,
+              "i": 3
+            }
+          },
+          {
+            "id": "storb",
+            "type": "line",
+            "title": "Storage used (bytes)",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "bytes",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "pve_disk_usage_bytes{id=~\"storage/.*\",host=~\"$host\"} * on(host, id) group_left(storage, plugintype) pve_storage_info{host=~\"$host\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "pve_disk_usage_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{storage} ({host})"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 52,
+              "w": 192,
+              "h": 16,
+              "i": 4
+            }
+          }
+        ]
+      },
+      {
+        "tabId": "tab_5",
+        "name": "px1 host",
+        "panels": [
+          {
+            "id": "hroot",
+            "type": "gauge",
+            "title": "Root FS",
+            "description": "Root FS used. Proxmox root LV (/dev/mapper/pve-root).",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 75.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 90.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "100 * (1 - node_filesystem_free_bytes{host=\"px1\",mountpoint=\"/\"} / node_filesystem_size_bytes{host=\"px1\",mountpoint=\"/\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_filesystem_free_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "/"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 1
+            }
+          },
+          {
+            "id": "hload",
+            "type": "line",
+            "title": "Load average",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 2.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "node_load1{host=\"px1\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_load1",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "1m"
+                }
+              },
+              {
+                "query": "node_load5{host=\"px1\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_load5",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "5m"
+                }
+              },
+              {
+                "query": "node_load15{host=\"px1\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_load15",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "15m"
+                }
+              },
+              {
+                "query": "count(node_cpu_seconds_total{host=\"px1\",mode=\"idle\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_cpu_seconds_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "CPU threads"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 16,
+              "w": 96,
+              "h": 16,
+              "i": 2
+            }
+          },
+          {
+            "id": "htemp",
+            "type": "line",
+            "title": "Host temperatures",
+            "description": "k10temp = CPU, nvme = SSD sensors, acpitz/thermal_zone = board.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "°C",
+              "decimals": 0.0,
+              "y_axis_min": 15.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 70.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 85.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "node_hwmon_temp_celsius{host=\"px1\"} * on(chip) group_left(chip_name) node_hwmon_chip_names{host=\"px1\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_hwmon_temp_celsius",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{chip_name} {sensor}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 16,
+              "w": 96,
+              "h": 16,
+              "i": 3
+            }
+          },
+          {
+            "id": "hcpu",
+            "type": "line",
+            "title": "Host CPU (by mode)",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "100 * avg by(mode)(rate(node_cpu_seconds_total{host=\"px1\",mode!=\"idle\"}[5m]))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_cpu_seconds_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{mode}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 34,
+              "w": 96,
+              "h": 16,
+              "i": 4
+            }
+          },
+          {
+            "id": "hmem",
+            "type": "line",
+            "title": "Host memory & swap",
+            "description": "From node_exporter on px1. Used = MemTotal - MemAvailable.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "bytes",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "node_memory_MemTotal_bytes{host=\"px1\"} - node_memory_MemAvailable_bytes{host=\"px1\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_memory_MemTotal_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "used"
+                }
+              },
+              {
+                "query": "node_memory_Cached_bytes{host=\"px1\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_memory_Cached_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "page cache"
+                }
+              },
+              {
+                "query": "node_memory_SwapTotal_bytes{host=\"px1\"} - node_memory_SwapFree_bytes{host=\"px1\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_memory_SwapTotal_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "swap used"
+                }
+              },
+              {
+                "query": "node_memory_MemTotal_bytes{host=\"px1\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_memory_MemTotal_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "total"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 34,
+              "w": 96,
+              "h": 16,
+              "i": 5
+            }
+          },
+          {
+            "id": "hnet",
+            "type": "line",
+            "title": "Host network (eno1)",
+            "description": "Physical uplink; receive upwards, transmit downwards.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "bps",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "rate(node_network_receive_bytes_total{host=\"px1\",device=\"eno1\"}[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_network_receive_bytes_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "rx"
+                }
+              },
+              {
+                "query": "rate(node_network_transmit_bytes_total{host=\"px1\",device=\"eno1\"}[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_network_transmit_bytes_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "tx"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 52,
+              "w": 96,
+              "h": 16,
+              "i": 6
+            }
+          },
+          {
+            "id": "hdisk",
+            "type": "line",
+            "title": "NVMe throughput",
+            "description": "Reads upwards, writes downwards.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "bps",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "rate(node_disk_read_bytes_total{host=\"px1\",device=\"nvme0n1\"}[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_disk_read_bytes_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "read"
+                }
+              },
+              {
+                "query": "rate(node_disk_written_bytes_total{host=\"px1\",device=\"nvme0n1\"}[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_disk_written_bytes_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "write"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 52,
+              "w": 96,
+              "h": 16,
+              "i": 7
+            }
+          },
+          {
+            "id": "hutil",
+            "type": "line",
+            "title": "NVMe utilisation",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "y_axis_max": 100.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 70.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 90.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "100 * rate(node_disk_io_time_seconds_total{host=\"px1\",device=\"nvme0n1\"}[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_disk_io_time_seconds_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "busy %"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 70,
+              "w": 96,
+              "h": 16,
+              "i": 8
+            }
+          }
+        ]
+      },
+      {
+        "tabId": "tab_6",
+        "name": "px2 host",
+        "panels": [
+          {
+            "id": "h2root",
+            "type": "gauge",
+            "title": "Root FS",
+            "description": "Root FS used. Proxmox root LV (/dev/mapper/pve-root).",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 75.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 90.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "100 * (1 - node_filesystem_free_bytes{host=\"px2\",mountpoint=\"/\"} / node_filesystem_size_bytes{host=\"px2\",mountpoint=\"/\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_filesystem_free_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "/"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 1
+            }
+          },
+          {
+            "id": "h2load",
+            "type": "line",
+            "title": "Load average",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 2.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "node_load1{host=\"px2\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_load1",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "1m"
+                }
+              },
+              {
+                "query": "node_load5{host=\"px2\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_load5",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "5m"
+                }
+              },
+              {
+                "query": "node_load15{host=\"px2\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_load15",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "15m"
+                }
+              },
+              {
+                "query": "count(node_cpu_seconds_total{host=\"px2\",mode=\"idle\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_cpu_seconds_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "CPU threads"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 16,
+              "w": 96,
+              "h": 16,
+              "i": 2
+            }
+          },
+          {
+            "id": "h2temp",
+            "type": "line",
+            "title": "Host temperatures",
+            "description": "coretemp = CPU, acpitz/hp = board.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "°C",
+              "decimals": 0.0,
+              "y_axis_min": 15.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 70.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 85.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "node_hwmon_temp_celsius{host=\"px2\"} * on(chip) group_left(chip_name) node_hwmon_chip_names{host=\"px2\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_hwmon_temp_celsius",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{chip_name} {sensor}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 16,
+              "w": 96,
+              "h": 16,
+              "i": 3
+            }
+          },
+          {
+            "id": "h2cpu",
+            "type": "line",
+            "title": "Host CPU (by mode)",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "100 * avg by(mode)(rate(node_cpu_seconds_total{host=\"px2\",mode!=\"idle\"}[5m]))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_cpu_seconds_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{mode}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 34,
+              "w": 96,
+              "h": 16,
+              "i": 4
+            }
+          },
+          {
+            "id": "h2mem",
+            "type": "line",
+            "title": "Host memory & swap",
+            "description": "From node_exporter on px2. Used = MemTotal - MemAvailable.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "bytes",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "node_memory_MemTotal_bytes{host=\"px2\"} - node_memory_MemAvailable_bytes{host=\"px2\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_memory_MemTotal_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "used"
+                }
+              },
+              {
+                "query": "node_memory_Cached_bytes{host=\"px2\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_memory_Cached_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "page cache"
+                }
+              },
+              {
+                "query": "node_memory_SwapTotal_bytes{host=\"px2\"} - node_memory_SwapFree_bytes{host=\"px2\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_memory_SwapTotal_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "swap used"
+                }
+              },
+              {
+                "query": "node_memory_MemTotal_bytes{host=\"px2\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_memory_MemTotal_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "total"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 34,
+              "w": 96,
+              "h": 16,
+              "i": 5
+            }
+          },
+          {
+            "id": "h2net",
+            "type": "line",
+            "title": "Host network (eno1)",
+            "description": "Physical uplink; receive upwards, transmit downwards.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "bps",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "rate(node_network_receive_bytes_total{host=\"px2\",device=\"eno1\"}[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_network_receive_bytes_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "rx"
+                }
+              },
+              {
+                "query": "rate(node_network_transmit_bytes_total{host=\"px2\",device=\"eno1\"}[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_network_transmit_bytes_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "tx"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 52,
+              "w": 96,
+              "h": 16,
+              "i": 6
+            }
+          },
+          {
+            "id": "h2disk",
+            "type": "line",
+            "title": "Disk throughput (sdf SSD, sdg HDD)",
+            "description": "Reads upwards, writes downwards.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "bps",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "rate(node_disk_read_bytes_total{host=\"px2\",device=~\"sdf|sdg\"}[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_disk_read_bytes_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{device} read"
+                }
+              },
+              {
+                "query": "rate(node_disk_written_bytes_total{host=\"px2\",device=~\"sdf|sdg\"}[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_disk_written_bytes_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{device} write"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 52,
+              "w": 96,
+              "h": 16,
+              "i": 7
+            }
+          },
+          {
+            "id": "h2util",
+            "type": "line",
+            "title": "Disk utilisation (sdf SSD, sdg HDD)",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "y_axis_max": 100.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 70.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 90.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "100 * rate(node_disk_io_time_seconds_total{host=\"px2\",device=~\"sdf|sdg\"}[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_disk_io_time_seconds_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{device} busy %"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 70,
+              "w": 96,
+              "h": 16,
+              "i": 8
+            }
+          }
+        ]
+      }
+    ],
+    "variables": {
+      "list": [
+        {
+          "type": "query_values",
+          "name": "host",
+          "label": "host",
+          "query_data": {
+            "stream_type": "metrics",
+            "stream": "pve_up",
+            "field": "host",
+            "max_record_size": 100,
+            "filter": []
+          },
+          "value": "",
+          "options": [],
+          "multiSelect": true,
+          "hideOnDashboard": false,
+          "selectAllValueForMultiSelect": "all",
+          "scope": "global"
+        },
+        {
+          "type": "query_values",
+          "name": "guest",
+          "label": "guest",
+          "query_data": {
+            "stream_type": "metrics",
+            "stream": "pve_guest_info",
+            "field": "name",
+            "max_record_size": 100,
+            "filter": []
+          },
+          "value": "",
+          "options": [],
+          "multiSelect": true,
+          "hideOnDashboard": false,
+          "selectAllValueForMultiSelect": "all",
+          "scope": "global"
+        }
+      ],
+      "showDynamicFilters": false
+    },
+    "defaultDatetimeDuration": {
+      "type": "relative",
+      "relativeTimePeriod": "6h"
+    }
+  },
+  "version": 8,
+  "hash": "17325969982767397454",
+  "folder_id": "default",
+  "folder_name": "default",
+  "dashboard_id": "7535974899383271424",
+  "title": "06 Proxmox",
+  "description": "px1 and px2 guest, storage and cluster state",
+  "role": "",
+  "owner": "monitor@ssamu.id",
+  "created": "2026-12-08T07:53:47.656194127Z",
+  "updatedAt": 1796728981900042
+}

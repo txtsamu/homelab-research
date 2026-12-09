@@ -1,0 +1,1265 @@
+{
+  "v1": null,
+  "v2": null,
+  "v3": null,
+  "v4": null,
+  "v5": null,
+  "v6": null,
+  "v7": null,
+  "v8": {
+    "version": 8,
+    "dashboardId": "7536052497819893760",
+    "title": "09 OpenCode",
+    "description": "OpenCode agent telemetry shipped by @devtheops/opencode-plugin-otel from fedora (moo) into OpenObserve: tokens, cost, models, sessions and request latency.",
+    "role": "",
+    "owner": "monitor@ssamu.id",
+    "created": "2026-12-08T13:02:08.564953155Z",
+    "tabs": [
+      {
+        "tabId": "tab_1",
+        "name": "Overview",
+        "panels": [
+          {
+            "id": "oc_sessions",
+            "type": "metric",
+            "title": "Sessions",
+            "description": "Distinct opencode sessions seen since the telemetry daemon started. opencode_session_count is a counter per session.",
+            "config": {
+              "show_legends": false,
+              "legends_position": null,
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "count(count by (session_id) (opencode_session_count))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "session_id",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 64,
+              "h": 6,
+              "i": 1
+            }
+          },
+          {
+            "id": "oc_tokens",
+            "type": "metric",
+            "title": "Tokens",
+            "description": "All tokens reported by the plugin: input + output + cache read + cache write + reasoning.",
+            "config": {
+              "show_legends": false,
+              "legends_position": null,
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum(opencode_token_usage)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "opencode_token_usage",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 64,
+              "y": 0,
+              "w": 64,
+              "h": 6,
+              "i": 2
+            }
+          },
+          {
+            "id": "oc_cost",
+            "type": "metric",
+            "title": "Cost",
+            "description": "Cumulative session cost in USD as reported by the provider. Zero for free or subscription-billed models.",
+            "config": {
+              "show_legends": false,
+              "legends_position": null,
+              "unit": "currency-dollar",
+              "decimals": 4.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum(opencode_cost_usage)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "opencode_cost_usage",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 128,
+              "y": 0,
+              "w": 64,
+              "h": 6,
+              "i": 3
+            }
+          },
+          {
+            "id": "oc_msgs",
+            "type": "metric",
+            "title": "Messages",
+            "description": "User and assistant messages counted by the plugin.",
+            "config": {
+              "show_legends": false,
+              "legends_position": null,
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum(opencode_message_count)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "opencode_message_count",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 8,
+              "w": 64,
+              "h": 6,
+              "i": 4
+            }
+          },
+          {
+            "id": "oc_models",
+            "type": "metric",
+            "title": "Models",
+            "description": "Distinct models used across sessions.",
+            "config": {
+              "show_legends": false,
+              "legends_position": null,
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "count(count by (model) (opencode_model_usage))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "opencode_model_usage",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 64,
+              "y": 8,
+              "w": 64,
+              "h": 6,
+              "i": 5
+            }
+          },
+          {
+            "id": "oc_cache",
+            "type": "metric",
+            "title": "Cache %",
+            "description": "Cache-read tokens as a share of fresh input tokens. Above 100% means more was served from cache than sent fresh.",
+            "config": {
+              "show_legends": false,
+              "legends_position": null,
+              "unit": "percent",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum(opencode_token_usage{type=\"cacheRead\"}) / clamp_min(sum(opencode_token_usage{type=\"input\"}), 1) * 100",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "opencode_token_usage",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 128,
+              "y": 8,
+              "w": 64,
+              "h": 6,
+              "i": 6
+            }
+          },
+          {
+            "id": "oc_tok_type",
+            "type": "line",
+            "title": "Tokens by type",
+            "description": "Cumulative (running total) tokens split by type: input, output, cacheRead, cacheCreation, reasoning. Steps up as sessions use tokens.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum(opencode_token_usage) by (type)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "opencode_token_usage",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{type}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 24,
+              "w": 96,
+              "h": 16,
+              "i": 7
+            }
+          },
+          {
+            "id": "oc_latency",
+            "type": "line",
+            "title": "Session duration p50-p95",
+            "description": "Session duration percentiles from the plugin histogram. Buckets stop at 10s, so longer sessions read as 10s.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "milliseconds",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "histogram_quantile(0.50, sum(opencode_session_duration_bucket) by (le))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "opencode_session_duration_bucket",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "p50"
+                }
+              },
+              {
+                "query": "histogram_quantile(0.95, sum(opencode_session_duration_bucket) by (le))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "opencode_session_duration_bucket",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "p95"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 24,
+              "w": 96,
+              "h": 16,
+              "i": 8
+            }
+          },
+          {
+            "id": "oc_reqlat",
+            "type": "table",
+            "title": "Request latency",
+            "description": "LLM request latency from api_request log events, per five minute bucket. Table because OpenObserve's line chart does not plot SQL buckets from log streams.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "milliseconds",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "sql",
+            "queries": [
+              {
+                "query": "SELECT histogram(_timestamp, '5 minute') AS bucket, avg(duration_ms) AS avg, max(duration_ms) AS max FROM \"opencode\" WHERE event_name = 'api_request' GROUP BY bucket ORDER BY bucket DESC",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "opencode",
+                  "stream_type": "logs",
+                  "x": [
+                    {
+                      "label": "bucket",
+                      "alias": "bucket",
+                      "column": "bucket",
+                      "color": null
+                    }
+                  ],
+                  "y": [
+                    {
+                      "label": "avg",
+                      "alias": "avg",
+                      "column": "avg",
+                      "color": null
+                    },
+                    {
+                      "label": "max",
+                      "alias": "max",
+                      "column": "max",
+                      "color": null
+                    }
+                  ],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 42,
+              "w": 96,
+              "h": 16,
+              "i": 9
+            }
+          },
+          {
+            "id": "oc_msgs_t",
+            "type": "line",
+            "title": "Messages total",
+            "description": "Cumulative (running total) message count reported by the plugin.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum(opencode_message_count)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "opencode_message_count",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "messages"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 42,
+              "w": 96,
+              "h": 16,
+              "i": 10
+            }
+          }
+        ]
+      },
+      {
+        "tabId": "tab_2",
+        "name": "Models & cost",
+        "panels": [
+          {
+            "id": "oc_top_cost",
+            "type": "metric",
+            "title": "Cost total",
+            "description": "Cumulative cost across all models.",
+            "config": {
+              "show_legends": false,
+              "legends_position": null,
+              "unit": "currency-dollar",
+              "decimals": 4.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum(opencode_cost_usage)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "opencode_cost_usage",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 1
+            }
+          },
+          {
+            "id": "oc_top_tok",
+            "type": "metric",
+            "title": "Tokens",
+            "description": "Cumulative tokens across all models.",
+            "config": {
+              "show_legends": false,
+              "legends_position": null,
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum(opencode_token_usage)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "opencode_token_usage",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 48,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 2
+            }
+          },
+          {
+            "id": "oc_top_req",
+            "type": "metric",
+            "title": "Requests",
+            "description": "Requests attributed to a model by the plugin.",
+            "config": {
+              "show_legends": false,
+              "legends_position": null,
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum(opencode_model_usage)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "opencode_model_usage",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 3
+            }
+          },
+          {
+            "id": "oc_sub",
+            "type": "metric",
+            "title": "Subagents",
+            "description": "Sessions spawned as subagents rather than interactive sessions.",
+            "config": {
+              "show_legends": false,
+              "legends_position": null,
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "count(count by (session_id) (opencode_session_count{is_subagent=\"true\"})) or vector(0)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "session_id",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 144,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 4
+            }
+          },
+          {
+            "id": "oc_tok_model",
+            "type": "line",
+            "title": "Tokens by model",
+            "description": "Cumulative (running total) tokens per model.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum(opencode_token_usage) by (model)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "opencode_token_usage",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{model}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 16,
+              "w": 96,
+              "h": 16,
+              "i": 5
+            }
+          },
+          {
+            "id": "oc_cost_model",
+            "type": "line",
+            "title": "Cost by model",
+            "description": "Cumulative (running total) spend per model in USD.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "currency-dollar",
+              "decimals": 5.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum(opencode_cost_usage) by (model)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "opencode_cost_usage",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{model}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 16,
+              "w": 96,
+              "h": 16,
+              "i": 6
+            }
+          },
+          {
+            "id": "oc_req_model",
+            "type": "line",
+            "title": "Requests by model",
+            "description": "Cumulative (running total) LLM requests per model.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum(opencode_model_usage) by (model)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "opencode_model_usage",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{model}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 34,
+              "w": 96,
+              "h": 16,
+              "i": 7
+            }
+          },
+          {
+            "id": "oc_in_out",
+            "type": "line",
+            "title": "Tokens by direction",
+            "description": "Input, output and cache-read tokens side by side.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum(opencode_token_usage{type=~\"input|output|cacheRead\"}) by (type)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "opencode_token_usage",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{type}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 34,
+              "w": 96,
+              "h": 16,
+              "i": 8
+            }
+          }
+        ]
+      },
+      {
+        "tabId": "tab_3",
+        "name": "Sessions",
+        "panels": [
+          {
+            "id": "oc_sess_n",
+            "type": "metric",
+            "title": "Sessions",
+            "description": "Distinct sessions seen since the daemon started.",
+            "config": {
+              "show_legends": false,
+              "legends_position": null,
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "count(count by (session_id) (opencode_session_count))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "session_id",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 1
+            }
+          },
+          {
+            "id": "oc_p95_dur",
+            "type": "metric",
+            "title": "p95 session",
+            "description": "95th percentile session duration. Plugin buckets stop at 10s, so longer sessions read as 10s.",
+            "config": {
+              "show_legends": false,
+              "legends_position": null,
+              "unit": "milliseconds",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "histogram_quantile(0.95, sum(opencode_session_duration_bucket) by (le))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "opencode_session_duration_bucket",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 48,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 2
+            }
+          },
+          {
+            "id": "oc_tok_sess",
+            "type": "metric",
+            "title": "Tok/session",
+            "description": "Average tokens consumed per session.",
+            "config": {
+              "show_legends": false,
+              "legends_position": null,
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum(opencode_token_usage) / clamp_min(count(count by (session_id) (opencode_session_count)), 1)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "opencode_token_usage",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 3
+            }
+          },
+          {
+            "id": "oc_cache_hits",
+            "type": "metric",
+            "title": "Cache reads",
+            "description": "Tokens served from the prompt cache.",
+            "config": {
+              "show_legends": false,
+              "legends_position": null,
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum(opencode_token_usage{type=\"cacheRead\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "opencode_token_usage",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 144,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 4
+            }
+          },
+          {
+            "id": "oc_sess_count",
+            "type": "line",
+            "title": "Sessions total",
+            "description": "Cumulative (running total) session counter reported by the plugin.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum(opencode_session_count)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "opencode_session_count",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "sessions"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 16,
+              "w": 96,
+              "h": 16,
+              "i": 5
+            }
+          },
+          {
+            "id": "oc_dur_hist",
+            "type": "line",
+            "title": "Session duration p50-p99",
+            "description": "Session duration percentiles over all recorded sessions. Buckets stop at 10s.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "milliseconds",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "histogram_quantile(0.50, sum(opencode_session_duration_bucket) by (le))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "opencode_session_duration_bucket",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "p50"
+                }
+              },
+              {
+                "query": "histogram_quantile(0.95, sum(opencode_session_duration_bucket) by (le))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "opencode_session_duration_bucket",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "p95"
+                }
+              },
+              {
+                "query": "histogram_quantile(0.99, sum(opencode_session_duration_bucket) by (le))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "opencode_session_duration_bucket",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "p99"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 16,
+              "w": 96,
+              "h": 16,
+              "i": 6
+            }
+          },
+          {
+            "id": "oc_top_tok_sess",
+            "type": "line",
+            "title": "Top sessions by tokens",
+            "description": "Ten heaviest sessions by cumulative token consumption.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "topk(10, sum(opencode_token_usage) by (session_id))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "opencode_token_usage",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{session_id}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 34,
+              "w": 192,
+              "h": 16,
+              "i": 7
+            }
+          }
+        ]
+      }
+    ],
+    "variables": {
+      "list": [],
+      "showDynamicFilters": false
+    },
+    "defaultDatetimeDuration": {
+      "type": "relative",
+      "relativeTimePeriod": "24h"
+    }
+  },
+  "version": 8,
+  "hash": "6622354587885087551",
+  "folder_id": "default",
+  "folder_name": "default",
+  "dashboard_id": "7536052497819893760",
+  "title": "09 OpenCode",
+  "description": "OpenCode agent telemetry shipped by @devtheops/opencode-plugin-otel from fedora (moo) into OpenObserve: tokens, cost, models, sessions and request latency.",
+  "role": "",
+  "owner": "monitor@ssamu.id",
+  "created": "2026-12-08T13:02:08.564953155Z",
+  "updatedAt": 1796734928566110
+}

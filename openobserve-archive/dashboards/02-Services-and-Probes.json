@@ -1,0 +1,1257 @@
+{
+  "v1": null,
+  "v2": null,
+  "v3": null,
+  "v4": null,
+  "v5": null,
+  "v6": null,
+  "v7": null,
+  "v8": {
+    "version": 8,
+    "dashboardId": "7535974899542654976",
+    "title": "02 Services & Probes",
+    "description": "Blackbox probe availability, latency and certificate expiry",
+    "role": "",
+    "owner": "monitor@ssamu.id",
+    "created": "2026-12-08T07:53:47.694521040Z",
+    "tabs": [
+      {
+        "tabId": "tab_1",
+        "name": "Summary",
+        "panels": [
+          {
+            "id": "s_http_down",
+            "type": "metric",
+            "title": "HTTP down",
+            "description": "HTTP services down. Number of HTTP service probes currently failing.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 1.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "count(probe_success{job=\"blackbox-http\"} == 0) or vector(0)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_success",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 64,
+              "h": 6,
+              "i": 1
+            }
+          },
+          {
+            "id": "s_ping_down",
+            "type": "metric",
+            "title": "Ping down",
+            "description": "Ping targets down. ICMP targets not answering. A handful (lan-16, lan-53, lan-55, switch-23) are unused sweep addresses and are expected to be down, hence amber rather than green.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 1.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 10.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "count(probe_success{job=\"blackbox-icmp\"} == 0) or vector(0)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_success",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 64,
+              "y": 0,
+              "w": 64,
+              "h": 6,
+              "i": 2
+            }
+          },
+          {
+            "id": "s_dns_down",
+            "type": "metric",
+            "title": "DNS down",
+            "description": "DNS resolvers down. Number of DNS resolver probes currently failing.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 1.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "count(probe_success{job=\"blackbox-dns\"} == 0) or vector(0)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_success",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 128,
+              "y": 0,
+              "w": 64,
+              "h": 6,
+              "i": 3
+            }
+          },
+          {
+            "id": "s_cert",
+            "type": "metric",
+            "title": "Cert days",
+            "description": "Days left on the certificate that expires first (TrueNAS, Proxmox, cloudflare.com, google.com probes).",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": -100000.0,
+                    "color": "#d03b3b"
+                  },
+                  {
+                    "value": 14.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 30.0,
+                    "color": "#2e9e5b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "min((probe_ssl_earliest_cert_expiry{job=~\"blackbox-(http|internet)\"} - time()) / 86400)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_ssl_earliest_cert_expiry",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 8,
+              "w": 64,
+              "h": 6,
+              "i": 4
+            }
+          },
+          {
+            "id": "s_max",
+            "type": "metric",
+            "title": "Slowest",
+            "description": "Slowest HTTP. Highest probe duration among all HTTP services right now (see 'HTTP response time' for which one).",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "seconds",
+              "decimals": 2.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 0.5,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 2.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "max(probe_duration_seconds{job=\"blackbox-http\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_duration_seconds",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 64,
+              "y": 8,
+              "w": 64,
+              "h": 6,
+              "i": 5
+            }
+          },
+          {
+            "id": "s_avg",
+            "type": "metric",
+            "title": "HTTP RTT",
+            "description": "Mean probe duration across all HTTP services.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "seconds",
+              "decimals": 2.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 0.5,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 2.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "avg(probe_duration_seconds{job=\"blackbox-http\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_duration_seconds",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 128,
+              "y": 8,
+              "w": 64,
+              "h": 6,
+              "i": 6
+            }
+          }
+        ]
+      },
+      {
+        "tabId": "tab_6",
+        "name": "Failures",
+        "panels": [
+          {
+            "id": "fails",
+            "type": "line",
+            "title": "Failing probes over time",
+            "description": "How many probes of each type were failing at each moment. blackbox-icmp has a constant baseline from the unused sweep addresses.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum by(job) (1 - probe_success{job=~\"blackbox-.*\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_success",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{job}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 192,
+              "h": 16,
+              "i": 1
+            }
+          }
+        ]
+      },
+      {
+        "tabId": "tab_3",
+        "name": "HTTP",
+        "panels": [
+          {
+            "id": "code",
+            "type": "metric",
+            "title": "HTTP errors",
+            "description": "Last status code each service returned. 2xx/3xx green, 4xx amber (the service answers but rejects the probe path, e.g. 404/400), 5xx red. The probe still counts as UP for 4xx.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 400.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 500.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "count(probe_http_status_code{job=\"blackbox-http\"} >= 400) or vector(0)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_http_status_code",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 1
+            }
+          },
+          {
+            "id": "avail",
+            "type": "metric",
+            "title": "Avail 24h",
+            "description": "Avail 24h worst. Share of probes that succeeded in the last 24 hours (instant value, was a flat 18-line chart before). Green >= 99.9%, amber >= 99%.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 2.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#d03b3b"
+                  },
+                  {
+                    "value": 99.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 99.9,
+                    "color": "#2e9e5b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "min(100 * avg_over_time(probe_success{job=\"blackbox-http\",name=~\"$service\"}[24h]))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_success",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 48,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 2
+            }
+          },
+          {
+            "id": "avail7",
+            "type": "metric",
+            "title": "Avail 7d",
+            "description": "Avail 7d worst. Share of probes that succeeded in the last 7 days. Retention covers 7d.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 2.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#d03b3b"
+                  },
+                  {
+                    "value": 99.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 99.9,
+                    "color": "#2e9e5b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "min(100 * avg_over_time(probe_success{job=\"blackbox-http\",name=~\"$service\"}[7d]))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_success",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 3
+            }
+          },
+          {
+            "id": "ssl",
+            "type": "metric",
+            "title": "TLS days",
+            "description": "TLS days left. Days until the earliest certificate in the chain expires (negative = already expired; the old query hid expired certs with '> 0'). Only services that present a TLS certificate. Red < 14 days, amber < 30 days.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": -100000.0,
+                    "color": "#d03b3b"
+                  },
+                  {
+                    "value": 14.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 30.0,
+                    "color": "#2e9e5b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "(probe_ssl_earliest_cert_expiry{job=~\"blackbox-(http|internet)\"} - time()) / 86400",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_ssl_earliest_cert_expiry",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 144,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 4
+            }
+          },
+          {
+            "id": "lat",
+            "type": "line",
+            "title": "HTTP response time",
+            "description": "Total probe duration per service (DNS + connect + TLS + request + transfer).",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "seconds",
+              "decimals": 2.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "probe_duration_seconds{job=\"blackbox-http\",name=~\"$service\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_duration_seconds",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 16,
+              "w": 96,
+              "h": 16,
+              "i": 5
+            }
+          },
+          {
+            "id": "phases",
+            "type": "line",
+            "title": "HTTP time by phase",
+            "description": "Where the request time goes (resolve, connect, tls, processing, transfer), averaged over the selected services. Stacked.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "seconds",
+              "decimals": 2.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "avg by(phase) (probe_http_duration_seconds{job=\"blackbox-http\",name=~\"$service\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_http_duration_seconds",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{phase}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 16,
+              "w": 96,
+              "h": 16,
+              "i": 6
+            }
+          }
+        ]
+      },
+      {
+        "tabId": "tab_2",
+        "name": "Status",
+        "panels": [
+          {
+            "id": "dns",
+            "type": "metric",
+            "title": "Resolvers",
+            "description": "DNS resolvers. blackbox-dns: each resolver is asked for an A record of cloudflare.com.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#d03b3b"
+                  },
+                  {
+                    "value": 1.0,
+                    "color": "#2e9e5b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "probe_success{job=\"blackbox-dns\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_success",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 1
+            }
+          },
+          {
+            "id": "ping",
+            "type": "metric",
+            "title": "Ping up",
+            "description": "ICMP echo to every target. lan-* / switch-* entries are a LAN address sweep, so some of them (lan-16, lan-53, lan-55, switch-23) are expected to be DOWN (unused addresses).",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#d03b3b"
+                  },
+                  {
+                    "value": 1.0,
+                    "color": "#2e9e5b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "100 * sum(probe_success{job=\"blackbox-icmp\"}) / count(probe_success{job=\"blackbox-icmp\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_success",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 48,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 2
+            }
+          },
+          {
+            "id": "http",
+            "type": "metric",
+            "title": "HTTP up",
+            "description": "blackbox-http: UP = the service answered with an accepted status (200-308 plus 400/401/403/404/405; 5xx or no answer = DOWN). Module http_any, 8s timeout, TLS not verified.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#d03b3b"
+                  },
+                  {
+                    "value": 1.0,
+                    "color": "#2e9e5b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "100 * sum(probe_success{job=\"blackbox-http\"}) / count(probe_success{job=\"blackbox-http\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_success",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 3
+            }
+          },
+          {
+            "id": "net",
+            "type": "metric",
+            "title": "HTTPS",
+            "description": "Internet (HTTPS). blackbox-internet: HTTPS GET with certificate verification and 2xx required (module https_valid).",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#d03b3b"
+                  },
+                  {
+                    "value": 1.0,
+                    "color": "#2e9e5b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "probe_success{job=\"blackbox-internet\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_success",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 144,
+              "y": 0,
+              "w": 48,
+              "h": 6,
+              "i": 4
+            }
+          }
+        ]
+      },
+      {
+        "tabId": "tab_4",
+        "name": "DNS & internet",
+        "panels": [
+          {
+            "id": "dnslat",
+            "type": "line",
+            "title": "DNS lookup time",
+            "description": "Total time of the A-record query (probe_duration_seconds, blackbox-dns).",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "seconds",
+              "decimals": 2.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "probe_duration_seconds{job=\"blackbox-dns\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_duration_seconds",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 96,
+              "h": 16,
+              "i": 1
+            }
+          },
+          {
+            "id": "inetlat",
+            "type": "line",
+            "title": "Internet response time",
+            "description": "Total HTTPS request time to the public internet probes.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "seconds",
+              "decimals": 2.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "probe_duration_seconds{job=\"blackbox-internet\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_duration_seconds",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 0,
+              "w": 96,
+              "h": 16,
+              "i": 2
+            }
+          }
+        ]
+      },
+      {
+        "tabId": "tab_5",
+        "name": "Ping",
+        "panels": [
+          {
+            "id": "rtt",
+            "type": "line",
+            "title": "Ping latency",
+            "description": "ICMP round-trip time of reachable targets. Targets that do not answer are excluded (they were plotted as 0 s before).",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "seconds",
+              "decimals": 2.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "probe_icmp_duration_seconds{job=\"blackbox-icmp\",phase=\"rtt\"} and on(name) (probe_success{job=\"blackbox-icmp\"} == 1)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_icmp_duration_seconds",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{name}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 96,
+              "h": 16,
+              "i": 1
+            }
+          },
+          {
+            "id": "flap",
+            "type": "bar",
+            "title": "Probe state changes (6h)",
+            "description": "Top 10 probes by number of up/down transitions in the last 6 hours (fixed 6h window). High values = flapping service or host. Was an unreadable 50-line chart.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "topk(10, changes(probe_success{job=~\"blackbox-.*\"}[6h]))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "probe_success",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{job} {name}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 0,
+              "w": 96,
+              "h": 16,
+              "i": 2
+            }
+          }
+        ]
+      }
+    ],
+    "variables": {
+      "list": [
+        {
+          "type": "query_values",
+          "name": "service",
+          "label": "service",
+          "query_data": {
+            "stream_type": "metrics",
+            "stream": "probe_success",
+            "field": "name",
+            "max_record_size": 100,
+            "filter": []
+          },
+          "value": "",
+          "options": [],
+          "multiSelect": true,
+          "hideOnDashboard": false,
+          "selectAllValueForMultiSelect": "all",
+          "scope": "global"
+        }
+      ],
+      "showDynamicFilters": false
+    },
+    "defaultDatetimeDuration": {
+      "type": "relative",
+      "relativeTimePeriod": "6h"
+    }
+  },
+  "version": 8,
+  "hash": "14880386437375717997",
+  "folder_id": "default",
+  "folder_name": "default",
+  "dashboard_id": "7535974899542654976",
+  "title": "02 Services & Probes",
+  "description": "Blackbox probe availability, latency and certificate expiry",
+  "role": "",
+  "owner": "monitor@ssamu.id",
+  "created": "2026-12-08T07:53:47.694521040Z",
+  "updatedAt": 1796724389707658
+}

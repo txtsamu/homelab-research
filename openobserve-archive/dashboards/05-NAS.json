@@ -1,0 +1,2494 @@
+{
+  "v1": null,
+  "v2": null,
+  "v3": null,
+  "v4": null,
+  "v5": null,
+  "v6": null,
+  "v7": null,
+  "v8": {
+    "version": 8,
+    "dashboardId": "7535974898733154304",
+    "title": "05 NAS",
+    "description": "TrueNAS pool, datasets, ARC, disks and NFS",
+    "role": "",
+    "owner": "monitor@ssamu.id",
+    "created": "2026-12-08T07:53:47.501447474Z",
+    "tabs": [
+      {
+        "tabId": "tab_1",
+        "name": "Capacity",
+        "panels": [
+          {
+            "id": "poolhealth",
+            "type": "metric",
+            "title": "Pool health",
+            "description": "ZFS pool state from node_exporter (node_zfs_zpool_state). ONLINE when state=online is 1; any other state (degraded, faulted, offline, unavail, removed, suspended) shows NOT ONLINE. Covers the data pool and boot-pool.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#d03b3b"
+                  },
+                  {
+                    "value": 1.0,
+                    "color": "#2e9e5b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum by(zpool)(node_zfs_zpool_state{host=\"nas\",state=\"online\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_zfs_zpool_state",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{zpool}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 64,
+              "h": 6,
+              "i": 1
+            }
+          },
+          {
+            "id": "poolfree",
+            "type": "metric",
+            "title": "Pool free",
+            "description": "Pool-wide available space after RAIDZ2 parity (same for every dataset without a quota).",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "bytes",
+              "decimals": 2.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "max(node_filesystem_avail_bytes{host=\"nas\",fstype=\"zfs\",device=~\"data(/.*)?\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_filesystem_avail_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "free"
+                }
+              }
+            ],
+            "layout": {
+              "x": 64,
+              "y": 0,
+              "w": 64,
+              "h": 6,
+              "i": 2
+            }
+          },
+          {
+            "id": "pool",
+            "type": "gauge",
+            "title": "Pool used",
+            "description": "Used / (used + free) of the 'data' pool. Used = sum of per-dataset (size - avail) over all ZFS filesystems under data/ (node_filesystem_*). Free = pool-wide avail. NOTE: zvols (e.g. data/proxmox-lvm) are not visible to node_exporter, so this reads ~3 points lower than 'zpool list' CAP.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 75.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 90.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "100 * sum(max by(device)(node_filesystem_size_bytes{host=\"nas\",fstype=\"zfs\",device=~\"data(/.*)?\"} - node_filesystem_avail_bytes{host=\"nas\",fstype=\"zfs\",device=~\"data(/.*)?\"})) / (sum(max by(device)(node_filesystem_size_bytes{host=\"nas\",fstype=\"zfs\",device=~\"data(/.*)?\"} - node_filesystem_avail_bytes{host=\"nas\",fstype=\"zfs\",device=~\"data(/.*)?\"})) + max(node_filesystem_avail_bytes{host=\"nas\",fstype=\"zfs\",device=~\"data(/.*)?\"}))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_filesystem_size_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "Pool used"
+                }
+              }
+            ],
+            "layout": {
+              "x": 128,
+              "y": 0,
+              "w": 64,
+              "h": 6,
+              "i": 3
+            }
+          },
+          {
+            "id": "nasup",
+            "type": "metric",
+            "title": "NAS uptime",
+            "description": "",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "d",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "(time() - node_boot_time_seconds{host=\"nas\"}) / 86400",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_boot_time_seconds",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "uptime"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 8,
+              "w": 64,
+              "h": 6,
+              "i": 4
+            }
+          },
+          {
+            "id": "archit",
+            "type": "metric",
+            "title": "ARC hit",
+            "description": "ARC hit ratio. ARC cache hits / (hits + misses) over 5 minutes. Higher is better.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#d03b3b"
+                  },
+                  {
+                    "value": 80.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 95.0,
+                    "color": "#2e9e5b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "100 * rate(node_zfs_arc_hits{host=\"nas\"}[5m]) / (rate(node_zfs_arc_hits{host=\"nas\"}[5m]) + rate(node_zfs_arc_misses{host=\"nas\"}[5m]))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_zfs_arc_hits",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "hit %"
+                }
+              }
+            ],
+            "layout": {
+              "x": 64,
+              "y": 8,
+              "w": 64,
+              "h": 6,
+              "i": 5
+            }
+          },
+          {
+            "id": "smart",
+            "type": "metric",
+            "title": "SMART",
+            "description": "SMART status. smartctl overall-health self-assessment per disk (1 = PASSED).",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#d03b3b"
+                  },
+                  {
+                    "value": 1.0,
+                    "color": "#2e9e5b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "smartctl_device_smart_status{device=~\"$disk\"} * on(device) group_left(model_name) smartctl_device",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "smartctl_device_smart_status",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{device}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 128,
+              "y": 8,
+              "w": 64,
+              "h": 6,
+              "i": 6
+            }
+          },
+          {
+            "id": "badsect",
+            "type": "metric",
+            "title": "Bad sectors",
+            "description": "Sum of raw Reallocated_Sector_Ct + Current_Pending_Sector + Offline_Uncorrectable across all disks. Anything above 0 deserves attention.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 1.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 10.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum(smartctl_device_attribute{attribute_name=~\"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable\",attribute_value_type=\"raw\"}) or vector(0)",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "smartctl_device_attribute",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "total"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 16,
+              "w": 64,
+              "h": 6,
+              "i": 7
+            }
+          },
+          {
+            "id": "arc",
+            "type": "metric",
+            "title": "ARC size",
+            "description": "ZFS ARC size.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "bytes",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "node_zfs_arc_size{host=\"nas\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_zfs_arc_size",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "ARC"
+                }
+              }
+            ],
+            "layout": {
+              "x": 64,
+              "y": 16,
+              "w": 64,
+              "h": 6,
+              "i": 8
+            }
+          },
+          {
+            "id": "hottest",
+            "type": "metric",
+            "title": "Hottest",
+            "description": "Hottest disk. Highest current SMART temperature. Thresholds: >45 C orange, >55 C red (3.5 inch HDDs).",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "°C",
+              "decimals": 0.0,
+              "y_axis_min": 15.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 45.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 55.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "max(smartctl_device_temperature{temperature_type=\"current\",device=~\"$disk\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "smartctl_device_temperature",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "max"
+                }
+              }
+            ],
+            "layout": {
+              "x": 128,
+              "y": 16,
+              "w": 64,
+              "h": 6,
+              "i": 9
+            }
+          },
+          {
+            "id": "poolpct",
+            "type": "line",
+            "title": "Pool used %",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "y_axis_max": 100.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 75.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 90.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "100 * sum(max by(device)(node_filesystem_size_bytes{host=\"nas\",fstype=\"zfs\",device=~\"data(/.*)?\"} - node_filesystem_avail_bytes{host=\"nas\",fstype=\"zfs\",device=~\"data(/.*)?\"})) / (sum(max by(device)(node_filesystem_size_bytes{host=\"nas\",fstype=\"zfs\",device=~\"data(/.*)?\"} - node_filesystem_avail_bytes{host=\"nas\",fstype=\"zfs\",device=~\"data(/.*)?\"})) + max(node_filesystem_avail_bytes{host=\"nas\",fstype=\"zfs\",device=~\"data(/.*)?\"}))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_filesystem_size_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "pool used %"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 32,
+              "w": 96,
+              "h": 16,
+              "i": 10
+            }
+          },
+          {
+            "id": "poolh",
+            "type": "line",
+            "title": "Pool usage over time",
+            "description": "Used = sum of dataset usage, free = pool avail, usable = used + free. (The previous version plotted the empty root dataset, which is only ~7 MB.)",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "bytes",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum(max by(device)(node_filesystem_size_bytes{host=\"nas\",fstype=\"zfs\",device=~\"data(/.*)?\"} - node_filesystem_avail_bytes{host=\"nas\",fstype=\"zfs\",device=~\"data(/.*)?\"}))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_filesystem_size_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "used"
+                }
+              },
+              {
+                "query": "max(node_filesystem_avail_bytes{host=\"nas\",fstype=\"zfs\",device=~\"data(/.*)?\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_filesystem_avail_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "free"
+                }
+              },
+              {
+                "query": "sum(max by(device)(node_filesystem_size_bytes{host=\"nas\",fstype=\"zfs\",device=~\"data(/.*)?\"} - node_filesystem_avail_bytes{host=\"nas\",fstype=\"zfs\",device=~\"data(/.*)?\"})) + max(node_filesystem_avail_bytes{host=\"nas\",fstype=\"zfs\",device=~\"data(/.*)?\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_filesystem_size_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "usable capacity"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 32,
+              "w": 96,
+              "h": 16,
+              "i": 11
+            }
+          }
+        ]
+      },
+      {
+        "tabId": "tab_3",
+        "name": "Datasets",
+        "panels": [
+          {
+            "id": "r7",
+            "type": "line",
+            "title": "Dataset used %",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "100 * max by(device)(node_filesystem_size_bytes{host=\"nas\",fstype=\"zfs\",device=~\"data/[^/.][^/]*\"} - node_filesystem_avail_bytes{host=\"nas\",fstype=\"zfs\",device=~\"data/[^/.][^/]*\"}) / scalar(sum(max by(device)(node_filesystem_size_bytes{host=\"nas\",fstype=\"zfs\",device=~\"data(/.*)?\"} - node_filesystem_avail_bytes{host=\"nas\",fstype=\"zfs\",device=~\"data(/.*)?\"})))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_filesystem_size_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": ""
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 96,
+              "h": 16,
+              "i": 1
+            }
+          },
+          {
+            "id": "dspie",
+            "type": "pie",
+            "title": "Used by dataset",
+            "description": "Per-dataset used space (filesystems directly under data/, excluding .system and ix-apps internals). Zvols are not exposed by node_exporter.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "right",
+              "legends_type": "table",
+              "unit": "bytes",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "max by(device)(node_filesystem_size_bytes{host=\"nas\",fstype=\"zfs\",device=~\"data/[^/.][^/]*\"} - node_filesystem_avail_bytes{host=\"nas\",fstype=\"zfs\",device=~\"data/[^/.][^/]*\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_filesystem_size_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{device}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 0,
+              "w": 96,
+              "h": 16,
+              "i": 2
+            }
+          }
+        ]
+      },
+      {
+        "tabId": "tab_4",
+        "name": "Disk health",
+        "panels": [
+          {
+            "id": "dtempg",
+            "type": "gauge",
+            "title": "Disk temp",
+            "description": "Disk temps. Current temperature per disk. Orange above 45 C, red above 55 C.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "°C",
+              "decimals": 0.0,
+              "y_axis_min": 15.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 45.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 55.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "smartctl_device_temperature{temperature_type=\"current\",device=~\"$disk\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "smartctl_device_temperature",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{device}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 96,
+              "h": 6,
+              "i": 1
+            }
+          },
+          {
+            "id": "ssd",
+            "type": "gauge",
+            "title": "Boot SSD",
+            "description": "Boot SSD health. Normalised Wear_Leveling_Count of the boot SSD (sde): starts at 100 and counts down as the flash wears.",
+            "config": {
+              "show_legends": false,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#d03b3b"
+                  },
+                  {
+                    "value": 20.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 50.0,
+                    "color": "#2e9e5b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "smartctl_device_attribute{attribute_name=\"Wear_Leveling_Count\",attribute_value_type=\"value\",device=\"sde\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "smartctl_device_attribute",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "sde wear (normalised)"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 0,
+              "w": 96,
+              "h": 6,
+              "i": 2
+            }
+          },
+          {
+            "id": "realloc",
+            "type": "line",
+            "title": "Reallocated / pending / uncorrectable sectors",
+            "description": "Per disk: raw Reallocated_Sector_Ct + Current_Pending_Sector + Offline_Uncorrectable. Should stay at 0.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 1.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum by(device)(smartctl_device_attribute{attribute_name=~\"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable\",attribute_value_type=\"raw\",device=~\"$disk\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "smartctl_device_attribute",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{device}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 16,
+              "w": 96,
+              "h": 16,
+              "i": 3
+            }
+          },
+          {
+            "id": "dtemp",
+            "type": "line",
+            "title": "Disk temperature",
+            "description": "SMART current temperature; dashed threshold lines at 45 C (orange) and 55 C (red).",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "°C",
+              "decimals": 0.0,
+              "y_axis_min": 20.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 45.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 55.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "smartctl_device_temperature{temperature_type=\"current\",device=~\"$disk\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "smartctl_device_temperature",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{device}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 16,
+              "w": 96,
+              "h": 16,
+              "i": 4
+            }
+          },
+          {
+            "id": "crc",
+            "type": "line",
+            "title": "Interface (CRC) & error-log errors",
+            "description": "Per disk: UDMA CRC error count (usually a bad SATA cable/port) plus entries in the SMART error log. Should stay at 0; sde currently has 1 historic CRC error.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "sum by(device)(smartctl_device_attribute{attribute_name=\"UDMA_CRC_Error_Count\",attribute_value_type=\"raw\",device=~\"$disk\"}) + sum by(device)(smartctl_device_error_log_count{device=~\"$disk\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "smartctl_device_attribute",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{device}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 34,
+              "w": 96,
+              "h": 16,
+              "i": 5
+            }
+          },
+          {
+            "id": "poh",
+            "type": "bar",
+            "title": "Power-on time",
+            "description": "Total powered-on time per disk (SMART Power_On_Hours).",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "seconds",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "smartctl_device_power_on_seconds{device=~\"$disk\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "smartctl_device_power_on_seconds",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{device}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 34,
+              "w": 96,
+              "h": 16,
+              "i": 6
+            }
+          }
+        ]
+      },
+      {
+        "tabId": "tab_6",
+        "name": "ZFS & ARC",
+        "panels": [
+          {
+            "id": "archr",
+            "type": "line",
+            "title": "ARC hit ratio",
+            "description": "Hit ratio over 5m. 'demand data' ignores prefetch and metadata and is the most telling number for workload reads.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 1.0,
+              "y_axis_max": 100.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "100 * rate(node_zfs_arc_hits{host=\"nas\"}[5m]) / (rate(node_zfs_arc_hits{host=\"nas\"}[5m]) + rate(node_zfs_arc_misses{host=\"nas\"}[5m]))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_zfs_arc_hits",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "all"
+                }
+              },
+              {
+                "query": "100 * rate(node_zfs_arc_demand_data_hits{host=\"nas\"}[5m]) / (rate(node_zfs_arc_demand_data_hits{host=\"nas\"}[5m]) + rate(node_zfs_arc_demand_data_misses{host=\"nas\"}[5m]))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_zfs_arc_demand_data_hits",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "demand data"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 96,
+              "h": 16,
+              "i": 1
+            }
+          },
+          {
+            "id": "archm",
+            "type": "line",
+            "title": "ARC hits & misses",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "c/s",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "rate(node_zfs_arc_hits{host=\"nas\"}[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_zfs_arc_hits",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "hits"
+                }
+              },
+              {
+                "query": "rate(node_zfs_arc_misses{host=\"nas\"}[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_zfs_arc_misses",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "misses"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 0,
+              "w": 96,
+              "h": 16,
+              "i": 2
+            }
+          },
+          {
+            "id": "arch",
+            "type": "line",
+            "title": "ARC size",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "bytes",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "node_zfs_arc_size{host=\"nas\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_zfs_arc_size",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "ARC size"
+                }
+              },
+              {
+                "query": "node_zfs_arc_c{host=\"nas\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_zfs_arc_c",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "ARC target"
+                }
+              },
+              {
+                "query": "node_zfs_arc_c_max{host=\"nas\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_zfs_arc_c_max",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "ARC max"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 18,
+              "w": 96,
+              "h": 16,
+              "i": 3
+            }
+          },
+          {
+            "id": "arcc",
+            "type": "line",
+            "title": "ARC contents",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "bytes",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "node_zfs_arc_data_size{host=\"nas\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_zfs_arc_data_size",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "data"
+                }
+              },
+              {
+                "query": "node_zfs_arc_metadata_size{host=\"nas\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_zfs_arc_metadata_size",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "metadata"
+                }
+              },
+              {
+                "query": "node_zfs_arc_dnode_size{host=\"nas\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_zfs_arc_dnode_size",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "dnodes"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 18,
+              "w": 96,
+              "h": 16,
+              "i": 4
+            }
+          },
+          {
+            "id": "dsread",
+            "type": "line",
+            "title": "Dataset read",
+            "description": "ZFS-level read throughput per dataset/zvol (top 8).",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "bps",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "label_replace(label_replace(topk(8, sum by(dataset)(rate(node_zfs_zpool_dataset_nread{host=\"nas\",zpool=\"data\"}[5m]))), \"dataset\", \"$1\", \"dataset\", \"data/(.*)\"), \"dataset\", \"k8s pvc-$1\", \"dataset\", \"k8s-warp-iscsi/pvc-(.{8}).*\")",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_zfs_zpool_dataset_nread",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{dataset}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 36,
+              "w": 96,
+              "h": 16,
+              "i": 5
+            }
+          },
+          {
+            "id": "dswrite",
+            "type": "line",
+            "title": "Dataset write",
+            "description": "ZFS-level write throughput per dataset/zvol (top 8).",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "bps",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "label_replace(label_replace(topk(8, sum by(dataset)(rate(node_zfs_zpool_dataset_nwritten{host=\"nas\",zpool=\"data\"}[5m]))), \"dataset\", \"$1\", \"dataset\", \"data/(.*)\"), \"dataset\", \"k8s pvc-$1\", \"dataset\", \"k8s-warp-iscsi/pvc-(.{8}).*\")",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_zfs_zpool_dataset_nwritten",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{dataset}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 36,
+              "w": 96,
+              "h": 16,
+              "i": 6
+            }
+          }
+        ]
+      },
+      {
+        "tabId": "tab_5",
+        "name": "Disk performance",
+        "panels": [
+          {
+            "id": "dlat",
+            "type": "line",
+            "title": "Disk latency (avg)",
+            "description": "Average time per completed request = busy time / completed ops. Gaps mean the disk had no reads/writes in that window.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "seconds",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "topk(6, rate(node_disk_read_time_seconds_total{host=\"nas\",device=~\"$disk\"}[5m]) / rate(node_disk_reads_completed_total{host=\"nas\",device=~\"$disk\"}[5m]))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_disk_read_time_seconds_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "read {device}"
+                }
+              },
+              {
+                "query": "topk(6, rate(node_disk_write_time_seconds_total{host=\"nas\",device=~\"$disk\"}[5m]) / rate(node_disk_writes_completed_total{host=\"nas\",device=~\"$disk\"}[5m]))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_disk_read_time_seconds_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "write {device}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 96,
+              "h": 16,
+              "i": 1
+            }
+          },
+          {
+            "id": "dread",
+            "type": "line",
+            "title": "Disk read",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "bps",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "rate(node_disk_read_bytes_total{host=\"nas\",device=~\"$disk\"}[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_disk_read_bytes_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{device}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 0,
+              "w": 96,
+              "h": 16,
+              "i": 2
+            }
+          },
+          {
+            "id": "dwrite",
+            "type": "line",
+            "title": "Disk write",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "bps",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "rate(node_disk_written_bytes_total{host=\"nas\",device=~\"$disk\"}[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_disk_written_bytes_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{device}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 18,
+              "w": 96,
+              "h": 16,
+              "i": 3
+            }
+          },
+          {
+            "id": "diops",
+            "type": "line",
+            "title": "Disk IOPS",
+            "description": "Completed I/O operations per second. Reads plot upwards, writes downwards.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "ops/s",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "topk(6, rate(node_disk_reads_completed_total{host=\"nas\",device=~\"$disk\"}[5m]))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_disk_reads_completed_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "read {device}"
+                }
+              },
+              {
+                "query": "topk(6, rate(node_disk_writes_completed_total{host=\"nas\",device=~\"$disk\"}[5m]))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_disk_reads_completed_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "write {device}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 18,
+              "w": 96,
+              "h": 16,
+              "i": 4
+            }
+          },
+          {
+            "id": "dutil",
+            "type": "line",
+            "title": "Disk utilisation",
+            "description": "Percentage of time the disk had I/O in flight (iostat %util).",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 0.0,
+              "y_axis_min": 0.0,
+              "y_axis_max": 100.0,
+              "base_map": null,
+              "map_view": null,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": 0.0,
+                    "color": "#2e9e5b"
+                  },
+                  {
+                    "value": 70.0,
+                    "color": "#d9a400"
+                  },
+                  {
+                    "value": 90.0,
+                    "color": "#d03b3b"
+                  }
+                ]
+              }
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "100 * rate(node_disk_io_time_seconds_total{host=\"nas\",device=~\"$disk\"}[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_disk_io_time_seconds_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{device}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 36,
+              "w": 96,
+              "h": 16,
+              "i": 5
+            }
+          },
+          {
+            "id": "dqueue",
+            "type": "line",
+            "title": "Disk queue depth",
+            "description": "Average number of requests waiting + in service (iostat aqu-sz).",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 2.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "rate(node_disk_io_time_weighted_seconds_total{host=\"nas\",device=~\"$disk\"}[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_disk_io_time_weighted_seconds_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{device}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 36,
+              "w": 96,
+              "h": 16,
+              "i": 6
+            }
+          }
+        ]
+      },
+      {
+        "tabId": "tab_7",
+        "name": "NAS OS",
+        "panels": [
+          {
+            "id": "nastemp",
+            "type": "line",
+            "title": "CPU / GPU temperature",
+            "description": "k10temp = CPU (Tctl); amdgpu = integrated GPU. Drive temperatures are in the SMART section.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "°C",
+              "decimals": 0.0,
+              "y_axis_min": 15.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "node_hwmon_temp_celsius{host=\"nas\",chip!~\"target.*\"} * on(chip) group_left(chip_name) node_hwmon_chip_names{host=\"nas\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_hwmon_temp_celsius",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{chip_name}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 96,
+              "h": 16,
+              "i": 1
+            }
+          },
+          {
+            "id": "nascpu",
+            "type": "line",
+            "title": "NAS CPU (by mode)",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "percent",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "100 * avg by(mode)(rate(node_cpu_seconds_total{host=\"nas\",mode!=\"idle\"}[5m]))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_cpu_seconds_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{mode}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 0,
+              "w": 96,
+              "h": 16,
+              "i": 2
+            }
+          },
+          {
+            "id": "nasmem",
+            "type": "line",
+            "title": "NAS memory",
+            "description": "Used = MemTotal - MemAvailable. ZFS ARC is counted as used memory (it is reclaimable but not 'available' to Linux).",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "bytes",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "node_memory_MemTotal_bytes{host=\"nas\"} - node_memory_MemAvailable_bytes{host=\"nas\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_memory_MemTotal_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "used (incl. ARC)"
+                }
+              },
+              {
+                "query": "node_zfs_arc_size{host=\"nas\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_zfs_arc_size",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "of which ZFS ARC"
+                }
+              },
+              {
+                "query": "node_memory_MemTotal_bytes{host=\"nas\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_memory_MemTotal_bytes",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "total"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 18,
+              "w": 96,
+              "h": 16,
+              "i": 3
+            }
+          },
+          {
+            "id": "nfs",
+            "type": "line",
+            "title": "NFS server operations",
+            "description": "NFS requests per second handled by the kernel NFS server (nfsd), by operation, top 6. (The nfsd byte counters stay at 0 on this kernel, so ops/s is shown instead.)",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "ops/s",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "topk(6, sum by(method)(rate(node_nfsd_requests_total{host=\"nas\"}[5m])))",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_nfsd_requests_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "{method}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 18,
+              "w": 96,
+              "h": 16,
+              "i": 4
+            }
+          },
+          {
+            "id": "nasnet",
+            "type": "line",
+            "title": "NAS network",
+            "description": "Receive plots upwards, transmit downwards. Link is 1 Gbit/s (125 MB/s).",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "bps",
+              "decimals": 1.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "rate(node_network_receive_bytes_total{host=\"nas\",device!~\"lo|veth.*|docker.*|br-.*\"}[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_network_receive_bytes_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "rx {device}"
+                }
+              },
+              {
+                "query": "rate(node_network_transmit_bytes_total{host=\"nas\",device!~\"lo|veth.*|docker.*|br-.*\"}[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_network_transmit_bytes_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "tx {device}"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 36,
+              "w": 96,
+              "h": 16,
+              "i": 5
+            }
+          },
+          {
+            "id": "nasload",
+            "type": "line",
+            "title": "Load average",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 2.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "node_load1{host=\"nas\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_load1",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "1m"
+                }
+              },
+              {
+                "query": "node_load5{host=\"nas\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_load5",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "5m"
+                }
+              },
+              {
+                "query": "node_load15{host=\"nas\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_load15",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "15m"
+                }
+              },
+              {
+                "query": "count(node_cpu_seconds_total{host=\"nas\",mode=\"idle\"})",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_cpu_seconds_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "CPU threads"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 36,
+              "w": 96,
+              "h": 16,
+              "i": 6
+            }
+          },
+          {
+            "id": "psi",
+            "type": "line",
+            "title": "Pressure (PSI stall time)",
+            "description": "Share of time at least one task was stalled waiting for the resource (Linux PSI 'some').",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "percent-1",
+              "decimals": 1.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "rate(node_pressure_cpu_waiting_seconds_total{host=\"nas\"}[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_pressure_cpu_waiting_seconds_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "cpu"
+                }
+              },
+              {
+                "query": "rate(node_pressure_io_waiting_seconds_total{host=\"nas\"}[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_pressure_io_waiting_seconds_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "io"
+                }
+              },
+              {
+                "query": "rate(node_pressure_memory_waiting_seconds_total{host=\"nas\"}[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_pressure_memory_waiting_seconds_total",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "memory"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 54,
+              "w": 96,
+              "h": 16,
+              "i": 7
+            }
+          },
+          {
+            "id": "tcp",
+            "type": "line",
+            "title": "TCP established",
+            "description": "",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "numbers",
+              "decimals": 0.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "node_netstat_Tcp_CurrEstab{host=\"nas\"}",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_netstat_Tcp_CurrEstab",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "established"
+                }
+              }
+            ],
+            "layout": {
+              "x": 96,
+              "y": 54,
+              "w": 96,
+              "h": 16,
+              "i": 8
+            }
+          },
+          {
+            "id": "retrans",
+            "type": "line",
+            "title": "TCP retransmits",
+            "description": "Retransmitted TCP segments per second; sustained values hint at network problems.",
+            "config": {
+              "show_legends": true,
+              "legends_position": "bottom",
+              "unit": "custom",
+              "unit_custom": "c/s",
+              "decimals": 2.0,
+              "y_axis_min": 0.0,
+              "base_map": null,
+              "map_view": null
+            },
+            "queryType": "promql",
+            "queries": [
+              {
+                "query": "rate(node_netstat_Tcp_RetransSegs{host=\"nas\"}[5m])",
+                "vrlFunctionQuery": null,
+                "customQuery": true,
+                "fields": {
+                  "stream": "node_netstat_Tcp_RetransSegs",
+                  "stream_type": "metrics",
+                  "x": [],
+                  "y": [],
+                  "z": [],
+                  "breakdown": [],
+                  "filter": {
+                    "filterType": "group",
+                    "logicalOperator": "AND",
+                    "conditions": []
+                  }
+                },
+                "config": {
+                  "promql_legend": "retransmits/s"
+                }
+              }
+            ],
+            "layout": {
+              "x": 0,
+              "y": 72,
+              "w": 96,
+              "h": 16,
+              "i": 9
+            }
+          }
+        ]
+      }
+    ],
+    "variables": {
+      "list": [
+        {
+          "type": "query_values",
+          "name": "disk",
+          "label": "disk",
+          "query_data": {
+            "stream_type": "metrics",
+            "stream": "smartctl_device_smart_status",
+            "field": "device",
+            "max_record_size": 100,
+            "filter": []
+          },
+          "value": "",
+          "options": [],
+          "multiSelect": true,
+          "hideOnDashboard": false,
+          "selectAllValueForMultiSelect": "all",
+          "scope": "global"
+        }
+      ],
+      "showDynamicFilters": false
+    },
+    "defaultDatetimeDuration": {
+      "type": "relative",
+      "relativeTimePeriod": "6h"
+    }
+  },
+  "version": 8,
+  "hash": "13573978747158442886",
+  "folder_id": "default",
+  "folder_name": "default",
+  "dashboard_id": "7535974898733154304",
+  "title": "05 NAS",
+  "description": "TrueNAS pool, datasets, ARC, disks and NFS",
+  "role": "",
+  "owner": "monitor@ssamu.id",
+  "created": "2026-12-08T07:53:47.501447474Z",
+  "updatedAt": 1796724306720562
+}

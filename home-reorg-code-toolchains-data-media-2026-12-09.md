@@ -328,6 +328,30 @@ the README index instruction.
 `~/AGENTS.md` is not in a git repo, so there is no commit for it. The backup rule still applies: it is
 plain markdown in the home root, next to `CLAUDE.md`.
 
+**Correction, same day: `Downloads` was put back at the top level.** Moving it into `~/data/Downloads`
+lasted under an hour. It is an XDG dir that browsers, mail clients and desktop apps hardcode, and six
+different paths inside the LibreOffice registry alone pointed at it. A missing `~/Downloads` also
+gets silently recreated by apps, which is the worst outcome: a second directory that the XDG config no
+longer points at. So `~/Downloads` is now the one deliberate exception in the AGENTS.md rules, and the
+revert was:
+
+```bash
+cd /home/moo && mv -n data/Downloads ./Downloads
+sed -i 's|^XDG_DOWNLOAD_DIR=.*|XDG_DOWNLOAD_DIR="$HOME/Downloads"|' .config/user-dirs.dirs
+sed -i 's|file:///home/moo/data/Downloads|file:///home/moo/Downloads|' .config/gtk-3.0/bookmarks
+python3 - <<'PY'
+p='/home/moo/.config/libreoffice/4/user/registrymodifications.xcu'
+t=open(p).read()
+open(p,'w').write(t.replace('/home/moo/data/Downloads','/home/moo/Downloads'))
+PY
+xdg-user-dir DOWNLOAD       # /home/moo/Downloads
+```
+
+The lesson generalises: **check whether a directory is an XDG/user-facing path before grouping it.**
+`Documents`, `Music`, `Pictures`, `Videos` were safe because `user-dirs.dirs` repoints them and the
+apps that matter read that file. `Downloads` was not, because more tools hardcode `$HOME/Downloads`
+than read the XDG setting.
+
 ## Related
 
 - [[home-directory-reorg-projects-logs-probes-2026-11-27]] — first tidy pass, and the source of the

@@ -46,6 +46,7 @@ One combined view across all three tables below, so the latest work is visible a
 | 2026-12-08 | [openobserve-proxmox-dashboard-host-filter-2026-12-08.md](openobserve-proxmox-dashboard-host-filter-2026-12-08.md) | how-to |
 | 2026-12-08 | [openobserve-collector-fleet-rollout-2026-12-08.md](openobserve-collector-fleet-rollout-2026-12-08.md) | how-to |
 | 2026-12-08 | [libvirt-remove-vm-full-cleanup-2026-12-08.md](libvirt-remove-vm-full-cleanup-2026-12-08.md) | how-to |
+| 2026-12-07 | [px2-unreachable-arp-failed-wol-not-woken-2026-12-07.md](px2-unreachable-arp-failed-wol-not-woken-2026-12-07.md) | troubleshooting |
 | 2026-12-07 | [diskos-agent-instruction-ablation-2026-12-07.md](diskos-agent-instruction-ablation-2026-12-07.md) | investigation |
 | 2026-12-07 | [antigravity-tarball-install-fedora-2026-12-07.md](antigravity-tarball-install-fedora-2026-12-07.md) | how-to |
 | 2026-12-06 | [cosmic-volume-keys-dead-settings-daemon-socket-unlinked-2026-12-06.md](cosmic-volume-keys-dead-settings-daemon-socket-unlinked-2026-12-06.md) | troubleshooting |

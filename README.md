@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-12-09 | [downloads-into-data-via-symlink-2026-12-09.md](downloads-into-data-via-symlink-2026-12-09.md) | how-to |
 | 2026-12-09 | [perses-proxmox-dashboard-host-selector-2026-12-09.md](perses-proxmox-dashboard-host-selector-2026-12-09.md) | how-to |
 | 2026-12-09 | [home-reorg-code-toolchains-data-media-2026-12-09.md](home-reorg-code-toolchains-data-media-2026-12-09.md) | how-to |
 | 2026-12-09 | [openobserve-removal-and-usage-comparison-2026-12-09.md](openobserve-removal-and-usage-comparison-2026-12-09.md) | investigation |
@@ -222,6 +223,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [downloads-into-data-via-symlink-2026-12-09.md](downloads-into-data-via-symlink-2026-12-09.md) | fedora, home, organization, filesystem, symlink, xdg-user-dirs, downloads, brave, qbittorrent, telegram-desktop, homelab | 2026-12-09 |
 | [perses-proxmox-dashboard-host-selector-2026-12-09.md](perses-proxmox-dashboard-host-selector-2026-12-09.md) | perses, proxmox, pve-exporter, node-exporter, victoriametrics, promql, dashboard, variables, k3s, homelab, px1, px2 | 2026-12-09 |
 | [home-reorg-code-toolchains-data-media-2026-12-09.md](home-reorg-code-toolchains-data-media-2026-12-09.md) | fedora, home, organization, filesystem, venv, android-sdk, gradle, gopath, xdg-user-dirs, gtk-bookmarks, beets, nfs, autofs, cmake | 2026-12-09 |
 | [openobserve-proxmox-dashboard-host-filter-2026-12-08.md](openobserve-proxmox-dashboard-host-filter-2026-12-08.md) | openobserve, dashboards, promql, proxmox, pve-exporter, homelab, observability, variables | 2026-12-08 |

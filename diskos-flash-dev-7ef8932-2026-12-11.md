@@ -126,13 +126,40 @@ so the NAND wear map has not moved since November.
 - **Image md5 is not a reproducibility check.** It changes between builds of identical sources because
   squashfs keeps timestamps. Compare the in-image `opt/diskos/mq_ui` md5 instead.
 
+## Release
+
+The user powered the Disc on, reported it working, and asked for `dev` to be promoted to stable. The
+repo convention for that is a fast-forward of `main` plus an annotated fork tag; fork tags do **not**
+get GitHub releases (`gh release view v1.2.1-fork.9` returns `release not found`, and the GitHub
+releases that do exist are the packaged installer line, `v1.2.0` through `v1.2.3`).
+
+```console
+$ git checkout main && git merge --ff-only dev
+$ git tag -a v1.2.1-fork.10 -m "diskOS 1.2.1 fork build 10 (stable)"
+$ git push origin main
+   df8b802..7ef8932  main -> main
+$ git push origin v1.2.1-fork.10
+ * [new tag]         v1.2.1-fork.10 -> v1.2.1-fork.10
+```
+
+Verified after the push: `origin/main`, `origin/dev`, `dev` and `v1.2.1-fork.10^{}` all resolve to
+`7ef8932c590756a958bc2dd4bb16b7cb80b35c86`. The tag also exists on the remote as both the tag object
+and the peeled commit. `CHANGELOG.md` was left alone because it still keeps the `[Unreleased]` heading
+at every fork tag, including `v1.2.1-fork.9`.
+
+First boot was not captured from the host, but the mask-ROM device disappeared from `lsusb` by `02:54`,
+which means the unit was power-cycled and booted normally. On-device behaviour is user-reported, not
+measured here.
+
 ## What was not verified
 
-- First boot. The device was left in mask ROM, awaiting a manual power-cycle. Not checked yet:
-  `S97: installed verified` in `/usr/data/diskos_install.log`, the running `mq_ui` md5 on the device,
-  and the first-boot panel behavior.
+- First boot from the host side: no screenshot, no `/usr/data/diskos_install.log` read, no on-device
+  `mq_ui` md5. The user reported the device working flawlessly after the power-cycle.
 - The `dev` variant was not built or flashed, only `public`.
 - No second flash in this session was attempted, deliberately.
+- No GitHub release artifact was produced. The fork tag is the stable marker; packaging the Windows
+  installer (`build/deterministic_zip.py`, `v1.2.x` release line) is a separate pipeline that was not
+  run.
 
 ## References
 

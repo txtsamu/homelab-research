@@ -27,9 +27,11 @@ Related: [[mikrotik-pc-usb-tether-wan-failover]] and
 | USB `rndis_host` interface | 0 to 1.6 KB/s | 35 KB/s |
 | WiFi adapter to the modem's own hotspot | 2.0 to 3.6 MB/s | 3.4 MB/s |
 
-- The USB interface counted **62 to 80% of received frames as errors**
-  (`ip -s link`: 656,560 errors on 1,062,151 packets). The WiFi interface
-  counted **0 errors** on 482,541 packets.
+- The USB interface logged **656,931 rx_errors on 1,062,569 packets**, of which
+  502,558 are `rx_length_errors` (deliveries shorter than an Ethernet header)
+  and 153,528 are `rx_frame_errors` (RNDIS messages that failed their length
+  and offset checks). The WiFi interface logged **0 errors** on 482,541
+  packets.
 - TCP through USB showed 33% retransmissions and 69% out-of-order delivery,
   which is exactly what a frame-corrupting USB path produces. ICMP survived
   because it is small and sparse.
@@ -208,6 +210,51 @@ failed, so frames are being lost or corrupted inside the USB/RNDIS path. TCP
 retransmits into that, and the link never converges. ICMP survives because it
 is one small packet at a time.
 
+### What the driver source says
+
+Read the two accounting sites directly (v6 tree):
+
+- `usbnet.c`: `rx_length_errors` is incremented after a *successful* RNDIS
+  parse when `skb->len < ETH_HLEN`, i.e. the device delivered a runt.
+- `rndis_host.c`, `rndis_rx_fixup()`: `rx_frame_errors` is incremented when a
+  batched message fails its checks
+  (`msg_type != RNDIS_MSG_PACKET || skb->len < msg_len || data_offset + data_len + 8 > msg_len`).
+
+So both counters are protocol-level defects inside the modem's RNDIS
+implementation, not ordinary IP loss. Note the correction: they do not prove
+"62% of payload frames died", because a runt or a failed parse is not a full
+frame. What they do prove is that the receive path is emitting a high rate of
+unusable messages, roughly 50 per second even when the link is only doing
+36 KB/s.
+
+The same file contains a known-workaround for this class of device:
+
+```c
+dev->rx_urb_size = dev->hard_mtu + (dev->maxpacket + 1);
+/* some devices require a receive limit above 2048 for RX aggregation */
+if (dev->driver_info->data & RNDIS_DRIVER_DATA_RX_AGGREGATION)
+        dev->rx_urb_size = max_t(size_t, dev->rx_urb_size, 16 * 1024);
+```
+
+The OnePlus Nord CE 2 entry uses `rndis_rx_aggregation_info` for exactly this.
+This modem matches the `zte_rndis_info` entry (`0x19d2` plus
+`USB_CLASS_WIRELESS_CONTROLLER, 1, 3`), which carries only
+`RNDIS_DRIVER_DATA_DST_MAC_FIXUP`, so its RX buffer stays near 2 KB while the
+device batches. That is the most likely mechanism, **inferred** rather than
+observed: `usbmon` and dynamic debug were both unavailable on this host, so the
+actual URB lengths were never seen.
+
+The file's own header is worth quoting, because it is the kernel maintainers
+speaking:
+
+> **USE OF RNDIS IS STRONGLY DISCOURAGED** in favor of such non-proprietary
+> alternatives as CDC Ethernet or the newer "Ethernet Emulation Model" (EEM).
+
+The device offers no alternative: `bNumConfigurations` is 1, with a
+vendor-specific CDC/RNDIS interface, a CDC Data interface, and a mass-storage
+function. There is no ECM or NCM configuration to switch to, and therefore no
+in-kernel path that avoids RNDIS.
+
 Also worth noting: after reconnecting the USB interface while WiFi was up, the
 modem handed out **no IPv4 lease at all** on USB, only a link-local and a v6
 prefix. It was unreliable even at the DHCP layer.
@@ -271,9 +318,14 @@ None of it was deployed, and with WiFi working there is no reason to.
 
 ## Not verified
 
-- Whether a different USB port, cable, or kernel driver (`cdc_ether`, or an
-  ECM/NCM mode if the modem exposes one) fixes the RNDIS error rate. The
-  cheapest next test is a physical port change, then a driver swap.
+- The exact URB lengths, so the aggregation-overflow explanation is inferred
+  from the driver code and the two error counters. `usbmon` could not be loaded
+  (`/sys/kernel/debug/usb/usbmon` not accessible) and dynamic debug writes were
+  refused on this host.
+- Whether a different USB port, cable, or a driver quirk
+  (`rndis_rx_aggregation_info` for this id) fixes the error rate.
+- Whether the modem firmware can be moved to an ECM/NCM composition with an AT
+  command such as `AT+ZUSBMODE`; the descriptors expose only one configuration.
 - Why forwarded traffic is ~3x slower than the host's own traffic once WiFi is
   the uplink.
 - Whether the WiFi uplink is stable over hours; only short runs were measured.

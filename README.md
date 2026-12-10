@@ -42,6 +42,7 @@ One combined view across all three tables below, so the latest work is visible a
 | Date | Doc | Type |
 |---|---|---|
 | 2026-12-10 | [rtl8188eus-usb-wifi-missing-firmware-fedora-2026-12-10.md](rtl8188eus-usb-wifi-missing-firmware-fedora-2026-12-10.md) | troubleshooting |
+| 2026-12-10 | [lte-usb-modem-rndis-frame-loss-vs-wifi-2026-12-10.md](lte-usb-modem-rndis-frame-loss-vs-wifi-2026-12-10.md) | troubleshooting |
 | 2026-12-10 | [mikrotik-pc-usb-tether-loop-guard-and-tls-stall-2026-12-10.md](mikrotik-pc-usb-tether-loop-guard-and-tls-stall-2026-12-10.md) | troubleshooting |
 | 2026-12-09 | [downloads-into-data-via-symlink-2026-12-09.md](downloads-into-data-via-symlink-2026-12-09.md) | how-to |
 | 2026-12-09 | [perses-proxmox-dashboard-host-selector-2026-12-09.md](perses-proxmox-dashboard-host-selector-2026-12-09.md) | how-to |

@@ -128,10 +128,15 @@ so the NAND wear map has not moved since November.
 
 ## Release
 
-The user powered the Disc on, reported it working, and asked for `dev` to be promoted to stable. The
-repo convention for that is a fast-forward of `main` plus an annotated fork tag; fork tags do **not**
-get GitHub releases (`gh release view v1.2.1-fork.9` returns `release not found`, and the GitHub
-releases that do exist are the packaged installer line, `v1.2.0` through `v1.2.3`).
+The user powered the Disc on, reported it working, and asked for `dev` to be promoted to stable and
+published. The repo convention is a fast-forward of `main`, an annotated fork tag, and a GitHub release
+on `txtsamu/diskos` carrying `mq_ui` and `SHA256SUMS`.
+
+Correction worth recording: an earlier check in this session concluded fork tags had no GitHub releases
+because `gh release view v1.2.1-fork.9` returned `release not found`. That was wrong. `gh` resolves the
+default repo from the remotes and picked `upstream` (`b0hemia/diskOS`), not `origin` (`txtsamu/diskos`).
+With `-R txtsamu/diskos` the list shows fork build 1 through 9, each with a release. Always pass `-R` in
+this checkout, which has three remotes.
 
 ```console
 $ git checkout main && git merge --ff-only dev
@@ -140,12 +145,19 @@ $ git push origin main
    df8b802..7ef8932  main -> main
 $ git push origin v1.2.1-fork.10
  * [new tag]         v1.2.1-fork.10 -> v1.2.1-fork.10
+
+$ gh release create v1.2.1-fork.10 -R txtsamu/diskos --verify-tag --latest \
+    --title "diskOS 1.2.1 fork build 10 (stable)" --notes-file notes.md mq_ui SHA256SUMS
+https://github.com/txtsamu/diskos/releases/tag/v1.2.1-fork.10
 ```
 
-Verified after the push: `origin/main`, `origin/dev`, `dev` and `v1.2.1-fork.10^{}` all resolve to
-`7ef8932c590756a958bc2dd4bb16b7cb80b35c86`. The tag also exists on the remote as both the tag object
-and the peeled commit. `CHANGELOG.md` was left alone because it still keeps the `[Unreleased]` heading
-at every fork tag, including `v1.2.1-fork.9`.
+The tag is pinned to `7ef8932`, the exact tree that was flashed. `main` later fast-forwarded to
+`8d86dac` for the docs commit, so the release source archive lacks `docs/USB_DAC.md`, which the release
+notes say explicitly. Verified after the release: `isDraft false`, `isPrerelease false`, listed as
+`Latest`, assets `mq_ui` (5,538,836 B, sha256 `6140a0ff...`) and `SHA256SUMS`.
+
+`CHANGELOG.md` was left alone because it keeps the `[Unreleased]` heading at every fork tag, including
+`v1.2.1-fork.9`.
 
 First boot was not captured from the host, but the mask-ROM device disappeared from `lsusb` by `02:54`,
 which means the unit was power-cycled and booted normally. On-device behaviour is user-reported, not
@@ -168,9 +180,9 @@ storage).
   `mq_ui` md5. The user reported the device working flawlessly after the power-cycle.
 - The `dev` variant was not built or flashed, only `public`.
 - No second flash in this session was attempted, deliberately.
-- No GitHub release artifact was produced. The fork tag is the stable marker; packaging the Windows
-  installer (`build/deterministic_zip.py`, `v1.2.x` release line) is a separate pipeline that was not
-  run.
+- No Windows installer package was built, so that artifact is not part of the release. The `mq_ui`
+  asset and `SHA256SUMS` are attached; `build/deterministic_zip.py` and the `v1.2.x` packaged-installer
+  line were not run.
 
 ## References
 

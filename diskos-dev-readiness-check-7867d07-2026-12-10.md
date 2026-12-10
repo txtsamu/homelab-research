@@ -20,6 +20,10 @@ the gates pass, a fresh image was built and it contains the current UI and the c
 flash itself was **not** run: the installer was aborted at the confirmation prompt, nothing was
 written to the device.
 
+> All four defects this check surfaced were fixed the same day in `7ef8932`, see
+> [[diskos-readiness-fixes-7ef8932-2026-12-10]]. The failure counts, the stale test binaries and the
+> stale `payload/mq_ui` below describe the tree at `7867d07`, not current `dev`.
+
 ## Time estimate
 
 | Step | Wall clock | Kind |

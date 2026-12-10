@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-12-10 | [rtl8188eus-usb-wifi-missing-firmware-fedora-2026-12-10.md](rtl8188eus-usb-wifi-missing-firmware-fedora-2026-12-10.md) | troubleshooting |
 | 2026-12-10 | [mikrotik-pc-usb-tether-loop-guard-and-tls-stall-2026-12-10.md](mikrotik-pc-usb-tether-loop-guard-and-tls-stall-2026-12-10.md) | troubleshooting |
 | 2026-12-09 | [downloads-into-data-via-symlink-2026-12-09.md](downloads-into-data-via-symlink-2026-12-09.md) | how-to |
 | 2026-12-09 | [perses-proxmox-dashboard-host-selector-2026-12-09.md](perses-proxmox-dashboard-host-selector-2026-12-09.md) | how-to |
@@ -341,6 +342,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [rtl8188eus-usb-wifi-missing-firmware-fedora-2026-12-10.md](rtl8188eus-usb-wifi-missing-firmware-fedora-2026-12-10.md) | fedora, fedora44, wifi, usb, realtek, rtl8188eus, rtl8xxxu, firmware, linux-firmware, networkmanager | 2026-12-10 |
 | [mikrotik-pc-usb-tether-loop-guard-and-tls-stall-2026-12-10.md](mikrotik-pc-usb-tether-loop-guard-and-tls-stall-2026-12-10.md) | mikrotik, routeros, usb-tethering, wan-backup, routing-loop, blackhole-route, systemd, tcp, retransmissions, packet-loss, xl-axiata, rndis, technitium | 2026-12-10 |
 | [px2-unreachable-arp-failed-wol-not-woken-2026-12-07.md](px2-unreachable-arp-failed-wol-not-woken-2026-12-07.md) | proxmox, px2, homelab, networking, arp, wake-on-lan, wol, victoriametrics, blackbox-exporter, node-exporter, outage, monitoring | 2026-12-09 |
 | [cosmic-bg-wl-shm-pool-protocol-error-wallpaper-stuck-2026-12-09.md](cosmic-bg-wl-shm-pool-protocol-error-wallpaper-stuck-2026-12-09.md) | cosmic-desktop, cosmic-bg, cosmic-session, fedora, wayland, wallpaper, wl_shm, journald, oom, system76 | 2026-12-09 |

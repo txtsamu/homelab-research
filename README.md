@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-12-11 | [diskos-usb-dac-live-rate-check-ssh-2026-12-11.md](diskos-usb-dac-live-rate-check-ssh-2026-12-11.md) | how-to |
 | 2026-12-11 | [diskos-flash-dev-7ef8932-2026-12-11.md](diskos-flash-dev-7ef8932-2026-12-11.md) | build-log |
 | 2026-12-10 | [diskos-readiness-fixes-7ef8932-2026-12-10.md](diskos-readiness-fixes-7ef8932-2026-12-10.md) | build-log |
 | 2026-12-10 | [diskos-dev-readiness-check-7867d07-2026-12-10.md](diskos-dev-readiness-check-7867d07-2026-12-10.md) | build-log |
@@ -230,6 +231,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [diskos-usb-dac-live-rate-check-ssh-2026-12-11.md](diskos-usb-dac-live-rate-check-ssh-2026-12-11.md) | diskos, snowsky-disc, usb-dac, uac2, sample-rate, bitrate, bit-perfect, alsa, hw_params, ssh, debug-mode | 2026-12-11 |
 | [downloads-into-data-via-symlink-2026-12-09.md](downloads-into-data-via-symlink-2026-12-09.md) | fedora, home, organization, filesystem, symlink, xdg-user-dirs, downloads, brave, qbittorrent, telegram-desktop, homelab | 2026-12-09 |
 | [perses-proxmox-dashboard-host-selector-2026-12-09.md](perses-proxmox-dashboard-host-selector-2026-12-09.md) | perses, proxmox, pve-exporter, node-exporter, victoriametrics, promql, dashboard, variables, k3s, homelab, px1, px2 | 2026-12-09 |
 | [home-reorg-code-toolchains-data-media-2026-12-09.md](home-reorg-code-toolchains-data-media-2026-12-09.md) | fedora, home, organization, filesystem, venv, android-sdk, gradle, gopath, xdg-user-dirs, gtk-bookmarks, beets, nfs, autofs, cmake | 2026-12-09 |

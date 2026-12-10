@@ -264,6 +264,50 @@ a slow port; `dmesg` showed no USB error lines beyond the promiscuous-mode
 toggles our own captures cause; forcing `generic-receive-offload` off changed
 nothing.
 
+### It is loss, not reordering
+
+An earlier reading of the TCP-level numbers suggested the path was reordering
+packets. It is not. Sequencing a UDP flow (5 Mbps reverse `iperf3`, 8 s capture,
+sequence numbers taken from the iperf3 counter) gave:
+
+```
+expected sent      3844
+received unique    2365
+true loss          1479  (38.5%)
+duplicates            0
+arrived late          0  (0.0%)
+```
+
+Zero reordering at the UDP layer. Loss bursts had median 1 packet, p90 = 5,
+max = 12 consecutive. The 69% out-of-order figure seen at TCP level is what
+retransmission and SACK recovery look like from above, not the carrier
+reordering anything.
+
+Loss also scales with packet size on the USB path: 5% at 64-byte probes versus
+17.5% at 1372 bytes on IPv4, and 12.5% versus 30% on IPv6. Bulk TCP sends
+almost nothing but MTU-sized segments, so it takes the worst of it.
+
+A 2 Mbps UDP downlink test against `iperf.he.net` made the split explicit:
+USB delivered 1.07 Mbps with **59% loss** and 8.3 ms jitter; WiFi delivered
+2.27 Mbps with **3.9% loss** and 2.0 ms jitter.
+
+### Why video still looked fine
+
+HTTP/3 versus HTTP/1.1 against `https://cloudflare-quic.com/`, bound to the USB
+interface, three alternating pairs:
+
+| pair | HTTP/3 | HTTP/1.1 |
+|---|---|---|
+| 1 | 780,357 B/s | 30,607 B/s |
+| 2 | 919,415 B/s | 84,173 B/s |
+| 3 | 302,517 B/s | 70,123 B/s |
+
+QUIC is 4x to 25x faster on the broken path, and nearly identical over clean
+WiFi. Small QUIC fetches complete in one burst before the loss window bites,
+and a video player's buffer hides the rest. "YouTube is smooth" was therefore
+never evidence of a healthy link, only of a tolerant transport fetching small
+pieces.
+
 ## Step 6: what LAN clients get now
 
 With WiFi as the uplink, the PC pulls 2.0 to 3.6 MB/s (16 to 28 Mbps). LAN
@@ -329,6 +373,14 @@ None of it was deployed, and with WiFi working there is no reason to.
 - Why forwarded traffic is ~3x slower than the host's own traffic once WiFi is
   the uplink.
 - Whether the WiFi uplink is stable over hours; only short runs were measured.
+- Which transport this browser's YouTube actually uses. No UDP/443 flow was
+  observed while sampling, and `yt-dlp` could not extract over this link
+  (`RemoteDisconnected` retries, then zero bytes written), so the YouTube
+  throughput number is missing. QUIC being unblocked and fast was measured
+  separately, on `cloudflare-quic.com`.
+- Whether the USB fault predates the MTU change. It does appear to: the first
+  modem measurements were taken at MTU 1500 and were already 0.5 to 0.9 KB/s,
+  and the phone tether before that was also slow over RNDIS at MTU 1500.
 
 ## References
 

@@ -162,10 +162,19 @@ successful scan is the proof the RF side works, not just that the netdev exists.
 ## Gotchas
 
 - **`dnf install linux-firmware` will not fix this.** The package is installed and current
-  (`20261124-1.fc44`); it simply omits `rtl8188eufw.bin`. Checking `rpm -ql` first saves a
-  pointless reinstall. Whether that omission is intentional (licensing audit) or a packaging
-  regression was not determined; the upstream blob carries the standard redistributable
-  Realtek licence, and Fedora does still ship `LICENCE.rtlwifi_firmware.txt`.
+  (`20261124-1.fc44`); it simply omits `rtl8188eufw.bin`. Checking `rpm -ql linux-firmware | grep rtlwifi`
+  first saves a pointless reinstall, and the repo metadata agrees:
+  `dnf repoquery -l linux-firmware | grep -i 'rtlwifi\|8188'` returns only
+  `/usr/share/licenses/linux-firmware/LICENCE.rtlwifi_firmware.txt`. Whether that omission is
+  intentional (licensing audit) or a packaging regression was not determined; the upstream blob
+  carries the standard redistributable Realtek licence, and Fedora does still ship the licence
+  text alongside the missing blob.
+- **No repo package provides the file at all.** `dnf provides '*/rtl8188eufw.bin'` returned
+  `No matches found` against the enabled repos (fedora, updates, rpmfusion, coprs). Caveat: that
+  query ran while several third-party mirrors were timing out (`packages.microsoft.com`, a
+  couple of Fedora mirrors), so treat it as strong evidence rather than an exhaustive proof. The
+  practical conclusion stands: fetching the blob from upstream is the shortest path, and there
+  is no `dnf` package to wait for.
 - **`dmesg` may be blocked.** `kernel.dmesg_restrict=1` gives
   `dmesg: read kernel buffer failed: Operation not permitted`. `journalctl -k` reads the same
   ring buffer and works as a normal user.

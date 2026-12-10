@@ -151,6 +151,17 @@ First boot was not captured from the host, but the mask-ROM device disappeared f
 which means the unit was power-cycled and booted normally. On-device behaviour is user-reported, not
 measured here.
 
+## USB DAC mode documented
+
+The user reported that Apple Music hi-res now works with the Disc in USB DAC mode, and asked how the
+code does it. The answer is now `docs/USB_DAC.md` in the repo (`8d86dac`, on `dev`): the Disc is a
+stock-built UAC2 gadget (`uac_demo`, function `uac2.a`, ALSA card `FIIOUAC2Gadget`), diskOS only sends
+`0642 2`/`0657 1`, the host chooses the rate, and `ui/dacinfo.c` displays it from the kernel uevents
+with an ALSA `hw_params` fallback. The doc also records the `6c48f4d` behaviour that made the switch
+reliable (10 s DAC settle, re-select rebind, ordered exit) and the digital-volume caveat. The
+`docs/UI_ARCHITECTURE.md` settle figure was corrected at the same time (3.2 s, 10 s for DAC and
+storage).
+
 ## What was not verified
 
 - First boot from the host side: no screenshot, no `/usr/data/diskos_install.log` read, no on-device

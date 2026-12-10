@@ -8,6 +8,10 @@ status: current
 
 # Flash the `dev` checkpoint `82ffa18` onto the Disc
 
+> Superseded for flashing purposes by [[diskos-flash-dev-7ef8932-2026-12-11]], which flashed the next
+> `dev` commit with the refreshed `payload/mq_ui`. The timings, bad-block list and mask-ROM rules here
+> still hold.
+
 Repo: `txtsamu/diskos`, branch `dev`, flashed commit `82ffa18` (the post-merge regression fix). The flash used the
 verified local binary, not a release asset. This note records the exact run and what was checked.
 

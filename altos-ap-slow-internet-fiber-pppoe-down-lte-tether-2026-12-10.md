@@ -2,7 +2,7 @@
 type: investigation
 tags: [wifi, altos-ax3000, mikrotik, routeros, pppoe, onu, lte, usb-tethering, wan, failover, tcp, throughput, mtu, congestion-control, nethome]
 created: 2026-12-10
-last_verified: 2026-12-10
+last_verified: 2026-12-11
 status: current
 ---
 
@@ -347,6 +347,26 @@ The forwarded path stays about 4x slower than this host's own TCP over the same 
 congestion control, MSS, TTL, buffer sizing and checksum offload. The remaining suspects are the PC's
 NAT/forward fast path interacting with Android's tethering NAT, but neither was observed directly, so
 this stays open rather than guessed at.
+
+## Confirmed the next morning (2026-12-11 03:25 WIB)
+
+Nothing had changed upstream: `pppoe-out1` was still down (995 of the 1000 log rows were pppoe, newest
+at 03:25), the only active default was still via `192.168.50.20`, and the uplink was still `samurn12`
+at -48 dBm.
+
+Three runs each, same minute:
+
+| Host | Throughput | RTT |
+|---|---|---|
+| This PC | 3,071,416 / 2,897,523 / 3,168,333 B/s | 22 ms |
+| LAN client (nas) | 338,596 / 339,148 / 335,075 B/s | ~280 ms observed earlier |
+
+About **8.9x**. The PC has crept up from 2.5 to 2.9 MB/s the night before to roughly 3 MB/s, while the
+LAN client sits flat at 336 KB/s. Absolute figures drift with the mobile link; the ratio does not.
+
+That is the practical answer to "is the internet faster now": yes on this PC, no on anything behind the
+router. A speed test on the PC reads about 3 MB/s, a speed test on a phone reads about a third of a
+megabyte per second.
 
 ## What to do about it
 

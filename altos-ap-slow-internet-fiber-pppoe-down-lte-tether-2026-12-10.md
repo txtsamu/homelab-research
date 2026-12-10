@@ -285,6 +285,69 @@ across the extra forwarded hop when the path MTU (1400) is below the LAN MTU (15
 client's own receive path. What is certain is that it is not bandwidth, not the AP, not
 congestion control and not PMTUD.
 
+## Follow-up: an Android hotspot replaces the modem WiFi (same day)
+
+The modem's WiFi (`Ishtar`) was swapped for an Android phone hotspot (`samurn12`), so the whole
+comparison was repeated within the hour.
+
+Link: `samurn12`, 2.4 GHz channel 6 (2437 MHz), -43 dBm, 52/72 Mbit, address `10.152.159.133/24`,
+gateway `10.152.159.154`, default route metric 600.
+
+| Measurement | Ishtar (modem WiFi) | samurn12 (hotspot) |
+|---|---|---|
+| PC single flow | 1.4 to 3.3 MB/s | 2.5 to 2.9 MB/s |
+| PC, 4 parallel | 2.1 MB/s | 2.4 MB/s |
+| PC RTT to 1.1.1.1 | 40 ms avg | 22 ms avg |
+| LAN client, single flow | 456 to 628 KB/s | 14 to 340 KB/s |
+| LAN client, 4 parallel | 1.89 MB/s | 704 KB/s |
+
+The PC improved on both axes. The LAN clients got distinctly worse: from about 1.9 MB/s aggregate
+to 0.7 MB/s, with single flows sometimes collapsing to 14 KB/s. So the hotspot is a good uplink for
+this PC and a poor one for everything behind the router.
+
+The AP is still not a factor. The same LAN client, with its internet connection terminated by the
+PC's proxy, reached **2.6 to 2.85 MB/s** on the hotspot, better than the PC's own 1.9 to 2.8 MB/s.
+
+### How the LAN client fails on this uplink
+
+Intermittent TLS failures: `curl` returns code `000` (or exit 35, SSL connect error) with 0 bytes,
+then the identical URL succeeds seconds later. On this host the conntrack entry for the failing flow
+sits in `SYN_RECV` while the client has already sent its ACK, and a capture at the client shows the
+ClientHello retransmitted seven times over eight seconds with exponential backoff before the server
+answers with RST:
+
+```
+192.168.50.10.43394 > 172.66.0.218.443  [P.] seq 1:518   (ClientHello)
+   retransmitted at +0.23, +0.46, +0.94, +1.87, +3.79 s
+172.66.0.218.443 > 192.168.50.10.43394  [R.]
+```
+
+The same URL then works, with 221 packets flowing normally. The failure is intermittent, not absolute.
+
+### Ruled out this round
+
+- **TTL**: rewriting forwarded packets to TTL 64 with a temporary nft rule changed nothing (0 bytes,
+  three attempts).
+- **MSS clamp** to 1360 on the forward hook: no improvement (55 to 221 KB/s against 239 to 336 KB/s
+  without). Reminder: nft on this host rejects a chain named `fwd`, so the hook chain was `fwdx`.
+- **Congestion control on the client**, interleaved to cancel link drift: cubic 72 / 51 / 14 / 31 KB/s,
+  BBR 14 / 228 / 30 / 41 KB/s. No consistent effect.
+- **Receive buffer**: raising `net.ipv4.tcp_rmem` default from 128 KB to 1 MB gave 272 / 253 / 282 KB/s
+  against 407 / 159 / 443 KB/s before, so no improvement and then reverted.
+- **Router invalid drops**: 108 packets per 10 s while idle against 114 during a client attempt, so the
+  `Drop invalid forward` rule is background noise, not the failing flow.
+- **Router conntrack**: reply traffic to the client is bridged at layer 2 and never traverses the
+  router, so its entry always shows `repl-packets 0`. Normal for this topology, not a fault.
+- **Checksum offload**: `tx-checksumming` is already off on `wlp19s0u5`, and tcpdump reports the
+  ClientHello checksum as `correct`.
+
+### Still unresolved
+
+The forwarded path stays about 4x slower than this host's own TCP over the same air, and it survives
+congestion control, MSS, TTL, buffer sizing and checksum offload. The remaining suspects are the PC's
+NAT/forward fast path interacting with Android's tethering NAT, but neither was observed directly, so
+this stays open rather than guessed at.
+
 ## What to do about it
 
 1. **Fix the fiber first.** Everything else is noise until `pppoe-out1` gets a session. That
@@ -293,13 +356,18 @@ congestion control and not PMTUD.
 2. Until then, expect about 2 MB/s for the entire house, minus 166 KB/s of idle chatter.
    Video on the phones will look worse than the speed test suggests because it is competing
    with everything else.
-3. Clean up the three stale distance-1 default routes, especially the one whose gateway is
+3. The Android hotspot is a better uplink for this PC (2.5 to 2.9 MB/s, 22 ms) but a worse one
+   for LAN clients (0.7 MB/s aggregate, intermittent TLS failures), so do not read its PC
+   speed test as the house's speed.
+4. Clean up the three stale distance-1 default routes, especially the one whose gateway is
    `149.112.112.112`.
-4. If per-flow speed on LAN clients still matters after the fiber is back, the open question
+5. If per-flow speed on LAN clients still matters after the fiber is back, the open question
    in the section above is where to look, not the AP.
 
 ## Gotchas found on the way
 
+- **RouterOS REST here uses HTTP basic auth.** The snippets use `$MIKROTIK_PASS` as a placeholder
+  so no credential lands in the repo; export it before running them.
 - **RouterOS REST route creation needs PUT**, not POST. `POST /rest/ip/route` answers
   `{"detail":"no such command","error":400}`.
 - **A ping succeeding proves nothing** unless the route you think is used is actually used.

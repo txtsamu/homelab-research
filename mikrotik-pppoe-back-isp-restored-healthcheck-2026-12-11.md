@@ -56,11 +56,27 @@ curl -s -u admin:"$MIKROTIK_PASS" http://192.168.50.1/rest/ip/ssh | jq -c .
 # {"ciphers":"auto","forwarding-enabled":"no","password-authentication":"yes-if-no-key",
 #  "publickey-authentication-options":"none","strong-crypto":"true", ...}
 
-curl -s -u admin:"$MIKROTIK_PASS" http://192.168.50.1/rest/user/ssh-keys | jq -r '.[] | [."user",."bits"] | @tsv'
-# admin	256
+curl -s -u admin:"$MIKROTIK_PASS" http://192.168.50.1/rest/user/ssh-keys | jq -c '.[]'
+# {"bits":"256","fingerprint":"SHA256:ci9Agc4Q43PXG2zfEvJNseH8P9i919vM7EdIjh73udU",
+#  "info":"dsh-harness@k3s-home","key-type":"ed25519","user":"admin", ...}
 ```
 
-`password-authentication` defaults to `yes-if-no-key`: once an SSH key is imported for the user, password login is refused entirely, even with the correct password. There is one 256-bit key on `admin` from an earlier hardening round, so SSH is key-only now. `sshpass` cannot help; it needs to be either the matching private key, or `password-authentication=yes` on the router, or the key removed.
+`password-authentication` defaults to `yes-if-no-key`: once an SSH key is imported for the user, password login is refused entirely, even with the correct password. The one key on `admin` is commented `dsh-harness@k3s-home`, so SSH is key-only now. `sshpass` cannot help; it needs to be either the matching private key, or `password-authentication=yes` on the router, or the key removed.
+
+That key's owner was confirmed, not guessed: the `deepseek-harness` pod in the `homelab` k3s namespace on `home` has an ed25519 key at `/root/.ssh/id_ed25519` (file dated Nov 29 05:53, pod age 12 days) with exactly the same fingerprint:
+
+```bash
+ssh home 'kubectl -n homelab exec pod/deepseek-harness-6b8db846d6-fglv7 -- \
+  sh -c "ssh-keygen -yf /root/.ssh/id_ed25519 | ssh-keygen -lf -"'
+# 256 SHA256:ci9Agc4Q43PXG2zfEvJNseH8P9i919vM7EdIjh73udU dsh-harness@k3s-home (ED25519)
+```
+
+So the harness imported its own key into RouterOS `admin` on 2026-11-29, which silently disabled password login by policy. The password itself was never changed, and neither was the router address. Evidence:
+
+- `curl -u admin:"$MIKROTIK_PASS" http://192.168.50.1/rest/system/identity` returns HTTP 200 and the identity JSON. A wrong password gets 401, so the credential is still valid.
+- `/ip/address` still has `192.168.50.1/24` on `bridgeLocal`, the same address every note since [[mikrotik-hardening-dpi-bypass-2026-08-27]] uses.
+- Reverse DNS for the address is still `mikrotik`, and `nmap` shows RouterOS's 22/80 signature.
+- No note in this repo mentions rotating the MikroTik admin password. The hardening notes explicitly left it alone ("Left untouched, it's the owner's active credential" in [[mikrotik-hardening-round2-2026-09-24]]).
 
 The REST API on port 80 still takes the password, so every check below went through `/rest`. Same credentials, same visibility:
 
@@ -149,17 +165,18 @@ Compared with the tether numbers in the earlier notes (2.5 to 3.1 MB/s single fl
 ## Gotchas
 
 1. **"Permission denied (publickey)" with a correct password is not a wrong password on RouterOS.** Check `/ip/ssh` first: `password-authentication=yes-if-no-key` plus any imported key means password auth is off for that user. The REST API and WinBox still accept the password, so the account is fine.
+2. **An SSH key comment is provenance worth reading.** `/user/ssh-keys` exposes `info` (`dsh-harness@k3s-home` here), which is enough to trace an otherwise mysterious key-only policy to the pod that imported it.
 2. **REST can create routes but not with POST.** `POST /rest/ip/route` answers `no such command`; use `PUT`. This bit us in the outage note and still holds.
 3. **`/rest/log` is capped at 1000 rows.** A down PPP session can fill the whole buffer in under two hours (the outage note saw 957 of 1000 rows as pppoe), so always look at the newest rows, not a count of them.
 4. **A `100.64/10` PPP address does not mean no internet.** Egress was a normal public Remala address; the carrier just NATs.
 
 ## Not verified
 
-- Long-run stability of this PPP session (only ~10 minutes uptime at check time).
+- **Whether the `deepseek-harness` pod should keep its key on `admin`.** It is a real, working key that a live pod uses, so it was left in place. The side effect is that password SSH is off for `admin` as long as it exists.
+- **Long-run stability of this PPP session (only ~10 minutes uptime at check time).**
 - Whether the two inactive distance-1 recursive routes come back on their own or need a nudge; they were already flaky before the outage.
 - Peak-hour throughput. The 655 Mbit/s figure is a single Cloudflare stream at 17:15 WIB, not a multi-stream saturation test.
 - Anything on the ISP side (OLT/ONU port state). The ONU was not probed this time.
-- Whether the `admin` SSH key on the router still corresponds to a private key we hold. `~/.ssh/id_rsa` was rejected, so probably not.
 
 ## References
 

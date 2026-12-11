@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-12-11 | [mikrotik-pppoe-back-isp-restored-healthcheck-2026-12-11.md](mikrotik-pppoe-back-isp-restored-healthcheck-2026-12-11.md) | troubleshooting |
 | 2026-12-11 | [distrobox-uninstall-fedora-44-2026-12-11.md](distrobox-uninstall-fedora-44-2026-12-11.md) | how-to |
 | 2026-12-11 | [prisma-access-browser-linux-install-fedora-2026-12-11.md](prisma-access-browser-linux-install-fedora-2026-12-11.md) | how-to |
 | 2026-12-11 | [diskos-usb-dac-live-rate-check-ssh-2026-12-11.md](diskos-usb-dac-live-rate-check-ssh-2026-12-11.md) | how-to |
@@ -353,6 +354,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [mikrotik-pppoe-back-isp-restored-healthcheck-2026-12-11.md](mikrotik-pppoe-back-isp-restored-healthcheck-2026-12-11.md) | mikrotik, routeros, pppoe, wan, isp, failover, ssh, rest-api, dns, latency, throughput, cgnat | 2026-12-11 |
 | [rtl8188eus-usb-wifi-missing-firmware-fedora-2026-12-10.md](rtl8188eus-usb-wifi-missing-firmware-fedora-2026-12-10.md) | fedora, fedora44, wifi, usb, realtek, rtl8188eus, rtl8xxxu, firmware, linux-firmware, networkmanager | 2026-12-10 |
 | [mikrotik-pc-usb-tether-loop-guard-and-tls-stall-2026-12-10.md](mikrotik-pc-usb-tether-loop-guard-and-tls-stall-2026-12-10.md) | mikrotik, routeros, usb-tethering, wan-backup, routing-loop, blackhole-route, systemd, tcp, retransmissions, packet-loss, xl-axiata, rndis, technitium | 2026-12-10 |
 | [px2-unreachable-arp-failed-wol-not-woken-2026-12-07.md](px2-unreachable-arp-failed-wol-not-woken-2026-12-07.md) | proxmox, px2, homelab, networking, arp, wake-on-lan, wol, victoriametrics, blackbox-exporter, node-exporter, outage, monitoring | 2026-12-09 |

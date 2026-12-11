@@ -1,6 +1,6 @@
 ---
 type: troubleshooting
-tags: [mikrotik, routeros, pppoe, wan, isp, failover, ssh, rest-api, dns, latency, throughput, cgnat]
+tags: [mikrotik, routeros, pppoe, wan, isp, failover, ssh, ssh-key, rest-api, dns, latency, throughput, cgnat]
 created: 2026-12-11
 last_verified: 2026-12-11
 status: current
@@ -13,6 +13,7 @@ Follow-up to [[altos-ap-slow-internet-fiber-pppoe-down-lte-tether-2026-12-10]] a
 ## Time estimate
 
 - Router access attempts (SSH x3, REST fallback): **about 15 s** (measured; each SSH failure returns in under a second)
+- Adding the `moo@fedora` key and logging in with it: **under 1 minute** (measured; one `PUT` plus one `ssh`)
 - REST state sweep (`/interface`, `/ip/route`, `/ip/address`, `/ppp/active`, `/log`): **under 2 s total** (measured)
 - Latency and loss probes: **2.7 s + 4.0 s** (measured, 10 and 5 packets)
 - 25 MB download test: **0.31 s** (measured, `date +%s.%N` around the curl)
@@ -87,6 +88,33 @@ curl -s -u admin:"$MIKROTIK_PASS" $B/system/identity
 ```
 
 (The identity name is left over from the tether period. Cosmetic.)
+
+### Adding a second key (moo@fedora)
+
+Keep the harness key and add the workstation's own, so interactive SSH works again:
+
+```bash
+KEY=$(cut -d' ' -f1,2 ~/.ssh/id_rsa.pub)          # "ssh-rsa AAAA..." without the comment
+jq -n --arg u admin --arg k "$KEY" --arg i "moo@fedora" \
+  '{user:$u,key:$k,info:$i}' > /tmp/opencode/key.json
+
+curl -s -u admin:"$MIKROTIK_PASS" -X PUT -H 'content-type: application/json' \
+  --data-binary @/tmp/opencode/key.json http://192.168.50.1/rest/user/ssh-keys
+# 201, {".id":"*2","bits":"3072","key-type":"rsa","info":"moo@fedora",
+#       "fingerprint":"SHA256:wk067UfCHjmWnVtofws7yLW9HXkulvW5sJNYCBTtWAY", ...}
+
+ssh mikrotik '/system identity print'
+#   name: Redmi Note 13 Pro
+```
+
+`POST /rest/user/ssh-keys` answers `{"detail":"no such command","error":400}`, same quirk as routes: key creation is a `PUT` on the collection. The `key` field takes type plus base64 with no comment; the comment goes in `info`. The old key was left untouched, so both are valid now:
+
+```
+ed25519  256   dsh-harness@k3s-home   SHA256:ci9Agc4Q43PXG2zfEvJNseH8P9i919vM7EdIjh73udU
+rsa      3072  moo@fedora             SHA256:wk067UfCHjmWnVtofws7yLW9HXkulvW5sJNYCBTtWAY
+```
+
+No `~/.ssh/config` change was needed: the `mikrotik` host has no `IdentityFile`, so OpenSSH offers `~/.ssh/id_rsa` by default.
 
 ## Step 2: PPPoE is up
 
@@ -172,7 +200,7 @@ Compared with the tether numbers in the earlier notes (2.5 to 3.1 MB/s single fl
 
 ## Not verified
 
-- **Whether the `deepseek-harness` pod should keep its key on `admin`.** It is a real, working key that a live pod uses, so it was left in place. The side effect is that password SSH is off for `admin` as long as it exists.
+- **Whether the `deepseek-harness` pod should keep its key on `admin`.** It is a real, working key that a live pod uses, so it was left in place. The side effect is that password SSH stays off for `admin` as long as `yes-if-no-key` is the policy. Key login from `moo@fedora` now works alongside it.
 - **Long-run stability of this PPP session (only ~10 minutes uptime at check time).**
 - Whether the two inactive distance-1 recursive routes come back on their own or need a nudge; they were already flaky before the outage.
 - Peak-hour throughput. The 655 Mbit/s figure is a single Cloudflare stream at 17:15 WIB, not a multi-stream saturation test.

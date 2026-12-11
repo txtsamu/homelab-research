@@ -120,6 +120,41 @@ Queried via `/cgi?1` and `/cgi?5` (see [[tplink-wr840n-ap-web-api-wifi-channel]]
 - **Hardware ceiling (not a config bug)**: The `LAN_WLAN[1,2]` (`5GHz`, `ac`) entry seen in the CGI is a disabled firmware stub — **TL-WR840N v5 is physically single-band 2.4 GHz-only with 100 Mbps Fast Ethernet ports**. Real-world Wi-Fi throughput caps around **40–65 Mbps** (~95 Mbps max over Ethernet). It is fine for IoT/light browsing, but any speed upgrade in that zone requires replacing the hardware with a Gigabit dual-band Wi-Fi 5/6 AP.
 - **Default web UI password** still in use.
 
+## 4. Fixes applied & verified (2026-12-11)
+
+All recommended fixes except the RouterBOOT upgrade (intentionally skipped by owner to avoid reboot) were applied and verified.
+
+### MikroTik hEX S (`192.168.50.1`)
+
+1. Saved pre-change backup to `flash/pre-cleanup-20261211.backup`.
+2. Removed stale config:
+   - Orphaned WireGuard peer `peer1` (`interface=*9`).
+   - Disabled/unused routes (`WARP default route via .200`, `Local LAN access from VPN table`, `real-wan-default-2`, `Tier1: vpz via wg-bypass VM`), unused `to-vpn` routing table, `warp-routed`/`warp-bypass` address lists, and mangle rule `WARP bypass .200 pakai ISP direct`.
+   - Dead firewall filter rules (`dmz-test`, both `BebasIT | Bypass DPI`) and mangle rule `wan-inbound-no-fasttrack`; renamed `LAN -> LAN gateway (wg-bypass VM)` to `LAN -> LAN hairpin`.
+   - Disabled `PC-USB-tether-backup` route (`distance=10` via `.20`) and stale `ether1` DHCP client (eliminating duplicate `192.168.1.0/24` ECMP routes while keeping static `192.168.1.2/24` for ONU management).
+   - Cleared `local-address` and `remote-address` (`metallb-vip`) from `/ppp profile default-encryption`.
+   - Deleted leftover RAM disk files `wifi-sc.bin` (9.5 MiB) and `tt-ovh.bin` (10.0 MiB) — free RAM increased from `165.3 MiB` to `184.2 MiB`.
+   - Reset `/tool sniffer` filters/filename and renamed `/system identity` to `mikrotik-hex-s`.
+3. Applied stability & speed tuning:
+   - Disabled `detect-internet` (`detect-interface-list=none`).
+   - Made static DHCP leases for Altos AX3000 (`.253`), Ruijie switch (`.254`), and TP-Link TL-WR840N (`.15`).
+   - Raised `pppoe-out1` `max-mtu=1492 max-mru=1492` (verified `mtu: 1492, mru: 1492`).
+4. Post-fix verification from `fedora` (`192.168.50.20`):
+   - `ping -c 3 -M do -s 1464 1.1.1.1`: 3/3 received, `0%` loss, `2.89 ms` avg (confirms full 1492 MTU end-to-end).
+   - `ping -c 5 -i 0.2 1.1.1.1`: `2.14 / 2.35 / 2.47 ms`, `0%` loss.
+   - `curl https://speed.cloudflare.com/__down?bytes=25000000`: 25 MB in `0.273 s` (`91.5 MB/s` ≈ **732 Mbps**).
+   - RouterBOOT left untouched at `6.46.8` (no reboot; uptime `5w4d13h`).
+
+### Altos AX3000 (`192.168.50.253`)
+
+1. Changed both 2.4 GHz and 5 GHz (`ASUS`) from `WPA/WPA2-PSK` (`TKIP/AES`) to **`WPA2-PSK` (`AES`-only)** via `set/wireless/wlanSsidConfig` (preserving the existing encrypted PSK in the same session).
+2. Pinned 2.4 GHz from `Auto (0)` to **channel `1`, `20 MHz`** via `set/wireless/wlanRadioConfig` (5 GHz remains pinned at **channel `36`, `80 MHz`**).
+3. Verified post-reload: `wlanRadioConfig` and `wlanRadioInfo` both report `2.4G ch 1 / 20 MHz` and `5G ch 36 / 80 MHz`; `wlanSsidConfig` reports `WPA2-PSK` + `AES` on both bands; all 7 Wi-Fi clients reconnected automatically under the unified `ASUS` SSID.
+
+### TP-Link TL-WR840N v5 (`192.168.50.15`)
+
+- Verified already running pure **WPA2-PSK (`11i`)** + **`AESEncryption`**, fixed channel `11`, `20 MHz` — no changes needed.
+
 ## References
 
 - No external web sources used; all findings derived directly from live router/AP state and prior `homelab-research` notes.

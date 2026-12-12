@@ -25,6 +25,7 @@ Total wall clock from the failed launch to a visible, logged-in Steam window: **
 | Discover no window was actually drawn; screenshot proof | ~17 min | measured (20:21 to 20:38, includes user feedback and re-check) |
 | Launch Steam inside nested gamescope, verify with screenshot | ~2 min | measured (20:39 to 20:41) |
 | Relaunch without `--steam`, verify library renders | ~1 min | measured (20:42) |
+| Research Big Picture cause, add `-nobigpicture`, wire app-menu wrapper | ~10 min | measured (20:56 to ~21:06, includes subagent research) |
 
 The 17-minute detour is the lesson: a mapped X window is not proof that the compositor draws it.
 
@@ -119,9 +120,47 @@ Killing that hand-started Xwayland and removing `/tmp/.X1-lock` and `/tmp/.X11-u
 DISPLAY=:1 XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 setsid gamescope -W 2560 -H 1404 -w 1700 -h 950 -- steam >/tmp/opencode/gamescope-steam.log 2>&1 &
 ```
 
-Verified: a 1700x950 `Steam Big Picture Mode` window appeared, showing the logged-in library (Silksong, Tray, Dead Cells, Skull). Steam opens in Big Picture because gamescope presents a couch/SteamOS-like environment; the Steam menu can switch to the desktop UI. Game resolution is `-W 2560 -H 1404`, window size is `-w 1700 -h 950`.
+Verified: a 1700x950 Steam window appeared, showing the logged-in library (Silksong, Tray, Dead Cells, Skull). Game resolution is `-W 2560 -H 1404`, window size is `-w 1700 -h 950`. It opened in Big Picture on the first runs; see the next section for why and how that was changed.
 
-To get the desktop UI directly, the same command without `--steam` still reopened Big Picture because Steam had cached that mode from the previous run. The library and game launching are functional either way.
+## Why Steam opened in Big Picture instead of desktop mode
+
+The launch command contained neither `-tenfoot` nor `-gamepadui`, which are the documented flags that request Big Picture. It was still Big Picture because Steam detects the gamescope session:
+
+- gamescope sets `GAMESCOPE_WAYLAND_DISPLAY` unconditionally, even without its `--steam` flag, and also sets `XDG_CURRENT_DESKTOP=gamescope` and `ENABLE_GAMESCOPE_WSI=1`.
+- Steam's Tenfoot/Big Picture UI reads those variables as "running inside gamescope" and selects the Gamepad UI. This is the same detection responsible for the SteamOS-style power menu and inert "Switch to Desktop" reported upstream ([steam-for-linux#11241](https://github.com/ValveSoftware/steam-for-linux/issues/11241), [#14010](https://github.com/ValveSoftware/steam-for-linux/issues/14010)).
+- `--steam` is not the cause. In gamescope source, `-e/--steam` only exports `STEAM_GAMESCOPE_*` integration variables; it does not launch Steam and does not request Big Picture.
+- A saved preference was also ruled out: `registry.vdf` had no `StartupMode` key and `config.vdf`/`localconfig.vdf` had no Big Picture key.
+
+The running `steamwebhelper` confirmed the mode: `-uimode=4` in Big Picture, versus `-uimode=7` in the earlier desktop run.
+
+## Forcing the desktop UI and fixing the app menu
+
+`-nobigpicture` is Valve's documented flag for regular mode. The app menu now goes through `~/.local/bin/steam-cosmic`:
+
+```bash
+#!/usr/bin/env bash
+set -u
+
+if DISPLAY=:1 xdpyinfo >/dev/null 2>&1; then
+    exec /usr/bin/steam -nobigpicture "$@"
+fi
+
+exec gamescope -W 2560 -H 1404 -w 1700 -h 950 -- /usr/bin/steam -nobigpicture "$@"
+```
+
+It tries the native path first, so a fresh COSMIC session with a working Xwayland gets normal Steam automatically. It falls back to gamescope only while Xwayland is dead.
+
+The desktop entry override lives at `~/.local/share/applications/steam.desktop`, a copy of `/usr/share/applications/steam.desktop` with every `Exec=/usr/bin/steam` rewritten to `Exec=/home/moo/.local/bin/steam-cosmic`. That makes the COSMIC app menu and `steam://` URLs use the wrapper. `desktop-file-validate` reports only the same cosmetic hints as the system file.
+
+Testing the wrapper through a systemd user unit (the way the app menu launches it) started gamescope and Steam correctly:
+
+```
+$ systemd-run --user --unit=steam-cosmic-test --collect /home/moo/.local/bin/steam-cosmic
+Running as unit: steam-cosmic-test.service
+```
+
+A full-screen capture then showed the Steam window rendered on COSMIC, and a Proton game (Hollow Knight: Silksong, AppId 1030300) launched from it.
+
 
 ## Proper fix
 
@@ -146,7 +185,8 @@ Checked 2026-12-12:
 
 ## Not verified
 
-- Launching a Proton game inside the gamescope session. Only the Steam UI, login and library rendering were verified.
+- A Proton game (Hollow Knight: Silksong, AppId 1030300) was launched under the gamescope session and its process tree ran, but gameplay rendering was not visually verified.
+- Whether `-nobigpicture` fully restores the desktop UI inside gamescope; the flag is documented by Valve, but it was added to the wrapper after the running Steam session was already in Big Picture, so the next launch needs confirmation.
 - Whether keeping a persistent X11 client prevents the bug after re-login.
 - Behaviour on a fresh login after removing the hand-started Xwayland.
 
@@ -159,3 +199,9 @@ Checked 2026-12-12:
 
 - [pop-os/cosmic-comp issue #2906: on-demand XWayland does not respawn after it exits](https://github.com/pop-os/cosmic-comp/issues/2906) : the underlying bug, still open when checked on 2026-12-12.
 - [Reddit r/pop_os: "Is there a way to restart XWayland on COSMIC DE?"](https://www.reddit.com/r/pop_os/comments/1d8ca5h/is_there_a_way_to_restart_xwayland_on_cosmic_de/) : corroborates that COSMIC has no supported Xwayland restart path and that re-login is the usual remedy.
+- [Valve Developer Community: Command line options (Steam)](https://web.archive.org/web/20251230201815/https://developer.valvesoftware.com/wiki/Command_line_options_(Steam)) : documents `-bigpicture`, `-tenfoot`, `-gamepadui` and `-nobigpicture`.
+- [Steam Support: Steam's Big Picture mode](https://help.steampowered.com/en/faqs/view/3725-76D3-3F31-FB63) : how to exit Big Picture and the interface setting behind it.
+- [steam-for-linux #11241: Incorrect power menu when running under Gamescope](https://github.com/ValveSoftware/steam-for-linux/issues/11241) : Steam's Tenfoot UI detects gamescope through `GAMESCOPE_WAYLAND_DISPLAY`, the same detection that selects the Gamepad UI.
+- [steam-for-linux #14010: "Switch to Desktop" does nothing without `-steamos3`](https://github.com/ValveSoftware/steam-for-linux/issues/14010) : the inert desktop switch and the `-steamos3` workaround.
+- [GamingOnLinux forum: force Steam not to start in Big Picture](https://www.gamingonlinux.com/forum/topic/5517/) : the community-documented `StartupMode` key in `registry.vdf`, checked and found absent here.
+- [ArchWiki: Steam](https://wiki.archlinux.org/title/Steam) : `-tenfoot` in the display-manager recipe and the `-steamdeck` warning.

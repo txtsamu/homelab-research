@@ -2,7 +2,7 @@
 type: troubleshooting
 tags: [wifi, altos-ax3000, mikrotik, quic, buffering, streaming, channel, dfs, 5ghz, isp, mtu, bufferbloat, nethome]
 created: 2026-09-24
-last_verified: 2026-10-05
+last_verified: 2026-12-11
 status: current
 ---
 
@@ -227,6 +227,7 @@ set/wireless/wlanSsidConfig   [ {2.4G idx1 object, "ssid":"<NEW>"}, {5G idx1 obj
 - **"5 GHz is not enabled" check (2026-10-05, read-only):** from the AP's side 5 GHz is on: `get/wireless/wlanSsidState` 5G idx1 = true, `wlanSsidConfig` 5G idx1 enable = true / broadcast = true, `get/wireless/wlanSchedule` (needs the band payload) shows every schedule disabled, `wlanRadioInfo` reports 5 GHz on-air channel 36. Yet `get/network/staList` showed **0 clients on 5G** (3 on 2.4G: a Redmi Note 12 Pro 5G plus two 2.4 GHz-only Xiaomi air-conditioner controllers). Likely causes, in order: (1) with band sync on and one shared SSID the phone sees a single entry and picks the band itself, and phones commonly stay on 2.4 GHz after reconnecting (forget + rejoin close to the AP, then check the link speed/frequency in the phone's Wi-Fi details); (2) 5 GHz width is `AUTO` and channel `0` (Auto) after the router-mode detour reset the pin, so the AP may choose a 160 MHz channel that needs the radar channels 52-64 and goes silent during CAC; re-pin 5 GHz to a non-DFS channel at 80 MHz (36-48, width `80`) via `set/wireless/wlanRadioConfig` (send both radio objects); (3) a device-side limit. Not applied: the user declined radio changes on the Altos. No Wi-Fi adapter on the admin PC, so on-air visibility could not be scanned.
 - **5 GHz re-pinned (done, verified, user-approved):** `set/wireless/wlanRadioConfig` with both radio objects, only the 5G one changed to `{"channel":36,"bandwidth":"80"}`; 2.4 GHz left untouched (`channel 0` Auto, `bandwidth "20"`). Reply `{"loadingTime":20}`; the web UI came back within about 25 s. Saved config now 5G channel 36 / 80, on-air 5G channel 36, and **3 clients joined 5 GHz** (Redmi Note 12 Pro 5G, Google Nest Mini, an I2512 phone); the 2.4 GHz clients are the 2.4 GHz-only Xiaomi controllers plus one phone. Before-values: `~/nethome` scratch `altos_radio_before.json` (2.4G 20/Auto, 5G AUTO/Auto).
 - **Still open:** the 2.4 GHz radio is on Auto and moves by itself (on-air 1, then 6, then 3 across today's checks), so it can land on overlapping channels; pin to 1 or 6 (20 MHz) if it misbehaves; the TP-Link AP is on channel 11. The old line on radios: the radios are on Auto; the earlier pin (2.4 GHz channel 1 / 20 MHz, 5 GHz channel 36 / 80 MHz) was not restored (user declined changes to the radios). Auto may wander back into crowded/DFS channels.
+- **Update 2026-12-11 (done & verified):** Both bands (`ASUS`, `multiBandSyncEnable: true`) switched from `WPA/WPA2-PSK` (`TKIP/AES`) to pure **`WPA2-PSK` + `AES`** via `set/wireless/wlanSsidConfig`, and 2.4 GHz pinned from `Auto (0)` to **channel `1`, `20 MHz`** via `set/wireless/wlanRadioConfig` (5 GHz stays pinned at **channel `36`, `80 MHz`**). Verified saved & on-air; all 7 clients reconnected cleanly. See [[network-audit-mikrotik-altos-tplink-2026-12-11]].
 
 ## Key takeaways
 

@@ -2,7 +2,7 @@
 type: how-to
 tags: [tp-link, tl-wr840n, access-point, wifi, channel, bandwidth, web-api, 2.4ghz]
 created: 2026-10-05
-last_verified: 2026-10-05
+last_verified: 2026-12-11
 status: current
 ---
 
@@ -41,8 +41,8 @@ Verified by re-reading: `channel=11`, `autoChannelEnable=0`, `X_TP_Bandwidth=20M
 Same call with `AutoChannelEnable=1` and `X_TP_Bandwidth=Auto` (previous values: auto channel, it had chosen 10, width Auto).
 
 ## Open items
-- Consider enabling the 5 GHz radio (`wlan5`) for dual-band; keep 2.4 GHz at 20 MHz.
-- If still slow, check which devices are attached and their signal strength (client list API returned empty here), and try channels 1 or 6.
+- **2026-12-11 hardware & security verification**: Confirmed via `IGD_DEV_INFO` this unit is a **TL-WR840N v5** (`0.9.1 3.16 v0001.0 Build 171211 Rel.58800n`), which is physically **2.4 GHz-only (802.11n) with 100 Mbps Fast Ethernet ports** — the disabled `wlan5` (`5GHz`, `ac`) entry in `/cgi` is a firmware stub, not real hardware. Security confirmed pure **WPA2-PSK** (`beaconType=11i`) + **`AESEncryption`** (AES-only, no WPA3). Config is optimal for this hardware (`ch 11`, `20M`, `AES`); see [[network-audit-mikrotik-altos-tplink-2026-12-11]].
+- If still slow, check which devices are attached and their signal strength (client list API returned empty here), and try channels 1 or 6 — or replace with a Gigabit dual-band Wi-Fi 5/6 AP to get past the ~40–65 Mbps hardware ceiling.
 
 ## References
 No external sources; derived from the AP's own web UI JavaScript and responses.

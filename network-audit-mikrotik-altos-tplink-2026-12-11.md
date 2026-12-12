@@ -8,14 +8,15 @@ status: current
 
 # Whole-network audit: MikroTik hEX S, Altos AX3000, and TP-Link TL-WR840N v5
 
-Read-only audit of the main router and both access points to verify whether the network is maxed out for stability and speed, following up on [[mikrotik-pppoe-back-isp-restored-healthcheck-2026-12-11]], [[mikrotik-hex-s-sqm-cake-fq-codel-cpu-ceiling]], [[wifi-buffering-quic-channel-congestion-altos-ax3000]], and [[tplink-wr840n-ap-web-api-wifi-channel]]. No changes were applied during this audit.
+Audit and cleanup of the main router and both access points to maximize network stability and speed, following up on [[mikrotik-pppoe-back-isp-restored-healthcheck-2026-12-11]], [[mikrotik-hex-s-sqm-cake-fq-codel-cpu-ceiling]], [[wifi-buffering-quic-channel-congestion-altos-ax3000]], and [[tplink-wr840n-ap-web-api-wifi-channel]]. All recommended fixes except the RouterBOOT upgrade (intentionally skipped to avoid reboot) were applied and verified.
 
 ## Time estimate
 
 - Reading prior `homelab-research` network notes: **~1 min** (measured)
 - MikroTik SSH full export + telemetry sweep: **~15 s** (measured)
 - Altos AX3000 and TP-Link TL-WR840N web API queries + ping checks: **~10 s** (measured)
-- Total audit wall-clock time: **~3 minutes** (measured)
+- Applying MikroTik cleanup/tuning + Altos WPA2-AES & ch 1 pin (incl. two ~20 s AP reloads) + verification: **~3 min** (measured)
+- Total wall-clock time: **~6 minutes** (measured)
 
 ## Topology snapshot (verified live)
 
@@ -126,24 +127,53 @@ All recommended fixes except the RouterBOOT upgrade (intentionally skipped by ow
 
 ### MikroTik hEX S (`192.168.50.1`)
 
-1. Saved pre-change backup to `flash/pre-cleanup-20261211.backup`.
-2. Removed stale config:
-   - Orphaned WireGuard peer `peer1` (`interface=*9`).
-   - Disabled/unused routes (`WARP default route via .200`, `Local LAN access from VPN table`, `real-wan-default-2`, `Tier1: vpz via wg-bypass VM`), unused `to-vpn` routing table, `warp-routed`/`warp-bypass` address lists, and mangle rule `WARP bypass .200 pakai ISP direct`.
-   - Dead firewall filter rules (`dmz-test`, both `BebasIT | Bypass DPI`) and mangle rule `wan-inbound-no-fasttrack`; renamed `LAN -> LAN gateway (wg-bypass VM)` to `LAN -> LAN hairpin`.
-   - Disabled `PC-USB-tether-backup` route (`distance=10` via `.20`) and stale `ether1` DHCP client (eliminating duplicate `192.168.1.0/24` ECMP routes while keeping static `192.168.1.2/24` for ONU management).
-   - Cleared `local-address` and `remote-address` (`metallb-vip`) from `/ppp profile default-encryption`.
-   - Deleted leftover RAM disk files `wifi-sc.bin` (9.5 MiB) and `tt-ovh.bin` (10.0 MiB) — free RAM increased from `165.3 MiB` to `184.2 MiB`.
-   - Reset `/tool sniffer` filters/filename and renamed `/system identity` to `mikrotik-hex-s`.
-3. Applied stability & speed tuning:
-   - Disabled `detect-internet` (`detect-interface-list=none`).
-   - Made static DHCP leases for Altos AX3000 (`.253`), Ruijie switch (`.254`), and TP-Link TL-WR840N (`.15`).
-   - Raised `pppoe-out1` `max-mtu=1492 max-mru=1492` (verified `mtu: 1492, mru: 1492`).
-4. Post-fix verification from `fedora` (`192.168.50.20`):
-   - `ping -c 3 -M do -s 1464 1.1.1.1`: 3/3 received, `0%` loss, `2.89 ms` avg (confirms full 1492 MTU end-to-end).
-   - `ping -c 5 -i 0.2 1.1.1.1`: `2.14 / 2.35 / 2.47 ms`, `0%` loss.
-   - `curl https://speed.cloudflare.com/__down?bytes=25000000`: 25 MB in `0.273 s` (`91.5 MB/s` ≈ **732 Mbps**).
-   - RouterBOOT left untouched at `6.46.8` (no reboot; uptime `5w4d13h`).
+Commands applied over SSH:
+
+```routeros
+/system backup save name=flash/pre-cleanup-20261211
+
+# Stale VPN / routes / address-lists / dead rules
+/interface wireguard peers remove [find name=peer1]
+/ip route remove [find comment="WARP default route via .200"]
+/ip route remove [find comment="Local LAN access from VPN table"]
+/ip route remove [find comment="real-wan-default-2 PC-backup-wan-setup"]
+/ip route remove [find comment="Tier1: vpz via wg-bypass VM"]
+/ip route disable [find comment="PC-USB-tether-backup PC-backup-wan-setup"]
+/routing table remove [find name=to-vpn]
+/ip firewall address-list remove [find list=warp-routed]
+/ip firewall address-list remove [find list=warp-bypass]
+/ip firewall filter remove [find log-prefix=dmz-test]
+/ip firewall filter remove [find comment="BebasIT | Bypass DPI"]
+/ip firewall filter set [find comment="LAN -> LAN gateway (wg-bypass VM)"] comment="LAN -> LAN hairpin"
+/ip firewall mangle remove [find comment="WARP bypass .200 pakai ISP direct"]
+/ip firewall mangle remove [find new-connection-mark=wan-inbound-no-fasttrack]
+
+# Stale DHCP client, PPP pool collision, RAM temp files, sniffer, identity
+/ip dhcp-client disable [find interface=ether1]
+/ppp profile unset default-encryption local-address
+/ppp profile unset default-encryption remote-address
+/file remove [find name="wifi-sc.bin"]
+/file remove [find name="tt-ovh.bin"]
+/tool sniffer set file-name="" filter-dst-ip-address="" filter-interface="" filter-ip-address="" filter-ip-protocol=""
+/system identity set name=mikrotik-hex-s
+
+# Stability & speed tuning
+/interface detect-internet set detect-interface-list=none
+/ip dhcp-server lease make-static [find mac-address="D0:51:57:B3:B0:57"]
+/ip dhcp-server lease set [find mac-address="D0:51:57:B3:B0:57"] comment="Altos AX3000 AP (MT602A)"
+/ip dhcp-server lease make-static [find mac-address="C0:A4:76:1E:3A:95"]
+/ip dhcp-server lease set [find mac-address="C0:A4:76:1E:3A:95"] comment="Ruijie RG-ES208GC switch"
+/ip dhcp-server lease make-static [find mac-address="70:4F:57:B3:CD:82"]
+/ip dhcp-server lease set [find mac-address="70:4F:57:B3:CD:82"] comment="TP-Link TL-WR840N v5 AP"
+/interface pppoe-client set pppoe-out1 max-mtu=1492 max-mru=1492
+```
+
+- Free RAM increased from `165.3 MiB` to `184.2 MiB` (+18.9 MiB after removing `wifi-sc.bin` and `tt-ovh.bin`).
+- RouterBOOT left untouched at `6.46.8` (no reboot; uptime `5w4d13h`).
+- Post-fix verification from `fedora` (`192.168.50.20`):
+  - `ping -c 3 -M do -s 1464 1.1.1.1`: 3/3 received, `0%` loss, `2.89 ms` avg (confirms full 1492 MTU end-to-end).
+  - `ping -c 5 -i 0.2 1.1.1.1`: `2.14 / 2.35 / 2.47 ms`, `0%` loss.
+  - `curl https://speed.cloudflare.com/__down?bytes=25000000`: 25 MB in `0.273 s` (`91.5 MB/s` ≈ **732 Mbps**).
 
 ### Altos AX3000 (`192.168.50.253`)
 

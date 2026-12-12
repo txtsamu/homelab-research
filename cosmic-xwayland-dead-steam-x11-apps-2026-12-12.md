@@ -114,22 +114,22 @@ Killing that hand-started Xwayland and removing `/tmp/.X1-lock` and `/tmp/.X11-u
 
 ## Working fix without logout: nested gamescope
 
-`gamescope` is a nested compositor with its own Xwayland and its own XWM, so it can render Steam inside a normal window on COSMIC:
+`gamescope` is a nested compositor with its own Xwayland and its own XWM. Run it fullscreen with the desktop UI forced:
 
 ```
-DISPLAY=:1 XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 setsid gamescope -W 2560 -H 1404 -w 1700 -h 950 -- steam >/tmp/opencode/gamescope-steam.log 2>&1 &
+DISPLAY=:1 XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 setsid gamescope -f -W 2560 -H 1404 -- steam -nobigpicture >/tmp/opencode/gamescope-steam.log 2>&1 &
 ```
 
-Verified: a 1700x950 Steam window appeared, showing the logged-in library (Silksong, Tray, Dead Cells, Skull). Game resolution is `-W 2560 -H 1404`, window size is `-w 1700 -h 950`. It opened in Big Picture on the first runs; see the next section for why and how that was changed.
+Verified: a fullscreen 2560x1404 gamescope session rendered Hollow Knight: Silksong over the whole output, with no COSMIC panel and no window borders. The earlier `-w 1700 -h 950` version was a window, which left the panel's reserved strip visible. `-f` requests fullscreen from COSMIC; `-W 2560 -H 1404` sets the internal game resolution.
 
 ## Why Steam opened in Big Picture instead of desktop mode
 
 The launch command contained neither `-tenfoot` nor `-gamepadui`, which are the documented flags that request Big Picture. It was still Big Picture because Steam detects the gamescope session:
 
 - gamescope sets `GAMESCOPE_WAYLAND_DISPLAY` unconditionally, even without its `--steam` flag, and also sets `XDG_CURRENT_DESKTOP=gamescope` and `ENABLE_GAMESCOPE_WSI=1`.
-- Steam's Tenfoot/Big Picture UI reads those variables as "running inside gamescope" and selects the Gamepad UI. This is the same detection responsible for the SteamOS-style power menu and inert "Switch to Desktop" reported upstream ([steam-for-linux#11241](https://github.com/ValveSoftware/steam-for-linux/issues/11241), [#14010](https://github.com/ValveSoftware/steam-for-linux/issues/14010)).
+- Steam's Tenfoot UI reads those variables as "running inside gamescope". On this machine it started in Big Picture even with no UI flag and no saved `StartupMode`; upstream documents that the same detection changes the Big Picture power menu and removes the normal exit path ([steam-for-linux#11241](https://github.com/ValveSoftware/steam-for-linux/issues/11241), [#14010](https://github.com/ValveSoftware/steam-for-linux/issues/14010)). Whether detection alone selects the startup UI is not vendor-documented, so treat that as inferred rather than proven.
 - `--steam` is not the cause. In gamescope source, `-e/--steam` only exports `STEAM_GAMESCOPE_*` integration variables; it does not launch Steam and does not request Big Picture.
-- A saved preference was also ruled out: `registry.vdf` had no `StartupMode` key and `config.vdf`/`localconfig.vdf` had no Big Picture key.
+- A saved preference was also ruled out: `registry.vdf` had no `StartupMode` key and `config.vdf`/`localconfig.vdf` had no Big Picture key, checked again after Steam had exited once.
 
 The running `steamwebhelper` confirmed the mode: `-uimode=4` in Big Picture, versus `-uimode=7` in the earlier desktop run.
 
@@ -145,7 +145,7 @@ if DISPLAY=:1 xdpyinfo >/dev/null 2>&1; then
     exec /usr/bin/steam -nobigpicture "$@"
 fi
 
-exec gamescope -W 2560 -H 1404 -w 1700 -h 950 -- /usr/bin/steam -nobigpicture "$@"
+exec gamescope -f -W 2560 -H 1404 -- /usr/bin/steam -nobigpicture "$@"
 ```
 
 It tries the native path first, so a fresh COSMIC session with a working Xwayland gets normal Steam automatically. It falls back to gamescope only while Xwayland is dead.
@@ -177,6 +177,7 @@ Checked 2026-12-12:
 
 ## Gotchas
 
+- **Gamescope without `-f` is a window.** It gets a normal COSMIC toplevel, so the panel keeps its reserved strip and games are not fullscreen. Add `-f` (and drop `-w/-h`) for a fullscreen session.
 - **A mapped X window does not mean it is visible.** `XGetWindowAttributes` returning `IsViewable`, and `wmctrl` finding nothing, both say nothing about whether `cosmic-comp` drew it. Use `cosmic-screenshot --interactive=false --notify=false -s <dir>` for ground truth.
 - **A foreign Xwayland has no XWM.** It cannot display windows under COSMIC no matter how healthy `xdpyinfo` looks.
 - **`pkill -f 'Xwayland :2'` kills your own shell.** The pattern matches the shell command line. Kill a specific PID from `pgrep -x Xwayland` instead.
@@ -185,8 +186,8 @@ Checked 2026-12-12:
 
 ## Not verified
 
-- A Proton game (Hollow Knight: Silksong, AppId 1030300) was launched under the gamescope session and its process tree ran, but gameplay rendering was not visually verified.
-- Whether `-nobigpicture` fully restores the desktop UI inside gamescope; the flag is documented by Valve, but it was added to the wrapper after the running Steam session was already in Big Picture, so the next launch needs confirmation.
+- A Proton game (Hollow Knight: Silksong) rendered fullscreen under the gamescope session with no COSMIC panel, confirmed by a 2560x1404 capture. Frame pacing, HDR and controller behaviour were not measured.
+- Whether `-nobigpicture` fully restores the desktop UI inside gamescope. The flag is documented by Valve and is now in the wrapper, but the verification capture caught the game fullscreen instead of the Steam library, so the next launch still needs confirmation.
 - Whether keeping a persistent X11 client prevents the bug after re-login.
 - Behaviour on a fresh login after removing the hand-started Xwayland.
 

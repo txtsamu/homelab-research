@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-12-13 | [rtk-opencode-plugin-systemd-autoupdate-2026-12-13.md](rtk-opencode-plugin-systemd-autoupdate-2026-12-13.md) | how-to |
 | 2026-12-13 | [rtk-update-0-37-2-to-1-3-0-2026-12-13.md](rtk-update-0-37-2-to-1-3-0-2026-12-13.md) | how-to |
 | 2026-12-12 | [cosmic-xwayland-dead-steam-x11-apps-2026-12-12.md](cosmic-xwayland-dead-steam-x11-apps-2026-12-12.md) | troubleshooting |
 | 2026-12-11 | [network-audit-mikrotik-altos-tplink-2026-12-11.md](network-audit-mikrotik-altos-tplink-2026-12-11.md) | investigation |
@@ -237,6 +238,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [rtk-opencode-plugin-systemd-autoupdate-2026-12-13.md](rtk-opencode-plugin-systemd-autoupdate-2026-12-13.md) | rtk, rust-token-killer, opencode, plugin, auto-update, systemd-timer, token-optimization, fedora | 2026-12-13 |
 | [rtk-update-0-37-2-to-1-3-0-2026-12-13.md](rtk-update-0-37-2-to-1-3-0-2026-12-13.md) | rtk, rust-token-killer, cli, token-optimization, install-script, fedora, update, claude-code-hook | 2026-12-13 |
 | [distrobox-uninstall-fedora-44-2026-12-11.md](distrobox-uninstall-fedora-44-2026-12-11.md) | distrobox, podman, fedora, uninstall, dnf, prisma-access-browser, desktop-entry, cleanup | 2026-12-11 |
 | [prisma-access-browser-linux-install-fedora-2026-12-11.md](prisma-access-browser-linux-install-fedora-2026-12-11.md) | prisma-access-browser, palo-alto, enterprise-browser, linux, fedora, rpm, dnf, bcc, ebpf, bpf-lsm, selinux, install, talon-sec | 2026-12-11 |

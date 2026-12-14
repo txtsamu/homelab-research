@@ -1,6 +1,6 @@
 ---
 type: investigation
-tags: [diskos, snowsky-disc, testing, tear, model-based-testing, python, state, backup-generations, prune, bug, bun]
+tags: [diskos, snowsky-disc, testing, tear, model-based-testing, python, state, backup-generations, prune, bug, fix, bun]
 created: 2026-12-14
 last_verified: 2026-12-14
 status: current
@@ -8,9 +8,10 @@ status: current
 
 # Tear models for the diskOS installer: a backup generation that prunes itself half-dead
 
-Repo `txtsamu/diskos`, branch `dev`, HEAD `8d86dac` ("Document USB DAC mode: UAC2 path, rate
-display, volume and limits"). No tracked file in the repo was changed; `tools/checkpoint.sh`
-still ends with `checkpoint: no tracked changes`.
+Repo `txtsamu/diskos`, branch `dev`. The models were written against HEAD `8d86dac` ("Document USB DAC
+mode: UAC2 path, rate display, volume and limits") with no tracked change; the bug they found was then
+fixed in `8ffdd49` ("Keep the restore pad out of backup generations; make discard remove the generation
+directory") and pushed to `origin/dev` (`8d86dac..8ffdd49`).
 
 The request was to read tear's skill page and hunt for bugs by writing Tear models, tracking state
 in a model only when necessary. Python is not one of tear's host languages (TypeScript, Rust, Swift,
@@ -31,6 +32,8 @@ harness lives in `~/toolchains/tools/probes/diskos-tear-2026-12-14/` (not in the
 | `flash.tear.ts` 30 runs / 3 steps | 1.32 s | measured (`time`) |
 | `run.sh` (all three) | 6.3 s and 6.9 s over two runs | measured (`time`) |
 | Minimal non-tear reproduction | 0.03 s | measured (`time`), the 96 MiB tail is a sparse `truncate` |
+| The fix: two source edits and three regression tests | about 10 min | estimate |
+| `python3 -m unittest discover -s tests` after the fix | 116 s, 622 tests | measured |
 
 ## The harness
 
@@ -43,7 +46,7 @@ harness lives in `~/toolchains/tools/probes/diskos-tear-2026-12-14/` (not in the
   state.tear.ts      model: backup generations
   archive.tear.ts    model: rootfs archive edits
   flash.tear.ts      model: backup settlement per flash outcome
-  repro_prune_leak.py  minimal reproduction of the finding, no tear
+  repro_prune_leak.py  regression check for the finding, no tear (exit 1 if the leak is present)
   run.sh
 ```
 
@@ -80,7 +83,7 @@ PASS test backup-settlement (flash.tear.ts) — 30/30 passed, 0 failed (90 steps
 
 | Model | Real code driven | Invariants | Result |
 |---|---|---|---|
-| `state` | `stage_stock_generation`, `promote_generation`, `discard_generation`, `prune_generations`, `pointer_status`, `stock_paths`, `have_stock_image`, `service._ensure_full_size` | a pointer that says `ok` names a committed, complete generation and its stock pair hashes to the stored SHA-256; every generation `_gen_names()` lists is a complete backup; once a pointer has been `ok` it never becomes absent/damaged | **fails**, real bug below |
+| `state` | `stage_stock_generation`, `promote_generation`, `discard_generation`, `prune_generations`, `pointer_status`, `stock_paths`, `have_stock_image`, `service._ensure_full_size` | a pointer that says `ok` names a committed, complete generation and its stock pair hashes to the stored SHA-256; every generation `_gen_names()` lists is a complete backup; once a pointer has been `ok` it never becomes absent/damaged | **failed** before the fix, real bug below; passes 40/40 after `8ffdd49` |
 | `archive` | `pseudofs.Archive` + `ArchiveFS.replace_file/mkdir/unlink` with hardlinks, xattrs, symlinks (including a cycle and an escaping link) | the edited archive still dumps and re-parses; the dumped manifest equals the in-memory manifest; declared sizes and SHA-256 match `read_bytes`; paths stay canonical; hardlink groups list themselves | passes, 100/100 |
 | `flash` | `service._flash_with_backup` for six flash outcomes (success, base refusal, pre-launch failure, gate-confirmed failure, unknown result, interrupt) | success and a gate-confirmed failure commit the pending backup; a refusal or pre-launch failure discards it and keeps the previous one; an unknown result or interrupt keeps it pending and must not commit it | passes, 30/30 |
 
@@ -107,6 +110,10 @@ bunx tear test state.tear.ts --test state-generations \
 - `state.discard_generation`: dropped the `gen == current_generation()` guard. `state.tear.ts` failed
   on `assert:pointer-survives` in a 6-step trace: promote, then discard the current generation turned
   `pointer_status()` into `damaged`.
+- `service._ensure_full_size` (after the fix): put the padded copy back inside the generation
+  directory. The re-added `assert:generation-no-strays` invariant in `state.tear.ts` failed in an
+  8-step trace with `expected 'stock.bin,stock.json,stock.sha256', observed
+  'stock.bin,stock.bin.restorepad,stock.json,stock.sha256'`.
 - `buildfs.ArchiveFS.unlink`: removed the block that promotes a hardlink alias to hold the inode
   before the origin is deleted. `archive.tear.ts` failed at step 1 on `assert:summary-succeeds`
   (`KeyError: b'd/f'` after `unlink parent/f`).
@@ -121,7 +128,7 @@ pycache after a plant/revert cycle.
 
 ## The bug: `prune_generations` cannot remove a generation holding `stock.bin.restorepad`
 
-Minimal reproduction (no tear):
+Minimal reproduction (no tear), before the fix:
 
 ```sh
 cd ~/toolchains/tools/probes/diskos-tear-2026-12-14
@@ -179,25 +186,85 @@ Why the state model catches it as `generation-complete`: the model keeps `pad` a
 asserts that every listed generation has all three files. It is not tracking a shadow copy of the
 app's logic; it records only which generation it just staged, because the app cannot tell it that.
 
-### Possible fixes (not applied)
+### The fix (applied in `8ffdd49`)
 
-- Create the padded copy under `state.build_dir()` / a temp file, or delete `<image>.restorepad`
-  when `do_restore` is done with it. That keeps generation directories to exactly the three files
-  every other code path assumes.
-- Make `discard_generation` not destroy the backup before it knows the directory can go: check for
-  unexpected entries first, or remove the tool-owned generation directory with `shutil.rmtree`
-  (after the current-generation check) so a stray file cannot wedge it.
-- Have `promote_generation` verify the manifest, image and stored SHA before writing the pointer.
+Two source edits, both in the direction the earlier draft of this note suggested, plus three
+regression tests:
+
+- `diskos_installer/service.py`, `_ensure_full_size`: the padded copy is written to
+  `state.build_dir()` as `<basename>.restorepad` (so `state/build/stock.bin.restorepad`) instead of
+  beside the image. A generation directory now only ever holds `stock.bin`, `stock.sha256` and
+  `stock.json`. The scratch file is a fixed name, so repeated restores overwrite one 96 MiB file
+  rather than accumulating; `remove`/`wipe_all` deletes it with the rest of the state dir.
+- `diskos_installer/state.py`, `discard_generation`: replace the "unlink the three files, then
+  `os.rmdir`" sequence with `shutil.rmtree(..., ignore_errors=True)` and report success by asking
+  whether the directory is really gone. The current-generation and `gNNNN` guards stay first. Any
+  unexpected entry (a stray file, an old `.tmp`, an antivirus artifact) can no longer wedge prune
+  or destroy a backup while leaving a ghost generation behind.
+- `tests/test_state.py`, new `GenerationTests`: the pad lands in `build/` and the generation keeps
+  exactly three entries; prune reclaims a repadded old backup; a stray file does not block
+  `discard_generation`.
+- `state.tear.ts` (harness, not in the repo): the `generation-no-strays` invariant is back, and the
+  model passes 40/40.
+
+`promote_generation` was deliberately left as it is. It still trusts the name, because no current
+flow promotes a generation it did not just stage, and adding validation there would change restore
+behaviour beyond this bug.
+
+Proof the new tests can fail: re-planting the old pad location fails
+`test_the_restore_pad_lands_in_scratch_not_in_the_backup_generation`
+(`PosixPath('.../stock/g0001') != PosixPath('.../build')`); re-planting the old `discard_generation`
+fails `test_a_stray_file_does_not_wedge_discard` (`False is not true`). Each plant was reverted and
+the pycache cleared.
+
+Verification after the fix:
+
+```text
+$ python3 -m unittest tests.test_state
+Ran 9 tests in 0.007s
+OK
+
+$ ./run.sh
+== state ==
+PASS test state-generations (state.tear.ts) — 40/40 passed, 0 failed (560 steps)
+== archive ==
+PASS test archive-edits (archive.tear.ts) — 100/100 passed, 0 failed (1000 steps)
+== flash ==
+PASS test backup-settlement (flash.tear.ts) — 30/30 passed, 0 failed (90 steps)
+
+$ python3 repro_prune_leak.py
+current generation: g0002
+generations after prune: ['g0002', 'g0003', 'g0004']
+prune removed: ['g0001']
+reclaimed: True
+pad location: state/build/stock.bin.restorepad
+g0001 directory exists: False entries: []
+bytes still held by g0001: 0
+$ echo $?
+0
+```
+
+Full discovery after the fix: `Ran 622 tests in 116.068s`, `FAILED (failures=1, skipped=37)`, the one
+failure being `test_gui_theme.AppFlows.test_height_budget_at_100_percent` (`app._scrolling` true,
+1366x768 height budget). It fails identically in a clean worktree at HEAD `8d86dac`, so it is a
+pre-existing environment issue, not caused by this change. `tools/checkpoint.sh` (source hygiene,
+error codes, agent docs, the Windows flash suite, `make -C ui check-theme`) passed and committed
+`8ffdd49`.
 
 ## What was not verified
 
 - No flash, no device, no Windows host, no GUI.
 - `.restorepad` was produced by calling `service._ensure_full_size` directly, not through a full
   `do_restore` (that needs a real FiiO firmware zip or a squashfs image plus the squashfs tools).
-  The call and the file location are the same code path; the flash stage was not exercised.
+  The call and the file location are the same code path; the flash stage was not exercised, before
+  or after the fix.
+- The scratch pad is not deleted when `do_restore` finishes; it stays in `state/build/` at a fixed
+  name until the next restore overwrites it or `remove` deletes the state dir. That is bounded and
+  outside the generation namespace, but it is not zero.
 - Real disk allocation for the 96 MiB file depends on the filesystem; on tmpfs the truncated tail is
   sparse, on a normal disk the copied backup bytes are real.
-- `discard_generation` failing because of permissions or a mount (only a stray file was tested).
+- `discard_generation` failing because of permissions or a mount (only a stray file and the pad were
+  tested).
 - The archive and flash models cover the actions listed above; they do not cover concurrent
   installer processes (the CLI/GUI run-lock is a separate mechanism) or `wipe_all`.
 

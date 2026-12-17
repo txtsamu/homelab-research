@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-12-18 | [technitium-dns-update-15-6-2-all-hosts-2026-12-18.md](technitium-dns-update-15-6-2-all-hosts-2026-12-18.md) | how-to |
 | 2026-12-17 | [mission-center-native-build-fedora-44-2026-12-17.md](mission-center-native-build-fedora-44-2026-12-17.md) | build-log |
 | 2026-12-17 | [fedora-cosmic-bloatware-audit-2026-12-17.md](fedora-cosmic-bloatware-audit-2026-12-17.md) | investigation |
 | 2026-12-14 | [diskos-tear-model-bugs-2026-12-14.md](diskos-tear-model-bugs-2026-12-14.md) | investigation |
@@ -241,6 +242,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [technitium-dns-update-15-6-2-all-hosts-2026-12-18.md](technitium-dns-update-15-6-2-all-hosts-2026-12-18.md) | technitium, dns, update, podman, quadlet, arm1, arm2, arm3, arm4, home, nixos, vpz | 2026-12-18 |
 | [rtk-opencode-plugin-systemd-autoupdate-2026-12-13.md](rtk-opencode-plugin-systemd-autoupdate-2026-12-13.md) | rtk, rust-token-killer, opencode, plugin, auto-update, systemd-timer, token-optimization, fedora | 2026-12-13 |
 | [rtk-update-0-37-2-to-1-3-0-2026-12-13.md](rtk-update-0-37-2-to-1-3-0-2026-12-13.md) | rtk, rust-token-killer, cli, token-optimization, install-script, fedora, update, claude-code-hook | 2026-12-13 |
 | [distrobox-uninstall-fedora-44-2026-12-11.md](distrobox-uninstall-fedora-44-2026-12-11.md) | distrobox, podman, fedora, uninstall, dnf, prisma-access-browser, desktop-entry, cleanup | 2026-12-11 |

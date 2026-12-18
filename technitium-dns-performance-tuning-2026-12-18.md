@@ -10,6 +10,8 @@ status: current
 
 Request: "Can we improve the dns server performance?" Follow-up to [[technitium-dns-performance-check-2026-12-18]] (read-only check at 13:10-13:12 WIB). Two low-risk changes were applied to all five Technitium nodes: removed an unreachable Mullvad DoH forwarder and raised the in-memory DNS cache cap from 10,000 to 50,000 entries. No restart was required.
 
+Later same day (13:21 WIB): the AdGuard forwarders were replaced with Cloudflare + Quad9 DoH; see [[technitium-dns-cloudflare-quad9-doh-2026-12-18]] for the current forwarder state. Keep `cacheMaximumEntries=50000`.
+
 Base repo commit before this note: `a676175` on `~/code/homelab-research` `master`.
 
 ## Time estimate
@@ -147,6 +149,7 @@ Calling `POST /api/settings/set` with only `forwarders=...` reset `forwarderProt
 
 ## Related
 
+- [[technitium-dns-cloudflare-quad9-doh-2026-12-18]]
 - [[technitium-dns-performance-check-2026-12-18]]
 - [[technitium-native-clustering-execution-2026-12-18]]
 - [[technitium-dns-local-time-asia-jakarta-2026-12-18]]

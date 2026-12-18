@@ -377,6 +377,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [gaming-pc-aaa-capability-2026-12-18.md](gaming-pc-aaa-capability-2026-12-18.md) | gaming, hardware, radeon, rx-7800-xt, ryzen-7950x, fedora, steam, proton, aaa | 2026-12-18 |
 | [cosmic-xwayland-dead-steam-x11-apps-2026-12-12.md](cosmic-xwayland-dead-steam-x11-apps-2026-12-12.md) | cosmic-desktop, cosmic-comp, xwayland, steam, gamescope, fedora, wayland, x11, gaming | 2026-12-12 |
 | [mikrotik-pppoe-back-isp-restored-healthcheck-2026-12-11.md](mikrotik-pppoe-back-isp-restored-healthcheck-2026-12-11.md) | mikrotik, routeros, pppoe, wan, isp, failover, ssh, ssh-key, rest-api, dns, latency, throughput, cgnat | 2026-12-11 |
 | [rtl8188eus-usb-wifi-missing-firmware-fedora-2026-12-10.md](rtl8188eus-usb-wifi-missing-firmware-fedora-2026-12-10.md) | fedora, fedora44, wifi, usb, realtek, rtl8188eus, rtl8xxxu, firmware, linux-firmware, networkmanager | 2026-12-10 |

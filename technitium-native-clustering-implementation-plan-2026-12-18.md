@@ -47,6 +47,8 @@ When executing this plan with a coordinator + subagents, parallelize independent
 | **6a** | Step 6 Option A (primary ACL update) | **Sequential (1)** | Update `lan` `notifyNameServers` + `zoneTransferNetworkACL` on `home` (drop stale `100.68.54.91`) and verify with `/api/zones/options/get`. | `options/get` confirms `UseSpecifiedNetworkACL` + all 4 ARM IPs. |
 | **6b** | Step 6 Option A (`arm2`/`arm4` `.lan` AXFR) | **Parallel (2)** | Subagent A converts `arm2` (`.41`) `lan` Primary→Secondary + resync; Subagent B converts `arm4` (`.43`) `lan` Primary→Secondary + resync. | Both reach `home`'s SOA serial with `syncFailed: false`; coordinator runs live `repltest.lan` add/delete propagation test across all 5 nodes. |
 | **7** | Step 7 (MikroTik cleanup, optional) | **Sequential (1)** | Single agent on `192.168.50.1`: update DHCP/`lan-dns` → optional `/ip/dns/forwarders` → optional `cacert.pem` + `verify-doh-cert=yes`, verifying `:resolve` after each change. | `:resolve jellyfin.lan` and `:resolve github.com` both succeed on router and LAN clients. |
+| **8** | Step 8 (final end-to-end verification) | **Parallel (up to 6)** | 1 read-only subagent per Technitium node (`home`, `arm1`–`arm4`) to check `cluster/state`, `_53443._tcp` TLSA, `.lan` SOA serial, ad-blocking, DoH, and error logs; + 1 read-only subagent for MikroTik (`:resolve`, DHCP, FWD) and Caddy (`https://dns.lan`). | All 5 nodes `Connected`, identical `.lan` serial, zero DANE/TLS errors, blocking + DoH + `.lan` pass everywhere. |
+| **R1–R4** | Rollback (if any gate fails) | **Mixed (see Rollback)** | **R1 (Seq, 1):** Revert MikroTik first if Step 7 ran. **R2 (Seq, 1):** `secondary/leave` on joined secondaries → `primary/delete` on `home`. **R3 (2 parallel + 3 seq):** Restore tarballs on `arm2`+`arm4` in parallel, then `home` → `arm1` → `arm3` one at a time. **R4 (Parallel, 6):** Re-verify standalone `.lan` AXFR, blocking, DoH, and MikroTik `:resolve`. | All live DHCP resolvers (`.200`, `.40`, `.42`) healthy in standalone mode with `.lan` AXFR intact. |
 
 ### Parallelization guardrails
 
@@ -383,33 +385,110 @@ SSH into the router (`admin@192.168.50.1`):
    ```
    *(Rollback if DoH fails: `/ip dns set verify-doh-cert=no`.)*
 
+### Step 8: final end-to-end verification
+
+Run after Step 6 (and again after Step 7 if MikroTik was updated). All read-only checks below can be fanned out across 5 per-node subagents + 1 MikroTik/Caddy subagent in parallel:
+
+1. **Cluster state and sync health (on `home` and every secondary):**
+   ```bash
+   curl -s -H "Authorization: Bearer $TOK_HOME" \
+     "http://192.168.50.200:5380/api/admin/cluster/state?includeServerIpAddresses=true" \
+     | jq '{clusterInitialized: .response.clusterInitialized, nodes: [.response.nodes[] | {name, type, state, configLastSynced}]}'
+   ```
+   Confirm `clusterInitialized: true`, all 5 nodes `state: "Connected"`, and recent `configLastSynced`.
+
+2. **DNS resolution, `.lan` serial parity, ad-blocking, external DoH, and DANE TLSA across all 5 nodes:**
+   ```bash
+   for ip in 192.168.50.200 192.168.50.40 192.168.50.41 192.168.50.42 192.168.50.43; do
+     printf "%s serial=%s jellyfin=%s syncyomi=%s block=%s ext=%s\n" "$ip" \
+       "$(dig +short +time=3 +tries=1 @$ip lan SOA | awk '{print $3}')" \
+       "$(dig +short +time=3 +tries=1 @$ip jellyfin.lan | head -1)" \
+       "$(dig +short +time=3 +tries=1 @$ip syncyomi.lan | head -1)" \
+       "$(dig +short +time=3 +tries=1 @$ip doubleclick.net | head -1)" \
+       "$(dig +short +time=3 +tries=1 @$ip github.com | head -1)"
+   done
+
+   # Confirm cluster primary + catalog SOA and DANE TLSA records match on all 5 nodes:
+   for ip in 192.168.50.200 192.168.50.40 192.168.50.41 192.168.50.42 192.168.50.43; do
+     echo "=== $ip ==="
+     dig +short @$ip techcluster.internal SOA
+     dig +short @$ip cluster-catalog.techcluster.internal SOA
+     dig +short @$ip _53443._tcp.dns-warp-vm.techcluster.internal TLSA
+   done
+   ```
+
+3. **Logs, Caddy UI, and MikroTik checks:**
+   ```bash
+   # Check today's Technitium log on each node for TLS/DANE/Unreachable errors:
+   TODAY=$(date +%F)
+   curl -s -H "Authorization: Bearer $TOK_HOME" \
+     "http://192.168.50.200:5380/api/logs/download?fileName=$TODAY" \
+     | grep -iE 'RemoteCertificate|Unreachable|DANE|TLSA|syncFailed' | tail -n 20
+
+   # Confirm Caddy reverse proxy for Technitium UI still works:
+   curl -skI https://dns.lan | head -n 5
+   ```
+   On MikroTik (`admin@192.168.50.1`):
+   ```routeros
+   /ip dhcp-server network print detail
+   /ip firewall address-list print where list=lan-dns
+   /ip dns print detail
+   /ip dns static print detail where type=FWD
+   :put [:resolve jellyfin.lan]
+   :put [:resolve github.com]
+   ```
+
 ## Rollback
 
-- On each secondary, leave the cluster (`POST /api/admin/cluster/secondary/leave`; add `--data-urlencode "forceLeave=true"` only if primary is unreachable):
-  ```bash
-  curl -s -X POST -H "Authorization: Bearer $TOK_SEC" \
-    "http://<SEC_IP>:5380/api/admin/cluster/secondary/leave" | jq
-  ```
-- On primary, delete the cluster once no secondaries remain (`POST /api/admin/cluster/primary/delete`; add `--data-urlencode "forceDelete=true"` only if intentionally orphaning secondaries):
-  ```bash
-  curl -s -X POST -H "Authorization: Bearer $TOK_HOME" \
-    "http://192.168.50.200:5380/api/admin/cluster/primary/delete" | jq
-  ```
-- To restore from tarball backups: **stop Technitium first** on the node, restore `/root/technitium-backup-*.tgz`, then start the service:
-  ```bash
-  # On home (verify ownership/permissions since technitium-dns-server uses DynamicUser=yes):
-  ssh home 'sudo systemctl stop technitium-dns-server && \
-    sudo tar xzf /root/technitium-backup-<YYYY-MM-DD>.tgz -C /var/lib/private && \
-    sudo systemctl start technitium-dns-server'
+Execute rollback in reverse order (**R1 → R2 → R3 → R4**):
 
-  # On an ARM node:
-  ssh armN-local 'sudo systemctl stop technitium.service && \
-    sudo tar xzf /root/technitium-backup-<YYYY-MM-DD>.tgz \
-      -C /var/lib/containers/storage/volumes/systemd-technitium-data && \
-    sudo systemctl start technitium.service'
-  ```
-  *(Or restore the native `/api/settings/backup` zip via the Web UI / `/api/settings/restore`.)*
-- Existing AXFR `.lan` replication is untouched under Option A.
+1. **Wave R1 — Revert MikroTik (only if Step 7 was applied):**
+   ```routeros
+   # Restore original 3-resolver DHCP list and remove .41/.43 from lan-dns:
+   /ip dhcp-server network set [find address=192.168.50.0/24] \
+     dns-server=192.168.50.200,192.168.50.42,192.168.50.40
+   /ip firewall address-list remove [find list=lan-dns address=192.168.50.41]
+   /ip firewall address-list remove [find list=lan-dns address=192.168.50.43]
+
+   # If /ip/dns/forwarders was changed, point .lan FWD back to .200 and remove group:
+   /ip dns static set [find type=FWD forward-to=lan-technitium] forward-to=192.168.50.200
+   /ip dns forwarders remove [find name=lan-technitium]
+
+   # If verify-doh-cert=yes broke DoH:
+   /ip dns set verify-doh-cert=no
+   ```
+2. **Wave R2 — Tear down Technitium cluster (sequentially):**
+   - On each joined secondary, leave the cluster (`POST /api/admin/cluster/secondary/leave`; add `--data-urlencode "forceLeave=true"` only if primary is unreachable):
+     ```bash
+     curl -s -X POST -H "Authorization: Bearer $TOK_SEC" \
+       "http://<SEC_IP>:5380/api/admin/cluster/secondary/leave" | jq
+     ```
+   - On primary, delete the cluster once no secondaries remain (`POST /api/admin/cluster/primary/delete`; add `--data-urlencode "forceDelete=true"` only if intentionally orphaning secondaries):
+     ```bash
+     curl -s -X POST -H "Authorization: Bearer $TOK_HOME" \
+       "http://192.168.50.200:5380/api/admin/cluster/primary/delete" | jq
+     ```
+3. **Wave R3 — Restore tarball backups (if needed to undo config/app/password overwrites):**
+   - **Stop Technitium first** on the node, restore `/root/technitium-backup-<YYYY-MM-DD>.tgz`, then start the service.
+   - Safe to run `arm2` and `arm4` in **parallel**; restore live DHCP resolvers (`home` → `arm1` → `arm3`) **one at a time** so ≥2 resolvers stay up:
+     ```bash
+     # On home (verify ownership/permissions since technitium-dns-server uses DynamicUser=yes):
+     ssh home 'sudo systemctl stop technitium-dns-server && \
+       sudo tar xzf /root/technitium-backup-<YYYY-MM-DD>.tgz -C /var/lib/private && \
+       sudo systemctl start technitium-dns-server'
+
+     # On an ARM node:
+     ssh armN-local 'sudo systemctl stop technitium.service && \
+       sudo tar xzf /root/technitium-backup-<YYYY-MM-DD>.tgz \
+         -C /var/lib/containers/storage/volumes/systemd-technitium-data && \
+       sudo systemctl start technitium.service'
+     ```
+     *(Or restore the native `/api/settings/backup` zip via the Web UI / `/api/settings/restore`.)*
+   - Existing AXFR `.lan` replication on `.200` → `.40`/`.42` is untouched under Option A.
+4. **Wave R4 — Post-rollback verification (parallel across nodes + MikroTik):**
+   - Confirm `clusterInitialized: false` on every node via `/api/admin/cluster/state`.
+   - Confirm `.200`, `.40`, `.42` answer `jellyfin.lan`, `syncyomi.lan`, `doubleclick.net` (`0.0.0.0`), and `github.com`, with matching `.lan` SOA serial and `syncFailed: false` on `.40`/`.42`.
+   - Confirm MikroTik `:resolve jellyfin.lan` and `:resolve github.com` succeed and `https://dns.lan` loads.
 
 ## Related
 

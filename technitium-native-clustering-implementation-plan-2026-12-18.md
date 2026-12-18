@@ -43,11 +43,11 @@ When executing this plan with a coordinator + subagents, parallelize independent
 | **2b** | Step 0 (live DHCP resolver tarballs) | **Sequential (1 at a time)** | Coordinator (or 1 subagent) runs stop-tar-start on `home` → `arm1` → `arm3` one at a time. | At least 2 of 3 DHCP resolvers stay online at all times; all 3 back up and answering DNS. |
 | **3** | Step 1 (stale cleanup) | **Parallel (2)** | Subagent A on `arm4` (delete `cluster-catalog.dnscluster.internal` + set `dnsServerDomain=dns-arm4`); Subagent B on `arm3` (set `dnsServerDomain=dns-arm3`). | Both return `"status": "ok"`. |
 | **4** | Steps 2–4 (cluster init + `arm2` canary) | **Sequential (1)** | Single agent runs Step 2 (`home` cluster init + `A`/`_53443._tcp` TLSA + `dns.lan` + `53443` reachability gate), then Step 3 (`arm2` `initJoin`), then Step 4 (`state`, `allowed/add` live sync test, `arm2` restart test). | **Hard go/no-go gate:** `arm2` is `Connected`, TLSA/SOA match, live sync works, and `arm2` survives restart cleanly. |
-| **5** | Step 5 (join remaining nodes) | **Sequential (1 at a time)** | Join `arm4` → `arm1` → `arm3` one at a time, verifying `Connected` and DNS resolution after each. *(Optional: fan out 5 read-only verification subagents afterward to check logs/TLSA/state across all nodes in parallel.)* | Primary `Self`, all 4 secondaries `Connected`, and `configLastSynced` fresh. |
+| **5** | Step 5 (join remaining nodes) | **Sequential (1 at a time)** | Join `arm4` → `arm1` → `arm3` one at a time, verifying `Connected` and DNS resolution after each. *(Optional: fan out 5 read-only verification subagents afterward to check logs/TLSA/state across all nodes in parallel.)* | Queried node `Self`, all other nodes `Connected`, and `configLastSynced` fresh on every secondary. |
 | **6a** | Step 6 Option A (primary ACL update) | **Sequential (1)** | Update `lan` `notifyNameServers` + `zoneTransferNetworkACL` on `home` (drop stale `100.68.54.91`) and verify with `/api/zones/options/get`. | `options/get` confirms `UseSpecifiedNetworkACL` + all 4 ARM IPs. |
 | **6b** | Step 6 Option A (`arm2`/`arm4` `.lan` AXFR) | **Parallel (2)** | Subagent A converts `arm2` (`.41`) `lan` Primary→Secondary + resync; Subagent B converts `arm4` (`.43`) `lan` Primary→Secondary + resync. | Both reach `home`'s SOA serial with `syncFailed: false`; coordinator runs live `repltest.lan` add/delete propagation test across all 5 nodes. |
 | **7** | Step 7 (MikroTik cleanup, optional) | **Sequential (1)** | Single agent on `192.168.50.1`: update DHCP/`lan-dns` → optional `/ip/dns/forwarders` → optional `cacert.pem` + `verify-doh-cert=yes`, verifying `:resolve` after each change. | `:resolve jellyfin.lan` and `:resolve github.com` both succeed on router and LAN clients. |
-| **8** | Step 8 (final end-to-end verification) | **Parallel (up to 6)** | 1 read-only subagent per Technitium node (`home`, `arm1`–`arm4`) to check `cluster/state`, `_53443._tcp` TLSA, `.lan` SOA serial, ad-blocking, DoH, and error logs; + 1 read-only subagent for MikroTik (`:resolve`, DHCP, FWD) and Caddy (`https://dns.lan`). | Primary `Self`, all 4 secondaries `Connected`, identical `.lan` serial, zero DANE/TLS errors, blocking + DoH + `.lan` pass everywhere. |
+| **8** | Step 8 (final end-to-end verification) | **Parallel (up to 6)** | 1 read-only subagent per Technitium node (`home`, `arm1`–`arm4`) to check `cluster/state`, `_53443._tcp` TLSA, `.lan` SOA serial, ad-blocking, DoH, and error logs; + 1 read-only subagent for MikroTik (`:resolve`, DHCP, FWD) and Caddy (`https://dns.lan`). | On every node, itself `Self` + other 4 `Connected`, fresh `configLastSynced` on all 4 secondaries, identical `.lan` serial, zero DANE/TLS errors, blocking + DoH + `.lan` pass everywhere. |
 | **R1–R4** | Rollback (if any gate fails) | **Mixed (see Rollback)** | **R1 (Seq, 1):** Revert MikroTik first if Step 7 ran. **R2 (Seq, 1):** `secondary/leave` on joined secondaries → `primary/delete` on `home`. **R3 (2 parallel + 3 seq):** Restore tarballs on `arm2`+`arm4` in parallel, then `home` → `arm1` → `arm3` one at a time. **R4 (Parallel, 6):** Re-verify standalone `.lan` AXFR, blocking, DoH, and MikroTik `:resolve`. | All live DHCP resolvers (`.200`, `.40`, `.42`) healthy in standalone mode with `.lan` AXFR intact. |
 
 ### Parallelization guardrails
@@ -195,10 +195,17 @@ curl -s -X POST -H "Authorization: Bearer $TOK_ARM2" \
 
 1. **Cluster state on primary and `arm2`:**
    ```bash
+   # On home (primary shows Self, arm2 shows Connected):
    curl -s -H "Authorization: Bearer $TOK_HOME" \
-     "http://192.168.50.200:5380/api/admin/cluster/state?includeServerIpAddresses=true" | jq
+     "http://192.168.50.200:5380/api/admin/cluster/state?includeServerIpAddresses=true" \
+     | jq '.response | {clusterInitialized, configLastSynced, nodes: [.clusterNodes[] | {name, type, state, lastSeen}]}'
+
+   # On arm2 (directly with $TOK_ARM2_NEW, or proxied via home with &node=dns-arm2.techcluster.internal):
+   curl -s -H "Authorization: Bearer $TOK_HOME" \
+     "http://192.168.50.200:5380/api/admin/cluster/state?includeServerIpAddresses=true&node=dns-arm2.techcluster.internal" \
+     | jq '.response | {clusterInitialized, configLastSynced, nodes: [.clusterNodes[] | {name, type, state, lastSeen}]}'
    ```
-   Healthy looks like: `clusterInitialized: true`, primary node `state: "Self"`, secondary nodes `state: "Connected"` (not `Unreachable`), and top-level `configLastSynced` updating. (In the API response the node list is `.response.clusterNodes[]`, and `configLastSynced` is on `.response`, not per node.)
+   Healthy looks like: `clusterInitialized: true`, the **queried node** shows `state: "Self"`, all remote nodes show `state: "Connected"` (not `Unreachable`), and top-level `.response.configLastSynced` on **`arm2`** (a Secondary) updates to a real UTC timestamp. (In the API response the node list is `.response.clusterNodes[]`, and `configLastSynced` is on `.response`, not per node.)
 2. **Cluster zones and DANE TLSA records on both nodes:**
    ```bash
    for ip in 192.168.50.200 192.168.50.41; do
@@ -236,8 +243,12 @@ curl -s -X POST -H "Authorization: Bearer $TOK_ARM2" \
    ```bash
    ssh arm2-local 'sudo systemctl restart technitium.service'
    sleep 10
+   # Check both primary's view and arm2's synced timestamp:
    curl -s -H "Authorization: Bearer $TOK_HOME" \
      "http://192.168.50.200:5380/api/admin/cluster/state?includeServerIpAddresses=true" \
+     | jq '.response | {nodes: [.clusterNodes[] | {name, type, state, lastSeen}]}'
+   curl -s -H "Authorization: Bearer $TOK_HOME" \
+     "http://192.168.50.200:5380/api/admin/cluster/state?includeServerIpAddresses=true&node=dns-arm2.techcluster.internal" \
      | jq '.response | {configLastSynced, nodes: [.clusterNodes[] | {name, type, state, lastSeen}]}'
    ```
 
@@ -367,36 +378,50 @@ SSH into the router (`admin@192.168.50.1`):
    :put [:resolve jellyfin.lan]
    ```
 3. **Optional hardening: enable `verify-doh-cert=yes` on `/ip dns`:**
-   - RouterOS 7.25 has a built-in trust store, and this router already has accurate clock/timezone plus a trusted CA (`ca.crt_0`). Try `/ip dns set verify-doh-cert=yes` first. If DoH then fails with *"no trusted CA certificate found"*, import a CA bundle:
+   - RouterOS 7.21+ (this router is on 7.25) has a built-in trust store (`/certificate/settings` with `builtin-trust-store=default`, which includes `dns` by default), and this router already has accurate clock/timezone plus a trusted CA (`ca.crt_0`). Verify clock + trust store settings and try `verify-doh-cert=yes` first:
    ```routeros
-   # 1. Confirm clock is accurate:
+   # 1. Confirm clock is accurate and built-in trust store includes dns (with crl-use=no to avoid CRL/DoH loops):
    /system clock print
+   /certificate settings print
 
-   # 2. Fetch and import the Mozilla/cURL CA root bundle:
-   /tool fetch url=https://curl.se/ca/cacert.pem
-   /certificate import file-name=cacert.pem passphrase=""
-   /file remove cacert.pem
-
-   # 3. Enable DoH certificate verification:
+   # 2. Enable DoH certificate verification:
    /ip dns set verify-doh-cert=yes
 
-   # 4. Verify external DoH + local .lan resolution:
+   # 3. Verify external DoH + local .lan resolution:
    :put [:resolve github.com]
    :put [:resolve jellyfin.lan]
    ```
-   *(Rollback if DoH fails: `/ip dns set verify-doh-cert=no`.)*
+   - **Fallback only if DoH fails with *"no trusted CA certificate found"*** (rollback immediately with `/ip dns set verify-doh-cert=no` while fetching if needed):
+   ```routeros
+   /ip dns set verify-doh-cert=no
+   /tool fetch url=https://curl.se/ca/cacert.pem
+   /certificate import file-name=cacert.pem passphrase=""
+   /file remove cacert.pem
+   /ip dns set verify-doh-cert=yes
+   :put [:resolve github.com]
+   ```
+   *(Rollback if DoH still fails: `/ip dns set verify-doh-cert=no`.)*
 
 ### Step 8: final end-to-end verification
 
 Run after Step 6 (and again after Step 7 if MikroTik was updated). All read-only checks below can be fanned out across 5 per-node subagents + 1 MikroTik/Caddy subagent in parallel:
 
-1. **Cluster state and sync health (run against each node; substitute its IP and token):**
+1. **Cluster state and sync health (run against each node directly, or via `home` with `&node=<node>.techcluster.internal`):**
    ```bash
+   # Direct per-node check (independent of cluster proxying; use each node's own login token):
    curl -s -H "Authorization: Bearer $TOK_NODE" \
      "http://<NODE_IP>:5380/api/admin/cluster/state?includeServerIpAddresses=true" \
      | jq '{clusterInitialized: .response.clusterInitialized, configLastSynced: .response.configLastSynced, nodes: [.response.clusterNodes[] | {name, type, state, lastSeen}]}'
+
+   # Or proxy through home using $TOK_HOME (also verifies inter-node DANE-EE proxying):
+   for n in dns-warp-vm dns-arm1 dns-arm2 dns-arm3 dns-arm4; do
+     echo "=== $n ==="
+     curl -s -H "Authorization: Bearer $TOK_HOME" \
+       "http://192.168.50.200:5380/api/admin/cluster/state?includeServerIpAddresses=true&node=$n.techcluster.internal" \
+       | jq '{clusterInitialized: .response.clusterInitialized, configLastSynced: .response.configLastSynced, nodes: [.response.clusterNodes[] | {name, type, state, lastSeen}]}'
+   done
    ```
-   Confirm `clusterInitialized: true`, primary `state: "Self"`, all 4 secondaries `state: "Connected"`, and recent `configLastSynced`. In the API response the node list is `.response.clusterNodes[]`, and `configLastSynced` is on `.response`, not per node. After joining, all nodes accept `home`'s admin password, but each node still needs its own session token (or its own per-node subagent login).
+   Confirm `clusterInitialized: true`, the **queried node itself** reports `state: "Self"`, the **other 4 nodes** report `state: "Connected"`, and `.response.configLastSynced` is fresh on every **Secondary** node (`arm1`–`arm4`). (In the API response the node list is `.response.clusterNodes[]`, and `configLastSynced` is on `.response`, not per node. Interactive login session tokens are per-node — each node accepts `home`'s admin password after joining, while created API tokens sync cluster-wide and `home` can proxy `?node=` calls using `$TOK_HOME`.)
 
 2. **DNS resolution, `.lan` serial parity, ad-blocking, external DoH, and DANE TLSA across all 5 nodes:**
    ```bash
@@ -420,12 +445,15 @@ Run after Step 6 (and again after Step 7 if MikroTik was updated). All read-only
 
 3. **Logs, Caddy UI, and MikroTik checks:**
    ```bash
-   # Check today's Technitium log on each node for TLS/DANE/Unreachable errors.
-   # Repeat per node with that node's IP and token; TOK_HOME only works against home.
+   # Check today's Technitium log on all 5 nodes for TLS/DANE/Unreachable errors
+   # (via home's ?node= proxy using $TOK_HOME, or directly per node with that node's token):
    TODAY=$(date +%F)
-   curl -s -H "Authorization: Bearer $TOK_HOME" \
-     "http://192.168.50.200:5380/api/logs/download?fileName=$TODAY" \
-     | grep -iE 'RemoteCertificate|Unreachable|DANE|TLSA|syncFailed' | tail -n 20
+   for n in dns-warp-vm dns-arm1 dns-arm2 dns-arm3 dns-arm4; do
+     echo "=== $n ==="
+     curl -s -H "Authorization: Bearer $TOK_HOME" \
+       "http://192.168.50.200:5380/api/logs/download?fileName=$TODAY&node=$n.techcluster.internal" \
+       | grep -iE 'RemoteCertificate|Unreachable|DANE|TLSA|syncFailed' | tail -n 20
+   done
 
    # Confirm Caddy reverse proxy for Technitium UI still works:
    curl -skI https://dns.lan | head -n 5
@@ -508,4 +536,5 @@ Execute rollback in reverse order (**R1 → R2 → R3 → R4**):
 - [Issue #1623: cluster port 53443 / 53 requirements](https://github.com/TechnitiumSoftware/DnsServer/issues/1623)
 - [Issue #1687: zones must be members of cluster catalog to sync](https://github.com/TechnitiumSoftware/DnsServer/issues/1687)
 - [MikroTik RouterOS Docs: DNS (DoH, `verify-doh-cert`, `/ip/dns/forwarders`, static FWD)](https://help.mikrotik.com/docs/spaces/ROS/pages/37748767/DNS)
+- [MikroTik RouterOS Docs: Certificates (`builtin-trust-store`, `crl-use`)](https://help.mikrotik.com/docs/spaces/ROS/pages/2555969/Certificates)
 - [MikroTik RouterOS Docs: DHCP Server (`network dns-server`)](https://help.mikrotik.com/docs/spaces/ROS/pages/24805500/DHCP)

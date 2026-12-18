@@ -34,30 +34,52 @@ Use `home` (`192.168.50.200`) as Primary, `arm1`-`arm4` as secondaries. Do a **c
 
 Before changing anything, verify what `home` will push to secondaries (joining overwrites Apps, Settings, Allowed, Blocked, and Administration on every secondary):
 
-- **Diff apps, settings, and zones across all 5 nodes:**
-  - Compare `/api/apps/list` on `home` vs `arm1`/`arm3` (`arm1`/`arm3` have **Advanced Blocking** installed; confirm whether `home` has it too so joining does not wipe it from `arm1`/`arm3`).
-  - Compare `/api/settings/get` (DoH forwarders, `blockingType`, blocklist URLs) so `home` has the exact desired cluster-wide config.
-  - Check `/api/zones/list` on all 5 nodes for any non-`.lan` zones (e.g. `test.<PERSONAL_DOMAIN>` from the earlier deployment) so nothing drifts unexpectedly.
-- **Check firewall reachability for port `53443` and `53`:**
-  - `home` has `services.technitium-dns-server.openFirewall = true` in `hosts/home/dns.nix`, which opens TCP `53, 5380, 53443` and UDP `53`.
-  - Confirm `arm1`–`arm4` do not have a local firewall (`ufw`/`firewalld`/`nftables`) blocking TCP `53443` or TCP/UDP `53` in either direction.
+1. **Get an admin token per node** (use each node's current admin password — `arm2`/`arm4` differ from `home`/`arm1`/`arm3` before joining):
+   ```bash
+   TOK=$(curl -s -X POST "http://<NODE_IP>:5380/api/user/login" \
+     --data-urlencode "user=admin" \
+     --data-urlencode "pass=<NODE_ADMIN_PASSWORD>" \
+     --data-urlencode "includeInfo=false" | jq -r .token)
+   ```
+2. **Diff apps, settings, and zones across all 5 nodes:**
+   ```bash
+   # Repeat per node (192.168.50.200, .40, .41, .42, .43) with that node's $TOK:
+   curl -s -H "Authorization: Bearer $TOK" "http://<NODE_IP>:5380/api/apps/list" | jq '.response.apps[].name'
+   curl -s -H "Authorization: Bearer $TOK" "http://<NODE_IP>:5380/api/settings/get" \
+     | jq '.response | {dnsServerDomain, forwarderProtocol, forwarders, blockingType, blockListUrls, webServiceHttpToTlsRedirect}'
+   curl -s -H "Authorization: Bearer $TOK" "http://<NODE_IP>:5380/api/zones/list" \
+     | jq '.response.zones[] | {name, type, soaSerial, syncFailed}'
+   ```
+   - `arm1`/`arm3` have **Advanced Blocking** installed; confirm whether `home` has it too so joining does not wipe it from `arm1`/`arm3`.
+   - Confirm `home` has the desired DoH forwarders, `blockingType`, and blocklist URLs.
+   - Note any non-`.lan` zones (e.g. `test.<PERSONAL_DOMAIN>` from the earlier deployment) so nothing drifts unexpectedly.
+3. **Check firewall reachability for port `53443` and `53`:**
+   - `home` has `services.technitium-dns-server.openFirewall = true` in `hosts/home/dns.nix`, which opens TCP `53, 5380, 53443` and UDP `53`.
+   - Confirm `arm1`–`arm4` do not have a local firewall blocking TCP `53443` or TCP/UDP `53`:
+     ```bash
+     for h in arm1-local arm2-local arm3-local arm4-local; do
+       echo "=== $h ==="
+       ssh "$h" 'sudo nft list ruleset 2>/dev/null | head -n 30; sudo ufw status 2>/dev/null || true'
+     done
+     ```
+4. **Back up every node.** Stopping the service briefly one node at a time avoids torn writes on SQLite/config files (safe because clients have 3 resolvers, and `arm2`/`arm4` are not in DHCP):
+   ```bash
+   # On home:
+   ssh home 'sudo systemctl stop technitium-dns-server && \
+     sudo tar czf /root/technitium-backup-$(date +%F).tgz -C /var/lib/private technitium-dns-server && \
+     sudo systemctl start technitium-dns-server'
 
-**Back up every node.** Stopping the service briefly one node at a time avoids torn writes on SQLite/config files (safe because clients have 3 resolvers, and `arm2`/`arm4` are not in DHCP). Alternatively, also download a clean native backup zip from `/api/settings/backup` on each node.
-
-On `home`:
-```bash
-ssh home 'sudo systemctl stop technitium-dns-server && \
-  sudo tar czf /root/technitium-backup-$(date +%F).tgz -C /var/lib/private technitium-dns-server && \
-  sudo systemctl start technitium-dns-server'
-```
-
-On each ARM node (one at a time):
-```bash
-ssh armN-local 'sudo systemctl stop technitium.service && \
-  sudo tar czf /root/technitium-backup-$(date +%F).tgz \
-    -C /var/lib/containers/storage/volumes/systemd-technitium-data _data && \
-  sudo systemctl start technitium.service'
-```
+   # On each ARM node (one at a time: arm1-local .. arm4-local):
+   ssh armN-local 'sudo systemctl stop technitium.service && \
+     sudo tar czf /root/technitium-backup-$(date +%F).tgz \
+       -C /var/lib/containers/storage/volumes/systemd-technitium-data _data && \
+     sudo systemctl start technitium.service'
+   ```
+   Optional additional clean API backup zip per node (all flags verified against `APIDOCS.md` `/api/settings/backup`):
+   ```bash
+   curl -s -H "Authorization: Bearer $TOK" -o "/tmp/technitium-<node>-$(date +%F).zip" \
+     "http://<NODE_IP>:5380/api/settings/backup?authConfig=true&clusterConfig=true&webServiceSettings=true&dnsSettings=true&logSettings=true&zones=true&allowedZones=true&blockedZones=true&blockLists=true&apps=true&scopes=true"
+   ```
 
 Also keep the existing `/etc/containers/systemd/technitium.container.bak-15.4.0` units.
 - Note `arm2`/`arm4` currently have a different admin password than `home`/`arm1`/`arm3`; joining will overwrite their Administration config with `home`'s.
@@ -65,8 +87,22 @@ Also keep the existing `/etc/containers/systemd/technitium.container.bak-15.4.0`
 
 ### Step 1: clean stale cluster/zone state
 
-- On `arm4`: delete stale zone `cluster-catalog.dnscluster.internal` (type SecondaryCatalog, `syncFailed: true`).
-- On `arm3` and `arm4`: update DNS Server Domain in Settings > General from `dns-arm3.dnscluster.internal` / `dns-arm4.dnscluster.internal` to plain `dns-arm3` / `dns-arm4` (or let join set `dns-armN.techcluster.internal`).
+- On `arm4` (`192.168.50.43`): delete stale zone `cluster-catalog.dnscluster.internal` (type SecondaryCatalog, `syncFailed: true`) and reset DNS Server Domain:
+  ```bash
+  curl -s -H "Authorization: Bearer $TOK_ARM4" -G \
+    "http://192.168.50.43:5380/api/zones/delete" \
+    --data-urlencode "zone=cluster-catalog.dnscluster.internal" | jq
+
+  curl -s -X POST -H "Authorization: Bearer $TOK_ARM4" \
+    "http://192.168.50.43:5380/api/settings/set" \
+    --data-urlencode "dnsServerDomain=dns-arm4" | jq '.status, .response.dnsServerDomain'
+  ```
+- On `arm3` (`192.168.50.42`): reset DNS Server Domain from `dns-arm3.dnscluster.internal` to `dns-arm3`:
+  ```bash
+  curl -s -X POST -H "Authorization: Bearer $TOK_ARM3" \
+    "http://192.168.50.42:5380/api/settings/set" \
+    --data-urlencode "dnsServerDomain=dns-arm3" | jq '.status, .response.dnsServerDomain'
+  ```
 
 ### Step 2: initialize cluster on `home`
 
@@ -77,12 +113,12 @@ GUI: log into `http://192.168.50.200:5380` as admin -> **Administration > Cluste
 - Cluster Domain: `techcluster.internal`
 - Primary Node IP Address: `192.168.50.200`
 
-API equivalent (admin token required):
+API equivalent (`POST /api/admin/cluster/init`, `application/x-www-form-urlencoded`):
 ```bash
-curl -s -X POST -H "Authorization: Bearer $TOK" \
+curl -s -X POST -H "Authorization: Bearer $TOK_HOME" \
   "http://192.168.50.200:5380/api/admin/cluster/init" \
   --data-urlencode "clusterDomain=techcluster.internal" \
-  --data-urlencode "primaryNodeIpAddresses=192.168.50.200"
+  --data-urlencode "primaryNodeIpAddresses=192.168.50.200" | jq
 ```
 
 Initializing creates the cluster primary zone (`techcluster.internal`) and `cluster-catalog.techcluster.internal`. `home`'s domain becomes `dns-warp-vm.techcluster.internal` and HTTPS/53443 is enabled automatically.
@@ -94,12 +130,20 @@ Initializing creates the cluster primary zone (`techcluster.internal`) and `clus
    dig @192.168.50.200 _53443._tcp.dns-warp-vm.techcluster.internal TLSA
    ```
    Both must return valid answers (`192.168.50.200` and a DANE-EE `3 1 1` / `3 0 1` TLSA record). If `A` returns `NXDOMAIN`, stop here and roll back before joining any secondary.
-2. Verify `home`'s Caddy proxy (`https://dns.lan` -> `127.0.0.1:5380`) still loads and `webServiceHttpToTlsRedirect` remained `false`.
-3. Verify `arm2` can reach `https://192.168.50.200:53443/` (e.g. `curl -skI https://192.168.50.200:53443/`).
+2. Verify `home`'s Caddy proxy (`https://dns.lan` -> `127.0.0.1:5380`) still loads and `webServiceHttpToTlsRedirect` remained `false`:
+   ```bash
+   curl -skI https://dns.lan | head -n 5
+   curl -s -H "Authorization: Bearer $TOK_HOME" "http://192.168.50.200:5380/api/settings/get" \
+     | jq '.response | {webServiceEnableTls, webServiceTlsPort, webServiceHttpToTlsRedirect}'
+   ```
+3. Verify `arm2` can reach `home` on `53443`:
+   ```bash
+   ssh arm2-local 'curl -skI https://192.168.50.200:53443/ | head -n 5'
+   ```
 
 ### Step 3: join `arm2` as canary
 
-On `http://192.168.50.41:5380` as admin -> **Administration > Cluster > Initialize > Join Cluster**:
+GUI: log into `http://192.168.50.41:5380` as admin -> **Administration > Cluster > Initialize > Join Cluster**:
 
 - Secondary Node IP Addresses: `192.168.50.41`
 - Primary Node URL: copy from `home` Cluster tab, e.g. `https://dns-warp-vm.techcluster.internal:53443/`
@@ -107,27 +151,62 @@ On `http://192.168.50.41:5380` as admin -> **Administration > Cluster > Initiali
 - Ignore Certificate Validation Errors: ✔ (self-signed cert)
 - Primary admin username/password: `home`'s real admin credentials
 
-API equivalent: `POST /api/admin/cluster/initJoin` (send parameters in the `POST` body with `--data-urlencode`, **not** `-G` query string, so `primaryNodePassword` stays out of URLs/logs): `secondaryNodeIpAddresses`, `primaryNodeUrl`, `primaryNodeIpAddress`, `ignoreCertificateErrors=true`, `primaryNodeUsername`, `primaryNodePassword`.
+API equivalent (`POST /api/admin/cluster/initJoin`, `POST` body without `-G` so `primaryNodePassword` stays out of URLs/logs):
+```bash
+curl -s -X POST -H "Authorization: Bearer $TOK_ARM2" \
+  "http://192.168.50.41:5380/api/admin/cluster/initJoin" \
+  --data-urlencode "secondaryNodeIpAddresses=192.168.50.41" \
+  --data-urlencode "primaryNodeUrl=https://dns-warp-vm.techcluster.internal:53443/" \
+  --data-urlencode "primaryNodeIpAddress=192.168.50.200" \
+  --data-urlencode "ignoreCertificateErrors=true" \
+  --data-urlencode "primaryNodeUsername=admin" \
+  --data-urlencode "primaryNodePassword=<HOME_ADMIN_PASSWORD>" | jq
+```
+*(After joining, `arm2`'s admin password is now `home`'s password — re-login to get a fresh token on `arm2` if querying it directly.)*
 
 ### Step 4: verify canary cluster health before joining others
 
-On primary (repeat on `arm2`):
-```bash
-curl -s -H "Authorization: Bearer $TOK" \
-  "http://192.168.50.200:5380/api/admin/cluster/state?includeServerIpAddresses=true" | jq
-```
-
-Healthy looks like:
-- `clusterInitialized: true`
-- all nodes show `state: "Connected"`, not `Unreachable`
-- `configLastSynced` updates
-
-Check cluster zones and live sync on primary + `arm2`:
-- `cluster-catalog.techcluster.internal` is a Secondary Catalog on `arm2`, `syncFailed: false`, SOA serial matches primary.
-- Cluster primary zone (`techcluster.internal`) is DNSSEC-signed; TLSA `_53443._tcp.<node>.techcluster.internal` records exist and match on both nodes.
-- No `RemoteCertificateNameMismatch` or `Unreachable` in logs.
-- **Live config-sync test:** add a harmless test entry in Allowed Domains on `home`, confirm it appears on `arm2` within seconds, then remove it and confirm removal syncs.
-- **Restart persistence test:** restart Technitium on `arm2` (and optionally `home`) and confirm both return to `state: "Connected"` with no DANE/TLS errors.
+1. **Cluster state on primary and `arm2`:**
+   ```bash
+   curl -s -H "Authorization: Bearer $TOK_HOME" \
+     "http://192.168.50.200:5380/api/admin/cluster/state?includeServerIpAddresses=true" | jq
+   ```
+   Healthy looks like: `clusterInitialized: true`, all nodes `state: "Connected"` (not `Unreachable`), and `configLastSynced` updating.
+2. **Cluster zones and DANE TLSA records on both nodes:**
+   ```bash
+   for ip in 192.168.50.200 192.168.50.41; do
+     echo "=== $ip ==="
+     dig +short @$ip techcluster.internal SOA
+     dig +short @$ip cluster-catalog.techcluster.internal SOA
+     dig +short @$ip _53443._tcp.dns-warp-vm.techcluster.internal TLSA
+     dig +short @$ip _53443._tcp.dns-arm2.techcluster.internal TLSA
+   done
+   ```
+   - `cluster-catalog.techcluster.internal` is a Secondary Catalog on `arm2`, `syncFailed: false`, SOA serial matches primary.
+   - No `RemoteCertificateNameMismatch` or `Unreachable` in logs.
+3. **Live config-sync test (add + remove a dummy Allowed Domain on `home`, verify on `arm2`):**
+   ```bash
+   # Add on home:
+   curl -s -H "Authorization: Bearer $TOK_HOME" -G \
+     "http://192.168.50.200:5380/api/allowed/add" \
+     --data-urlencode "domain=cluster-sync-test.invalid" | jq '.status'
+   sleep 5
+   # Confirm on arm2 (using $TOK_ARM2_NEW logged in with home's password):
+   curl -s -H "Authorization: Bearer $TOK_ARM2_NEW" \
+     "http://192.168.50.41:5380/api/allowed/list?domain=cluster-sync-test.invalid" | jq
+   # Clean up on home:
+   curl -s -H "Authorization: Bearer $TOK_HOME" -G \
+     "http://192.168.50.200:5380/api/allowed/delete" \
+     --data-urlencode "domain=cluster-sync-test.invalid" | jq '.status'
+   ```
+4. **Restart persistence test:**
+   ```bash
+   ssh arm2-local 'sudo systemctl restart technitium.service'
+   sleep 10
+   curl -s -H "Authorization: Bearer $TOK_HOME" \
+     "http://192.168.50.200:5380/api/admin/cluster/state?includeServerIpAddresses=true" \
+     | jq '.response.nodes[] | {name, state, configLastSynced}'
+   ```
 
 Troubleshooting from upstream issues:
 - DANE/TLSA errors usually mean the cluster secondary zone failed to sync. Check SOA serial and `_53443._tcp.*` TLSA records on secondary vs primary.
@@ -137,7 +216,18 @@ Troubleshooting from upstream issues:
 
 ### Step 5: join remaining nodes (keeping existing AXFR untouched)
 
-Join `arm4` (also not DHCP-advertised), then `arm1`, then `arm3`, one at a time, verifying cluster state (`Connected`), `configLastSynced`, and DNS resolution after each. Keep `/etc/containers/systemd/technitium.container` image pinned to `15.6.2`; joins enable HTTPS/53443 on each node automatically.
+Join `arm4` (`192.168.50.43`, also not DHCP-advertised), then `arm1` (`192.168.50.40`), then `arm3` (`192.168.50.42`), one at a time using the same Step 3 command (substituting `<NODE_IP>` and that node's current `$TOK`):
+```bash
+curl -s -X POST -H "Authorization: Bearer $TOK_NODE" \
+  "http://<NODE_IP>:5380/api/admin/cluster/initJoin" \
+  --data-urlencode "secondaryNodeIpAddresses=<NODE_IP>" \
+  --data-urlencode "primaryNodeUrl=https://dns-warp-vm.techcluster.internal:53443/" \
+  --data-urlencode "primaryNodeIpAddress=192.168.50.200" \
+  --data-urlencode "ignoreCertificateErrors=true" \
+  --data-urlencode "primaryNodeUsername=admin" \
+  --data-urlencode "primaryNodePassword=<HOME_ADMIN_PASSWORD>" | jq
+```
+After each join, verify cluster state (`Connected`), `configLastSynced`, and live DNS resolution (`dig +short @<NODE_IP> jellyfin.lan`, `dig +short @<NODE_IP> github.com`). Keep `/etc/containers/systemd/technitium.container` image pinned to `15.6.2`; joins enable HTTPS/53443 on each node automatically.
 
 ### Step 6: `.lan` zone strategy
 
@@ -145,29 +235,149 @@ Join `arm4` (also not DHCP-advertised), then `arm1`, then `arm3`, one at a time,
 - Do not add `lan` to `cluster-catalog.techcluster.internal`.
 - Cluster syncs settings/apps/blocklists/users across all 5 nodes.
 - `.lan` keeps working via current `home` Primary -> `arm1`/`arm3` Secondary AXFR.
-- Fix `arm2`/`arm4` (currently stale independent Primaries at serial 15 vs 50 on `.200`) as AXFR Secondaries of `192.168.50.200`:
-  - On `home`, update `lan` zone options `notifyNameServers` and `zoneTransferNetworkACL` to `192.168.50.40,192.168.50.41,192.168.50.42,192.168.50.43` (also removing the stale `100.68.54.91` old `vpz` NetBird IP).
-  - **Re-fetch `/api/zones/options/get` after `options/set`** to confirm `zoneTransfer=UseSpecifiedNetworkACL` and the updated ACL/notify lists actually took (Technitium's API silently returns `{"status":"ok"}` on invalid/ignored enum values).
-  - On each of `.41`/`.43`, delete local `lan` zone, create as Secondary with `primaryNameServerAddresses=192.168.50.200` (`zoneTransferProtocol=Tcp`), then resync.
-  - Verify serial matches `home` and `syncFailed: false`, and run a live test record add/delete on `home` to confirm propagation across all 5 nodes.
+- Fix `arm2` (`.41`) and `arm4` (`.43`) (currently stale independent Primaries at serial 15 vs 50 on `.200`) as AXFR Secondaries of `192.168.50.200`:
+  1. On `home`, update `lan` zone options to include all 4 ARM nodes (and remove the stale `100.68.54.91` old `vpz` NetBird IP), then **re-fetch `/api/zones/options/get`** to confirm the values actually took (Technitium's API silently returns `{"status":"ok"}` on invalid/ignored enum values):
+     ```bash
+     curl -s -X POST -H "Authorization: Bearer $TOK_HOME" \
+       "http://192.168.50.200:5380/api/zones/options/set" \
+       --data-urlencode "zone=lan" \
+       --data-urlencode "notify=SpecifiedNameServers" \
+       --data-urlencode "notifyNameServers=192.168.50.40,192.168.50.41,192.168.50.42,192.168.50.43" \
+       --data-urlencode "zoneTransfer=UseSpecifiedNetworkACL" \
+       --data-urlencode "zoneTransferNetworkACL=192.168.50.40,192.168.50.41,192.168.50.42,192.168.50.43" | jq '.status'
+
+     # MUST verify with options/get:
+     curl -s -H "Authorization: Bearer $TOK_HOME" \
+       "http://192.168.50.200:5380/api/zones/options/get?zone=lan" \
+       | jq '.response | {notify, notifyNameServers, zoneTransfer, zoneTransferNetworkACL}'
+     ```
+  2. On each of `arm2` (`192.168.50.41`) and `arm4` (`192.168.50.43`) one at a time (using a token logged in with `home`'s admin password), delete the stale local `lan` Primary, recreate as Secondary, and resync:
+     ```bash
+     for ip in 192.168.50.41 192.168.50.43; do
+       TOK=$(curl -s -X POST "http://$ip:5380/api/user/login" \
+         --data-urlencode "user=admin" --data-urlencode "pass=<HOME_ADMIN_PASSWORD>" \
+         --data-urlencode "includeInfo=false" | jq -r .token)
+       curl -s -H "Authorization: Bearer $TOK" -G "http://$ip:5380/api/zones/delete" \
+         --data-urlencode "zone=lan" | jq '.status'
+       curl -s -X POST -H "Authorization: Bearer $TOK" "http://$ip:5380/api/zones/create" \
+         --data-urlencode "zone=lan" --data-urlencode "type=Secondary" \
+         --data-urlencode "primaryNameServerAddresses=192.168.50.200" \
+         --data-urlencode "zoneTransferProtocol=Tcp" | jq '.status'
+       curl -s -H "Authorization: Bearer $TOK" -G "http://$ip:5380/api/zones/resync" \
+         --data-urlencode "zone=lan" | jq '.status'
+     done
+     ```
+  3. Verify SOA serial matches `home` and newer records resolve on all 5 nodes, plus test a live add/delete propagation:
+     ```bash
+     for ip in 192.168.50.200 192.168.50.40 192.168.50.41 192.168.50.42 192.168.50.43; do
+       echo "$ip serial=$(dig +short @$ip lan SOA | awk '{print $3}') syncyomi=$(dig +short @$ip syncyomi.lan)"
+     done
+
+     # Live propagation test (add -> check -> delete):
+     curl -s -X POST -H "Authorization: Bearer $TOK_HOME" "http://192.168.50.200:5380/api/zones/records/add" \
+       --data-urlencode "domain=repltest.lan" --data-urlencode "zone=lan" \
+       --data-urlencode "type=A" --data-urlencode "ipAddress=192.168.50.200" --data-urlencode "ttl=60" | jq '.status'
+     sleep 5
+     for ip in 192.168.50.200 192.168.50.40 192.168.50.41 192.168.50.42 192.168.50.43; do
+       echo "$ip repltest=$(dig +short @$ip repltest.lan)"
+     done
+     curl -s -X POST -H "Authorization: Bearer $TOK_HOME" "http://192.168.50.200:5380/api/zones/records/delete" \
+       --data-urlencode "domain=repltest.lan" --data-urlencode "zone=lan" \
+       --data-urlencode "type=A" --data-urlencode "ipAddress=192.168.50.200" | jq '.status'
+     ```
 
 **Option B (full catalog-managed zones — optional later pass)**
 - Only do after the 5-node cluster and heartbeats have been proven healthy under Option A.
-- Remove `lan` from secondaries first (backup), then on primary add `lan` to `cluster-catalog.techcluster.internal` via Zones / Zone Options catalog membership.
+- Delete `lan` on all 4 secondaries first (after backing up), then on `home` attach `lan` to `cluster-catalog.techcluster.internal`:
+  ```bash
+  curl -s -X POST -H "Authorization: Bearer $TOK_HOME" \
+    "http://192.168.50.200:5380/api/zones/options/set" \
+    --data-urlencode "zone=lan" \
+    --data-urlencode "catalog=cluster-catalog.techcluster.internal" | jq '.status'
+  ```
 - Cluster provisions `lan` as Secondary on all members and manages NS/SOA. Verify every node gets the current serial and newer records (`syncyomi.lan`, `perses.lan`).
 
 ### Step 7: MikroTik cleanup (optional)
 
-Current MikroTik config is already correct for clients. After `arm2`/`arm4` are synced and healthy:
-- Optionally add `.41`/`.43` to DHCP `dns-server` and `lan-dns` address-list.
-- Optional hardening: `verify-doh-cert=yes` on `/ip dns`.
-- Note router's static `.lan` FWD only points to `.200`; router-side `.lan` resolution has no failover, unlike LAN clients.
+Current MikroTik config is already correct for LAN clients (DHCP advertises `.200`, `.42`, `.40` with no public fallback). Only run these after `arm2` (`.41`) and `arm4` (`.43`) are synced and verified healthy.
+
+SSH into the router (`admin@192.168.50.1`):
+
+1. **Optionally add `.41` and `.43` to DHCP `dns-server` and `lan-dns` address-list:**
+   ```routeros
+   # Inspect current entries first:
+   /ip dhcp-server network print detail
+   /ip firewall address-list print where list=lan-dns
+
+   # Add .41 and .43 to the 192.168.50.0/24 DHCP network (no public DNS fallback):
+   /ip dhcp-server network set [find address=192.168.50.0/24] \
+     dns-server=192.168.50.200,192.168.50.42,192.168.50.40,192.168.50.41,192.168.50.43
+
+   # Add .41 and .43 to the lan-dns firewall address-list:
+   /ip firewall address-list add list=lan-dns address=192.168.50.41 comment="technitium arm2"
+   /ip firewall address-list add list=lan-dns address=192.168.50.43 comment="technitium arm4"
+   ```
+2. **Optional: eliminate router-side `.lan` single point of failure (RouterOS v7 `/ip/dns/forwarders`):**
+   - Check RouterOS version first (`/system resource print`; `/ip/dns/forwarders` is available in modern RouterOS v7).
+   - Note from MikroTik docs: `/ip/dns/forwarders` round-robins across `dns-servers` and does not auto-skip a timed-out server within a single query (so only include reliable, healthy nodes):
+   ```routeros
+   # Define a named forwarder group for .lan:
+   /ip dns forwarders add name=lan-technitium \
+     dns-servers=192.168.50.200,192.168.50.42,192.168.50.40,192.168.50.41,192.168.50.43
+
+   # Point the existing .lan static FWD rule to the forwarder group:
+   /ip dns static print detail where type=FWD
+   /ip dns static set [find type=FWD regexp="^.*\\.lan\$"] forward-to=lan-technitium
+
+   # Verify router-side resolution still works:
+   :put [:resolve jellyfin.lan]
+   ```
+3. **Optional hardening: enable `verify-doh-cert=yes` on `/ip dns`:**
+   - **Prerequisite:** RouterOS requires an accurate clock and an imported CA root bundle (`cacert.pem`) *before* turning on `verify-doh-cert=yes`, otherwise DoH queries fail immediately with *"no trusted CA certificate found"*.
+   ```routeros
+   # 1. Confirm clock is accurate:
+   /system clock print
+
+   # 2. Fetch and import the Mozilla/cURL CA root bundle:
+   /tool fetch url=https://curl.se/ca/cacert.pem
+   /certificate import file-name=cacert.pem passphrase=""
+   /file remove cacert.pem
+
+   # 3. Enable DoH certificate verification:
+   /ip dns set verify-doh-cert=yes
+
+   # 4. Verify external DoH + local .lan resolution:
+   :put [:resolve github.com]
+   :put [:resolve jellyfin.lan]
+   ```
+   *(Rollback if DoH fails: `/ip dns set verify-doh-cert=no`.)*
 
 ## Rollback
 
-- On each secondary: **Leave Cluster** (`/api/admin/cluster/secondary/leave`).
-- On primary: **Delete Cluster** (`/api/admin/cluster/primary/delete`) once no secondaries remain; use `forceDelete=true` only if intentionally orphaning secondaries.
-- To restore from tarball backups: **stop Technitium first** on the node, restore `/root/technitium-backup-*.tgz` (on `home`, verify ownership/permissions since `technitium-dns-server.service` uses systemd `DynamicUser=yes`), then start the service. (Or restore the native `/api/settings/backup` zip if taken.)
+- On each secondary, leave the cluster (`POST /api/admin/cluster/secondary/leave`; add `--data-urlencode "forceLeave=true"` only if primary is unreachable):
+  ```bash
+  curl -s -X POST -H "Authorization: Bearer $TOK_SEC" \
+    "http://<SEC_IP>:5380/api/admin/cluster/secondary/leave" | jq
+  ```
+- On primary, delete the cluster once no secondaries remain (`POST /api/admin/cluster/primary/delete`; add `--data-urlencode "forceDelete=true"` only if intentionally orphaning secondaries):
+  ```bash
+  curl -s -X POST -H "Authorization: Bearer $TOK_HOME" \
+    "http://192.168.50.200:5380/api/admin/cluster/primary/delete" | jq
+  ```
+- To restore from tarball backups: **stop Technitium first** on the node, restore `/root/technitium-backup-*.tgz`, then start the service:
+  ```bash
+  # On home (verify ownership/permissions since technitium-dns-server uses DynamicUser=yes):
+  ssh home 'sudo systemctl stop technitium-dns-server && \
+    sudo tar xzf /root/technitium-backup-<YYYY-MM-DD>.tgz -C /var/lib/private && \
+    sudo systemctl start technitium-dns-server'
+
+  # On an ARM node:
+  ssh armN-local 'sudo systemctl stop technitium.service && \
+    sudo tar xzf /root/technitium-backup-<YYYY-MM-DD>.tgz \
+      -C /var/lib/containers/storage/volumes/systemd-technitium-data && \
+    sudo systemctl start technitium.service'
+  ```
+  *(Or restore the native `/api/settings/backup` zip via the Web UI / `/api/settings/restore`.)*
 - Existing AXFR `.lan` replication is untouched under Option A.
 
 ## Related
@@ -180,8 +390,10 @@ Current MikroTik config is already correct for clients. After `arm2`/`arm4` are 
 ## References
 
 - [Technitium blog: Understanding Clustering And How To Configure It](https://blog.technitium.com/2025/11/understanding-clustering-and-how-to.html)
-- [Technitium API docs (cluster endpoints)](https://github.com/TechnitiumSoftware/DnsServer/blob/master/APIDOCS.md)
+- [Technitium API docs (cluster, zones, allowed, apps, backup endpoints)](https://github.com/TechnitiumSoftware/DnsServer/blob/master/APIDOCS.md)
 - [Technitium v15.6.2 release / CHANGELOG](https://github.com/TechnitiumSoftware/DnsServer/releases/tag/v15.6.2)
 - [Issue #2057: cluster DANE-EE cert validation / restart-after-sync fix](https://github.com/TechnitiumSoftware/DnsServer/issues/2057)
 - [Issue #1623: cluster port 53443 / 53 requirements](https://github.com/TechnitiumSoftware/DnsServer/issues/1623)
 - [Issue #1687: zones must be members of cluster catalog to sync](https://github.com/TechnitiumSoftware/DnsServer/issues/1687)
+- [MikroTik RouterOS Docs: DNS (DoH, `verify-doh-cert`, `/ip/dns/forwarders`, static FWD)](https://help.mikrotik.com/docs/spaces/ROS/pages/37748767/DNS)
+- [MikroTik RouterOS Docs: DHCP Server (`network dns-server`)](https://help.mikrotik.com/docs/spaces/ROS/pages/24805500/DHCP)

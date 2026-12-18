@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-12-18 | [technitium-dns-performance-tuning-2026-12-18.md](technitium-dns-performance-tuning-2026-12-18.md) | how-to |
 | 2026-12-18 | [technitium-dns-performance-check-2026-12-18.md](technitium-dns-performance-check-2026-12-18.md) | investigation |
 | 2026-12-18 | [technitium-dns-local-time-asia-jakarta-2026-12-18.md](technitium-dns-local-time-asia-jakarta-2026-12-18.md) | how-to |
 | 2026-12-18 | [technitium-native-clustering-execution-2026-12-18.md](technitium-native-clustering-execution-2026-12-18.md) | build-log |
@@ -247,6 +248,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [technitium-dns-performance-tuning-2026-12-18.md](technitium-dns-performance-tuning-2026-12-18.md) | technitium, dns, performance, tuning, cache, doh, forwarders, adguard, mullvad, cluster, arm1, arm2, arm3, arm4, home | 2026-12-18 |
 | [technitium-dns-local-time-asia-jakarta-2026-12-18.md](technitium-dns-local-time-asia-jakarta-2026-12-18.md) | timezone, timedatectl, technitium, dns, logging, podman, quadlet, arm1, arm2, arm3, arm4, home, vpz, vpx, cka | 2026-12-18 |
 | [technitium-native-clustering-execution-2026-12-18.md](technitium-native-clustering-execution-2026-12-18.md) | technitium, dns, clustering, dane, tlsa, axfr, catalog-zone, mikrotik, dhcp, doh, arm1, arm2, arm3, arm4, home, nixos, podman | 2026-12-18 |
 | [technitium-native-clustering-implementation-plan-2026-12-18.md](technitium-native-clustering-implementation-plan-2026-12-18.md) | technitium, dns, clustering, dane, catalog-zone, axfr, mikrotik, arm1, arm2, arm3, arm4, home, planning | 2026-12-18 |

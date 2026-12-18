@@ -178,6 +178,7 @@ Output showed 22 `RCODE: ServerFailure` lines in `home`'s log up to 13:10, all i
 
 ## Related
 
+- [[technitium-dns-performance-tuning-2026-12-18]]
 - [[technitium-native-clustering-execution-2026-12-18]]
 - [[technitium-dns-local-time-asia-jakarta-2026-12-18]]
 - [[technitium-cloudflare-doh-forwarder]]

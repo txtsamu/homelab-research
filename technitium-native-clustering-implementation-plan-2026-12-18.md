@@ -30,6 +30,31 @@ Research/plan after the 2026-12-18 audit found `clusterInitialized: false` every
 
 Use `home` (`192.168.50.200`) as Primary, `arm1`-`arm4` as secondaries. Do a **canary join on `arm2`** first because it is not DHCP-advertised; keep existing AXFR `.lan` replication as rollback until cluster state is fully healthy.
 
+## Parallel execution breakdown (subagents)
+
+When executing this plan with a coordinator + subagents, parallelize independent **read-only**, **off-DHCP**, and **per-node** work, while keeping **live DHCP resolver restarts**, **canary gates**, and **cluster joins** strictly sequential.
+
+### Execution waves
+
+| Wave | Plan step | Mode | Subagent breakdown | Gate before next wave |
+|---|---|---|---|---|
+| **1** | Step 0 (pre-flight diff + firewall + MikroTik inspect) | **Parallel (up to 6)** | 1 read-only subagent per Technitium node (`home`, `arm1`, `arm2`, `arm3`, `arm4`) to pull `/api/apps/list`, `/api/settings/get`, `/api/zones/list`, and ARM firewall state; + 1 read-only subagent on MikroTik (`192.168.50.1`) to check RouterOS version, clock, DHCP network, and static FWD rule. | Coordinator diffs `home` vs `arm1`/`arm3` (`Advanced Blocking`, DoH forwarders, non-`.lan` zones) and confirms no `53443` firewall blocks. |
+| **2a** | Step 0 (API zip backups + off-DHCP tarballs) | **Parallel (5 + 2)** | Pull `/api/settings/backup` zip on all 5 nodes in parallel (online, no downtime); simultaneously run stop-tar-start backup on `arm2` and `arm4` in parallel (not in DHCP). | Backups verified non-empty on disk. |
+| **2b** | Step 0 (live DHCP resolver tarballs) | **Sequential (1 at a time)** | Coordinator (or 1 subagent) runs stop-tar-start on `home` → `arm1` → `arm3` one at a time. | At least 2 of 3 DHCP resolvers stay online at all times; all 3 back up and answering DNS. |
+| **3** | Step 1 (stale cleanup) | **Parallel (2)** | Subagent A on `arm4` (delete `cluster-catalog.dnscluster.internal` + set `dnsServerDomain=dns-arm4`); Subagent B on `arm3` (set `dnsServerDomain=dns-arm3`). | Both return `"status": "ok"`. |
+| **4** | Steps 2–4 (cluster init + `arm2` canary) | **Sequential (1)** | Single agent runs Step 2 (`home` cluster init + `A`/`_53443._tcp` TLSA + `dns.lan` + `53443` reachability gate), then Step 3 (`arm2` `initJoin`), then Step 4 (`state`, `allowed/add` live sync test, `arm2` restart test). | **Hard go/no-go gate:** `arm2` is `Connected`, TLSA/SOA match, live sync works, and `arm2` survives restart cleanly. |
+| **5** | Step 5 (join remaining nodes) | **Sequential (1 at a time)** | Join `arm4` → `arm1` → `arm3` one at a time, verifying `Connected` and DNS resolution after each. *(Optional: fan out 5 read-only verification subagents afterward to check logs/TLSA/state across all nodes in parallel.)* | All 5 nodes `Connected` with matching `configLastSynced`. |
+| **6a** | Step 6 Option A (primary ACL update) | **Sequential (1)** | Update `lan` `notifyNameServers` + `zoneTransferNetworkACL` on `home` (drop stale `100.68.54.91`) and verify with `/api/zones/options/get`. | `options/get` confirms `UseSpecifiedNetworkACL` + all 4 ARM IPs. |
+| **6b** | Step 6 Option A (`arm2`/`arm4` `.lan` AXFR) | **Parallel (2)** | Subagent A converts `arm2` (`.41`) `lan` Primary→Secondary + resync; Subagent B converts `arm4` (`.43`) `lan` Primary→Secondary + resync. | Both reach `home`'s SOA serial with `syncFailed: false`; coordinator runs live `repltest.lan` add/delete propagation test across all 5 nodes. |
+| **7** | Step 7 (MikroTik cleanup, optional) | **Sequential (1)** | Single agent on `192.168.50.1`: update DHCP/`lan-dns` → optional `/ip/dns/forwarders` → optional `cacert.pem` + `verify-doh-cert=yes`, verifying `:resolve` after each change. | `:resolve jellyfin.lan` and `:resolve github.com` both succeed on router and LAN clients. |
+
+### Parallelization guardrails
+
+- **Never run `initJoin` in parallel:** Each join modifies and re-signs the primary's DNSSEC `techcluster.internal` zone (`A` + `TLSA` records) and triggers config sync; concurrent joins risk SOA/DNSSEC races on `home`.
+- **Never stop more than one DHCP resolver at once:** `home` (`.200`), `arm1` (`.40`), and `arm3` (`.42`) serve live LAN clients; serialize any restart/backup on those three.
+- **Keep `arm2` as a hard canary gate:** Do not dispatch Wave 5 (`arm4`/`arm1`/`arm3`) until Wave 4 passes both live config-sync and service-restart checks.
+- **Credential hygiene across subagents:** Have subagents read passwords from existing host sources (e.g. `home` agenix) or pass short-lived session tokens rather than writing plaintext passwords into shared files or commit logs.
+
 ### Step 0: pre-flight checks and backups
 
 Before changing anything, verify what `home` will push to secondaries (joining overwrites Apps, Settings, Allowed, Blocked, and Administration on every secondary):

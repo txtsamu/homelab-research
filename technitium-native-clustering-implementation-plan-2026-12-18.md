@@ -38,16 +38,16 @@ When executing this plan with a coordinator + subagents, parallelize independent
 
 | Wave | Plan step | Mode | Subagent breakdown | Gate before next wave |
 |---|---|---|---|---|
-| **1** | Step 0 (pre-flight diff + firewall + MikroTik inspect) | **Parallel (up to 6)** | 1 read-only subagent per Technitium node (`home`, `arm1`, `arm2`, `arm3`, `arm4`) to pull `/api/apps/list`, `/api/settings/get`, `/api/zones/list`, and ARM firewall state; + 1 read-only subagent on MikroTik (`192.168.50.1`) to check RouterOS version, clock, DHCP network, and static FWD rule. | Coordinator diffs `home` vs `arm1`/`arm3` (`Advanced Blocking`, DoH forwarders, non-`.lan` zones) and confirms no `53443` firewall blocks. |
-| **2a** | Step 0 (API zip backups + off-DHCP tarballs) | **Parallel (5 + 2)** | Pull `/api/settings/backup` zip on all 5 nodes in parallel (online, no downtime); simultaneously run stop-tar-start backup on `arm2` and `arm4` in parallel (not in DHCP). | Backups verified non-empty on disk. |
+| **1** | Step 0 (pre-flight diff + firewall + MikroTik inspect) | **Parallel (up to 6)** | 1 read-only subagent per Technitium node (`home`, `arm1`, `arm2`, `arm3`, `arm4`) to pull `/api/apps/list`, `/api/settings/get`, `/api/zones/list`, and ARM firewall state; + 1 read-only subagent on MikroTik (`192.168.50.1`) to check RouterOS version, clock, DHCP network, and static FWD rule. | Coordinator diffs `home` vs `arm1`–`arm4` (`Advanced Blocking`, DoH forwarders, non-`.lan` zones) and confirms no `53443` firewall blocks. |
+| **2a** | Step 0 (API zip backups + off-DHCP tarballs) | **Parallel (5, then 2)** | First pull `/api/settings/backup` zip on all 5 nodes in parallel (online, no downtime). Once those finish, run stop-tar-start tarball backup on `arm2` and `arm4` in parallel (not in DHCP); do not overlap a node's zip download with its own stop-tar-start. | Tarballs pass `tar -tzf`; API backups are valid zips (`unzip -t`), not JSON error bodies. |
 | **2b** | Step 0 (live DHCP resolver tarballs) | **Sequential (1 at a time)** | Coordinator (or 1 subagent) runs stop-tar-start on `home` → `arm1` → `arm3` one at a time. | At least 2 of 3 DHCP resolvers stay online at all times; all 3 back up and answering DNS. |
 | **3** | Step 1 (stale cleanup) | **Parallel (2)** | Subagent A on `arm4` (delete `cluster-catalog.dnscluster.internal` + set `dnsServerDomain=dns-arm4`); Subagent B on `arm3` (set `dnsServerDomain=dns-arm3`). | Both return `"status": "ok"`. |
 | **4** | Steps 2–4 (cluster init + `arm2` canary) | **Sequential (1)** | Single agent runs Step 2 (`home` cluster init + `A`/`_53443._tcp` TLSA + `dns.lan` + `53443` reachability gate), then Step 3 (`arm2` `initJoin`), then Step 4 (`state`, `allowed/add` live sync test, `arm2` restart test). | **Hard go/no-go gate:** `arm2` is `Connected`, TLSA/SOA match, live sync works, and `arm2` survives restart cleanly. |
-| **5** | Step 5 (join remaining nodes) | **Sequential (1 at a time)** | Join `arm4` → `arm1` → `arm3` one at a time, verifying `Connected` and DNS resolution after each. *(Optional: fan out 5 read-only verification subagents afterward to check logs/TLSA/state across all nodes in parallel.)* | All 5 nodes `Connected` with matching `configLastSynced`. |
+| **5** | Step 5 (join remaining nodes) | **Sequential (1 at a time)** | Join `arm4` → `arm1` → `arm3` one at a time, verifying `Connected` and DNS resolution after each. *(Optional: fan out 5 read-only verification subagents afterward to check logs/TLSA/state across all nodes in parallel.)* | Primary `Self`, all 4 secondaries `Connected`, and `configLastSynced` fresh. |
 | **6a** | Step 6 Option A (primary ACL update) | **Sequential (1)** | Update `lan` `notifyNameServers` + `zoneTransferNetworkACL` on `home` (drop stale `100.68.54.91`) and verify with `/api/zones/options/get`. | `options/get` confirms `UseSpecifiedNetworkACL` + all 4 ARM IPs. |
 | **6b** | Step 6 Option A (`arm2`/`arm4` `.lan` AXFR) | **Parallel (2)** | Subagent A converts `arm2` (`.41`) `lan` Primary→Secondary + resync; Subagent B converts `arm4` (`.43`) `lan` Primary→Secondary + resync. | Both reach `home`'s SOA serial with `syncFailed: false`; coordinator runs live `repltest.lan` add/delete propagation test across all 5 nodes. |
 | **7** | Step 7 (MikroTik cleanup, optional) | **Sequential (1)** | Single agent on `192.168.50.1`: update DHCP/`lan-dns` → optional `/ip/dns/forwarders` → optional `cacert.pem` + `verify-doh-cert=yes`, verifying `:resolve` after each change. | `:resolve jellyfin.lan` and `:resolve github.com` both succeed on router and LAN clients. |
-| **8** | Step 8 (final end-to-end verification) | **Parallel (up to 6)** | 1 read-only subagent per Technitium node (`home`, `arm1`–`arm4`) to check `cluster/state`, `_53443._tcp` TLSA, `.lan` SOA serial, ad-blocking, DoH, and error logs; + 1 read-only subagent for MikroTik (`:resolve`, DHCP, FWD) and Caddy (`https://dns.lan`). | All 5 nodes `Connected`, identical `.lan` serial, zero DANE/TLS errors, blocking + DoH + `.lan` pass everywhere. |
+| **8** | Step 8 (final end-to-end verification) | **Parallel (up to 6)** | 1 read-only subagent per Technitium node (`home`, `arm1`–`arm4`) to check `cluster/state`, `_53443._tcp` TLSA, `.lan` SOA serial, ad-blocking, DoH, and error logs; + 1 read-only subagent for MikroTik (`:resolve`, DHCP, FWD) and Caddy (`https://dns.lan`). | Primary `Self`, all 4 secondaries `Connected`, identical `.lan` serial, zero DANE/TLS errors, blocking + DoH + `.lan` pass everywhere. |
 | **R1–R4** | Rollback (if any gate fails) | **Mixed (see Rollback)** | **R1 (Seq, 1):** Revert MikroTik first if Step 7 ran. **R2 (Seq, 1):** `secondary/leave` on joined secondaries → `primary/delete` on `home`. **R3 (2 parallel + 3 seq):** Restore tarballs on `arm2`+`arm4` in parallel, then `home` → `arm1` → `arm3` one at a time. **R4 (Parallel, 6):** Re-verify standalone `.lan` AXFR, blocking, DoH, and MikroTik `:resolve`. | All live DHCP resolvers (`.200`, `.40`, `.42`) healthy in standalone mode with `.lan` AXFR intact. |
 
 ### Parallelization guardrails
@@ -350,7 +350,8 @@ SSH into the router (`admin@192.168.50.1`):
    /ip firewall address-list add list=lan-dns address=192.168.50.41 comment="technitium arm2"
    /ip firewall address-list add list=lan-dns address=192.168.50.43 comment="technitium arm4"
    ```
-2. **Optional: eliminate router-side `.lan` single point of failure (RouterOS v7 `/ip/dns/forwarders`):**
+2. **Optional: spread router-side `.lan` queries across Technitium nodes (RouterOS v7 `/ip/dns/forwarders`):**
+   - This is not true per-query failover: a query sent to a dead node fails rather than trying the next server.
    - Check RouterOS version first (`/system resource print`; `/ip/dns/forwarders` is available in modern RouterOS v7).
    - Note from MikroTik docs: `/ip/dns/forwarders` round-robins across `dns-servers` and does not auto-skip a timed-out server within a single query (so only include reliable, healthy nodes):
    ```routeros
@@ -389,13 +390,13 @@ SSH into the router (`admin@192.168.50.1`):
 
 Run after Step 6 (and again after Step 7 if MikroTik was updated). All read-only checks below can be fanned out across 5 per-node subagents + 1 MikroTik/Caddy subagent in parallel:
 
-1. **Cluster state and sync health (on `home` and every secondary):**
+1. **Cluster state and sync health (run against each node; substitute its IP and token):**
    ```bash
-   curl -s -H "Authorization: Bearer $TOK_HOME" \
-     "http://192.168.50.200:5380/api/admin/cluster/state?includeServerIpAddresses=true" \
-     | jq '{clusterInitialized: .response.clusterInitialized, nodes: [.response.nodes[] | {name, type, state, configLastSynced}]}'
+   curl -s -H "Authorization: Bearer $TOK_NODE" \
+     "http://<NODE_IP>:5380/api/admin/cluster/state?includeServerIpAddresses=true" \
+     | jq '{clusterInitialized: .response.clusterInitialized, configLastSynced: .response.configLastSynced, nodes: [.response.clusterNodes[] | {name, type, state, lastSeen}]}'
    ```
-   Confirm `clusterInitialized: true`, all 5 nodes `state: "Connected"`, and recent `configLastSynced`.
+   Confirm `clusterInitialized: true`, primary `state: "Self"`, all 4 secondaries `state: "Connected"`, and recent `configLastSynced`. In the API response the node list is `.response.clusterNodes[]`, and `configLastSynced` is on `.response`, not per node. After joining, all nodes accept `home`'s admin password, but each node still needs its own session token (or its own per-node subagent login).
 
 2. **DNS resolution, `.lan` serial parity, ad-blocking, external DoH, and DANE TLSA across all 5 nodes:**
    ```bash
@@ -419,7 +420,8 @@ Run after Step 6 (and again after Step 7 if MikroTik was updated). All read-only
 
 3. **Logs, Caddy UI, and MikroTik checks:**
    ```bash
-   # Check today's Technitium log on each node for TLS/DANE/Unreachable errors:
+   # Check today's Technitium log on each node for TLS/DANE/Unreachable errors.
+   # Repeat per node with that node's IP and token; TOK_HOME only works against home.
    TODAY=$(date +%F)
    curl -s -H "Authorization: Bearer $TOK_HOME" \
      "http://192.168.50.200:5380/api/logs/download?fileName=$TODAY" \

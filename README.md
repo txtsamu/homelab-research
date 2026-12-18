@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-12-18 | [technitium-native-clustering-execution-2026-12-18.md](technitium-native-clustering-execution-2026-12-18.md) | build-log |
 | 2026-12-18 | [technitium-native-clustering-implementation-plan-2026-12-18.md](technitium-native-clustering-implementation-plan-2026-12-18.md) | how-to |
 | 2026-12-18 | [technitium-cluster-and-mikrotik-dns-audit-2026-12-18.md](technitium-cluster-and-mikrotik-dns-audit-2026-12-18.md) | investigation |
 | 2026-12-18 | [technitium-dns-update-15-6-2-all-hosts-2026-12-18.md](technitium-dns-update-15-6-2-all-hosts-2026-12-18.md) | how-to |
@@ -244,6 +245,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [technitium-native-clustering-execution-2026-12-18.md](technitium-native-clustering-execution-2026-12-18.md) | technitium, dns, clustering, dane, tlsa, axfr, catalog-zone, mikrotik, dhcp, doh, arm1, arm2, arm3, arm4, home, nixos, podman | 2026-12-18 |
 | [technitium-native-clustering-implementation-plan-2026-12-18.md](technitium-native-clustering-implementation-plan-2026-12-18.md) | technitium, dns, clustering, dane, catalog-zone, axfr, mikrotik, arm1, arm2, arm3, arm4, home, planning | 2026-12-18 |
 | [technitium-dns-update-15-6-2-all-hosts-2026-12-18.md](technitium-dns-update-15-6-2-all-hosts-2026-12-18.md) | technitium, dns, update, podman, quadlet, arm1, arm2, arm3, arm4, home, nixos, vpz | 2026-12-18 |
 | [rtk-opencode-plugin-systemd-autoupdate-2026-12-13.md](rtk-opencode-plugin-systemd-autoupdate-2026-12-13.md) | rtk, rust-token-killer, opencode, plugin, auto-update, systemd-timer, token-optimization, fedora | 2026-12-13 |

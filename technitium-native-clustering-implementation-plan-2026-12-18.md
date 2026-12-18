@@ -8,7 +8,7 @@ status: current
 
 # Implementing Technitium native clustering on the 5-node homelab
 
-Research/plan after the 2026-12-18 audit found `clusterInitialized: false` everywhere and `.lan` AXFR working only on `home` -> `arm1`/`arm3`. Nothing in this plan has been executed yet.
+Research/plan after the 2026-12-18 audit found `clusterInitialized: false` everywhere and `.lan` AXFR working only on `home` -> `arm1`/`arm3`. Executed on 2026-12-18; see [[technitium-native-clustering-execution-2026-12-18]] for the run log, deviations, and verification results.
 
 ## Time estimate
 
@@ -130,6 +130,7 @@ Also keep the existing `/etc/containers/systemd/technitium.container.bak-15.4.0`
     "http://192.168.50.42:5380/api/settings/set" \
     --data-urlencode "dnsServerDomain=dns-arm3" | jq '.status, .response.dnsServerDomain'
   ```
+- On `arm3` and `arm4` (and any node from the abandoned v15.4 attempt): list `/api/admin/sessions/list` and delete stale `ClusterApiToken` sessions named `dnscluster.internal` while `clusterInitialized` is still false. Otherwise the join can leave two `ClusterApiToken` sessions, and heartbeats use the stale one and fail with `Invalid token or session expired`. `arm4` needed force-leave/rejoin during execution to clear it.
 
 ### Step 2: initialize cluster on `home`
 
@@ -205,7 +206,7 @@ curl -s -X POST -H "Authorization: Bearer $TOK_ARM2" \
      "http://192.168.50.200:5380/api/admin/cluster/state?includeServerIpAddresses=true&node=dns-arm2.techcluster.internal" \
      | jq '.response | {clusterInitialized, configLastSynced, nodes: [.clusterNodes[] | {name, type, state, lastSeen}]}'
    ```
-   Healthy looks like: `clusterInitialized: true`, the **queried node** shows `state: "Self"`, all remote nodes show `state: "Connected"` (not `Unreachable`), and top-level `.response.configLastSynced` on **`arm2`** (a Secondary) updates to a real UTC timestamp. (In the API response the node list is `.response.clusterNodes[]`, and `configLastSynced` is on `.response`, not per node.)
+   Healthy looks like: `clusterInitialized: true`, the **queried node** shows `state: "Self"`, all remote nodes show `state: "Connected"` (not `Unreachable`), and `configLastSynced` on the **`arm2` self node** updates to a real UTC timestamp. (Live v15.6.2 responses placed `configLastSynced` on the self/Secondary node inside `.response.clusterNodes[]`; top-level `.response.configLastSynced` was null.)
 2. **Cluster zones and DANE TLSA records on both nodes:**
    ```bash
    for ip in 192.168.50.200 192.168.50.41; do
@@ -400,6 +401,7 @@ SSH into the router (`admin@192.168.50.1`):
    /ip dns set verify-doh-cert=yes
    :put [:resolve github.com]
    ```
+   - During execution on ROS 7.25 this fallback was required (113 certificates imported; `/file remove` reported no such item because `/tool fetch` left no file).
    *(Rollback if DoH still fails: `/ip dns set verify-doh-cert=no`.)*
 
 ### Step 8: final end-to-end verification
@@ -421,7 +423,7 @@ Run after Step 6 (and again after Step 7 if MikroTik was updated). All read-only
        | jq '{clusterInitialized: .response.clusterInitialized, configLastSynced: .response.configLastSynced, nodes: [.response.clusterNodes[] | {name, type, state, lastSeen}]}'
    done
    ```
-   Confirm `clusterInitialized: true`, the **queried node itself** reports `state: "Self"`, the **other 4 nodes** report `state: "Connected"`, and `.response.configLastSynced` is fresh on every **Secondary** node (`arm1`–`arm4`). (In the API response the node list is `.response.clusterNodes[]`, and `configLastSynced` is on `.response`, not per node. Interactive login session tokens are per-node — each node accepts `home`'s admin password after joining, while created API tokens sync cluster-wide and `home` can proxy `?node=` calls using `$TOK_HOME`.)
+   Confirm `clusterInitialized: true`, the **queried node itself** reports `state: "Self"`, the **other 4 nodes** report `state: "Connected"`, and `configLastSynced` on the self node is fresh on every **Secondary** (`arm1`-`arm4`). (Live responses put `configLastSynced` inside each `.response.clusterNodes[]` node object, not at top level. Interactive login session tokens are per-node; each node accepts `home`'s admin password after joining, while created API tokens sync cluster-wide and `home` can proxy `?node=` calls using `$TOK_HOME`.)
 
 2. **DNS resolution, `.lan` serial parity, ad-blocking, external DoH, and DANE TLSA across all 5 nodes:**
    ```bash

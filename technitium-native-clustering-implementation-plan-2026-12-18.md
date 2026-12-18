@@ -50,7 +50,7 @@ Before changing anything, verify what `home` will push to secondaries (joining o
    curl -s -H "Authorization: Bearer $TOK" "http://<NODE_IP>:5380/api/zones/list" \
      | jq '.response.zones[] | {name, type, soaSerial, syncFailed}'
    ```
-   - `arm1`/`arm3` have **Advanced Blocking** installed; confirm whether `home` has it too so joining does not wipe it from `arm1`/`arm3`.
+   - Verified app state: `home`, `arm1`, and `arm3` have **Advanced Blocking** installed; `arm2` and `arm4` have none. Joining overwrites apps with `home`'s set, so `arm1`/`arm3` keep Advanced Blocking and `arm2`/`arm4` will receive it.
    - Confirm `home` has the desired DoH forwarders, `blockingType`, and blocklist URLs.
    - Note any non-`.lan` zones (e.g. `test.<PERSONAL_DOMAIN>` from the earlier deployment) so nothing drifts unexpectedly.
 3. **Check firewall reachability for port `53443` and `53`:**
@@ -171,7 +171,7 @@ curl -s -X POST -H "Authorization: Bearer $TOK_ARM2" \
    curl -s -H "Authorization: Bearer $TOK_HOME" \
      "http://192.168.50.200:5380/api/admin/cluster/state?includeServerIpAddresses=true" | jq
    ```
-   Healthy looks like: `clusterInitialized: true`, all nodes `state: "Connected"` (not `Unreachable`), and `configLastSynced` updating.
+   Healthy looks like: `clusterInitialized: true`, primary node `state: "Self"`, secondary nodes `state: "Connected"` (not `Unreachable`), and top-level `configLastSynced` updating. (In the API response the node list is `.response.clusterNodes[]`, and `configLastSynced` is on `.response`, not per node.)
 2. **Cluster zones and DANE TLSA records on both nodes:**
    ```bash
    for ip in 192.168.50.200 192.168.50.41; do
@@ -190,10 +190,16 @@ curl -s -X POST -H "Authorization: Bearer $TOK_ARM2" \
    curl -s -H "Authorization: Bearer $TOK_HOME" -G \
      "http://192.168.50.200:5380/api/allowed/add" \
      --data-urlencode "domain=cluster-sync-test.invalid" | jq '.status'
-   sleep 5
-   # Confirm on arm2 (using $TOK_ARM2_NEW logged in with home's password):
-   curl -s -H "Authorization: Bearer $TOK_ARM2_NEW" \
-     "http://192.168.50.41:5380/api/allowed/list?domain=cluster-sync-test.invalid" | jq
+   # Poll until it appears on arm2 (new $TOK_ARM2_NEW logged in with home's password).
+   # Primary notifies secondaries after ~5 s; config also refreshes every 900 s by default.
+   for i in $(seq 1 10); do
+     sleep 5
+     seen=$(curl -s -H "Authorization: Bearer $TOK_ARM2_NEW" \
+       "http://192.168.50.41:5380/api/allowed/list?domain=cluster-sync-test.invalid" \
+       | jq -r '(.response.records | length) > 0')
+     [ "$seen" = "true" ] && break
+   done
+   echo "arm2 saw allowed zone: $seen"
    # Clean up on home:
    curl -s -H "Authorization: Bearer $TOK_HOME" -G \
      "http://192.168.50.200:5380/api/allowed/delete" \
@@ -205,7 +211,7 @@ curl -s -X POST -H "Authorization: Bearer $TOK_ARM2" \
    sleep 10
    curl -s -H "Authorization: Bearer $TOK_HOME" \
      "http://192.168.50.200:5380/api/admin/cluster/state?includeServerIpAddresses=true" \
-     | jq '.response.nodes[] | {name, state, configLastSynced}'
+     | jq '.response | {configLastSynced, nodes: [.clusterNodes[] | {name, type, state, lastSeen}]}'
    ```
 
 Troubleshooting from upstream issues:
@@ -327,13 +333,13 @@ SSH into the router (`admin@192.168.50.1`):
 
    # Point the existing .lan static FWD rule to the forwarder group:
    /ip dns static print detail where type=FWD
-   /ip dns static set [find type=FWD regexp="^.*\\.lan\$"] forward-to=lan-technitium
+   /ip dns static set [find type=FWD forward-to=192.168.50.200] forward-to=lan-technitium
 
    # Verify router-side resolution still works:
    :put [:resolve jellyfin.lan]
    ```
 3. **Optional hardening: enable `verify-doh-cert=yes` on `/ip dns`:**
-   - **Prerequisite:** RouterOS requires an accurate clock and an imported CA root bundle (`cacert.pem`) *before* turning on `verify-doh-cert=yes`, otherwise DoH queries fail immediately with *"no trusted CA certificate found"*.
+   - RouterOS 7.25 has a built-in trust store, and this router already has accurate clock/timezone plus a trusted CA (`ca.crt_0`). Try `/ip dns set verify-doh-cert=yes` first. If DoH then fails with *"no trusted CA certificate found"*, import a CA bundle:
    ```routeros
    # 1. Confirm clock is accurate:
    /system clock print

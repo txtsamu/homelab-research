@@ -143,7 +143,7 @@ Current MikroTik config is already correct for clients. After `arm2`/`arm4` are 
 - [[technitium-cluster-and-mikrotik-dns-audit-2026-12-18]]
 - [[technitium-dns-3node-cluster-deployment]]
 - [[technitium-lan-secondary-zone-real-replication]]
-- [[technitium-dns-update-15-6-2-all-hosts-2026-11-18]]
+- [[technitium-dns-update-15-6-2-all-hosts-2026-12-18]]
 
 ## References
 

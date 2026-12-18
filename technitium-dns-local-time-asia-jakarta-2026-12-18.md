@@ -1,6 +1,6 @@
 ---
 type: how-to
-tags: [timezone, timedatectl, technitium, dns, logging, podman, quadlet, arm1, arm2, arm3, arm4, home]
+tags: [timezone, timedatectl, technitium, dns, logging, podman, quadlet, arm1, arm2, arm3, arm4, home, vpz, vpx, cka]
 created: 2026-12-18
 last_verified: 2026-12-18
 status: current
@@ -8,20 +8,21 @@ status: current
 
 # Setting Technitium DNS logs to Asia/Jakarta local time
 
-Request: "Set the timezone to Asia/Jakarta on all hosts", clarified as "I mean the dns server". The first interpretation changed the six UTC hosts (`vpz`, `vpx`, `cka-base`, `cka-cp1`, `cka-w1`, `cka-w2`); those were reverted to `Etc/UTC` after the clarification. The actual change was applied to the five Technitium DNS nodes: `home` and `arm1`-`arm4`.
+Request: "Set the timezone to Asia/Jakarta on all hosts", clarified as "I mean the dns server", then "Keep other host Asia Jakarta too". Final state: the five Technitium DNS nodes use `Asia/Jakarta` local time for logs, and every reachable homelab host is on `Asia/Jakarta`, including the six non-DNS hosts (`vpz`, `vpx`, `cka-base`, `cka-cp1`, `cka-w1`, `cka-w2`).
 
-Base repo commit before this note: `ca11775` on `~/code/homelab-research` `master`.
+Base repo commit before this note: `022095e` on `~/code/homelab-research` `master`.
 
 ## Time estimate
 
-- Timezone change, container TZ update, restarts, and verification: about 3 min wall-clock (12:50-12:53 local, UTC+7; measured from shell timestamps). No long-running steps.
-- Reverting the six non-DNS hosts: under 1 min.
+- DNS timezone change, container TZ update, restarts, and verification: about 3 min wall-clock (12:50-12:53 local, UTC+7; measured from shell timestamps). No long-running steps.
+- Setting the six non-DNS hosts (`vpz`, `vpx`, `cka-base`, `cka-cp1`, `cka-w1`, `cka-w2`) to `Asia/Jakarta`: under 1 min.
 
 ## What was changed
 
 - **Technitium setting:** `useLocalTime=true` on all five nodes via `/api/settings/set`. Setting it only on `home` initially did not propagate to the secondaries, so it was set directly on each node with its own node token.
 - **ARM containers (`arm1`-`arm4`):** added `Environment=TZ=Asia/Jakarta` to `/etc/containers/systemd/technitium.container` (backup: `/root/technitium.container.bak-2026-12-18`), then `systemctl daemon-reload` and `systemctl restart technitium.service` one node at a time. The container image already includes `/usr/share/zoneinfo/Asia/Jakarta`; only the `TZ` environment variable was missing.
 - **`home`:** host timezone was already `Asia/Jakarta` (`time.timeZone` in `~/code/home-nixos/hosts/home/configuration.nix`), so only the Technitium `useLocalTime` setting was needed.
+- **Other homelab hosts:** `vpz`, `vpx`, `cka-base`, `cka-cp1`, `cka-w1`, and `cka-w2` were set back to `Asia/Jakarta` with `timedatectl set-timezone Asia/Jakarta` to keep them on local time too. All other reachable hosts were already `Asia/Jakarta`.
 
 | Node | Host timezone | Technitium `useLocalTime` | Container `TZ` |
 |---|---|---|---|
@@ -90,9 +91,20 @@ Log lines on every node switched from UTC to local time:
 - `home` `/var/log/technitium/dns/2026-12-18.log`: `[2026-12-18 12:52:41 Local] ... QNAME: cloudflare.com ...`; host `date` was `2026-12-18 12:52:37 WIB+0700`.
 - DNS resolution still worked on all five nodes: `dig +short @<node> jellyfin.lan` returned `192.168.50.200`.
 
-## Reverted non-DNS host change
+## Other hosts set to Asia/Jakarta
 
-The six hosts originally changed (`vpz`, `vpx`, `cka-base`, `cka-cp1`, `cka-w1`, `cka-w2`) were reverted with `timedatectl set-timezone Etc/UTC` and confirmed back on `Etc/UTC`. No other hosts changed.
+The six non-DNS hosts were changed with `timedatectl set-timezone Asia/Jakarta` (root on `vpx`, passwordless `sudo -n` where non-root) and confirmed:
+
+```text
+vpz       tz=Asia/Jakarta date=2026-12-18 12:53:49 WIB+0700
+vpx       tz=Asia/Jakarta date=2026-12-18 12:53:49 WIB+0700
+cka-base  tz=Asia/Jakarta date=2026-12-18 12:53:49 WIB+0700
+cka-cp1   tz=Asia/Jakarta date=2026-12-18 12:53:49 WIB+0700
+cka-w1    tz=Asia/Jakarta date=2026-12-18 12:53:50 WIB+0700
+cka-w2    tz=Asia/Jakarta date=2026-12-18 12:53:50 WIB+0700
+```
+
+A final sweep across `home`, `arm1`-`arm4`, `nas`, `px1`, `px2`, `vpz`, `vpx`, `cka-base`, `cka-cp1`, `cka-w1`, `cka-w2`, `lab5`, and `mikrotik` returned `Asia/Jakarta` and times at `12:53:5x WIB+0700`. Technitium still reports `useLocalTime: true` on all five DNS nodes.
 
 ## Gotchas
 

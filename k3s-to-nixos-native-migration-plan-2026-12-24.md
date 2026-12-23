@@ -209,32 +209,41 @@ Preserved from the 2026-12-24 read-only recon on `home`:
 
 Every migrated service gets a **unique, non-colliding port** (resolving the original plan's 3-way `:8080` collision and Caddy/Nginx `:80/:443` conflict). Services accessed by LAN clients or remote Cloudflare Tunnel bind `127.0.0.1` behind Caddy on `192.168.50.200:443` (or explicit firewall ports where non-HTTP like Forgejo SSH `:2223`).
 
-| Service | Target Runtime | Listen Address & Port | Caddy `.lan` Vhost | External / `*.ssamu.id` / Non-HTTP Notes |
+| Service | Target Runtime | Listen Address & Port | Caddy `.lan` Vhost | Public `*.ssamu.id` (`home` tunnel `83033670`) / Notes |
 |---|---|---|---|---|
 | **Caddy** (existing) | `services.caddy` | `:80`, `:443`, `127.0.0.1:8099` | All `.lan` sites | TLS internal CA + native log rotation |
 | **Technitium DNS** (existing) | `services.technitium-dns-server` | `:53`, `127.0.0.1:5380` | `dns.lan` | Keep as-is |
-| **cka-visual** | Caddy `file_server` | (served by Caddy) | `cka.lan` | Static files under `/var/www/cka-visual` (or Nix store derivation) |
-| **Uptime Kuma** | `services.uptime-kuma` | `127.0.0.1:3001` | `uptime.lan` | Also scraped by `vm-bot` at `http://127.0.0.1:3001/metrics` |
-| **Copyparty** | `copyparty.nixosModules.default` | `127.0.0.1:3923` | `copyparty.lan` | Mounts `/mnt/photos` directly |
-| **Memos** | `services.memos` (if `>=26.11`) else `quadlet-nix` | `127.0.0.1:5230` | `note.lan` | `memogram` connects to `http://127.0.0.1:5230` |
+| **cka-visual** | Caddy `file_server` | (served by Caddy) | `cka.lan` | LAN only; static files under `/var/www/cka-visual` |
+| **Uptime Kuma** | `services.uptime-kuma` | `127.0.0.1:3001` | `uptime.lan` | **`up.ssamu.id`** (was `.247:3001` -> `127.0.0.1:3001`); scraped by `vm-bot` |
+| **Copyparty** | `copyparty.nixosModules.default` | `127.0.0.1:3923` | `copyparty.lan` | **`copy.ssamu.id`** (was `.242:3923` -> `127.0.0.1:3923`); mounts `/mnt/photos` |
+| **Memos** | `services.memos` (if `>=26.11`) else `quadlet-nix` | `127.0.0.1:5230` | `note.lan` | **`note.ssamu.id`** (was `.244:5230` -> `127.0.0.1:5230`); `memogram` hits `:5230` |
 | **Memogram** | `systemd.services.memogram` (`pkgs.memogram`) | outbound only | none | Telegram `@notesamu_bot` — stop k3s pod BEFORE start! |
 | **vm-bot** | `systemd.services.vm-bot` (`buildNpmPackage`) | outbound only | none | Source at `/home/moo/code/projects/vm-bot`; stop k3s pod BEFORE start! |
-| **CouchDB** | `services.couchdb` (if `>=3.5.3`) else `quadlet-nix` | `127.0.0.1:5984` | `couchdb.lan` (new) | Check Obsidian LiveSync / Cloudflare Tunnel target (was `.243:5984`) |
-| **Gowa** | `quadlet-nix` (pinned digest) | `127.0.0.1:3002` | `gowa.lan` | Update `/root/.hermes/scripts/gowa_*.sh` (was `.240:3000`) |
-| **Hoodik** | `quadlet-nix` (pinned digest) | `127.0.0.1:5443` | `hoodik.lan` (new) | Check Cloudflare Tunnel target (was `.248`) |
-| **Passbolt** | `quadlet-nix` + host `services.mysql` | `127.0.0.1:8084` | `passbolt.lan` (new) | Check Cloudflare Tunnel target (was `.246`); MariaDB `11.8` supported |
-| **BookStack** | `services.bookstack` + `services.nginx` + `services.mysql` | `127.0.0.1:8082` (Nginx) | `bookstack.lan` | Nginx bound strictly to `127.0.0.1:8082` (no `:80` conflict) |
-| **Nextcloud** | `services.nextcloud` (`34`/`35`) + `services.nginx` + host PG + Redis | `127.0.0.1:8081` (Nginx) | `nextcloud.lan` | Nginx bound strictly to `127.0.0.1:8081`; NFS `/mnt/nextcloud` |
-| **Perses** | `services.perses` (file DB!) | `127.0.0.1:8083` | `perses.lan` | 8 dashboards stored declaratively; queries `http://127.0.0.1:8428` |
-| **Forgejo** | `services.forgejo` (`17.x`) + host PG | `127.0.0.1:3500` + `0.0.0.0:2223` (SSH) | `forgejo.lan` (new) | Open TCP `2223` in firewall; update `git.ssamu.id` CF Tunnel (was `.249:3500`) |
-| **Immich v4** | `quadlet-nix` (`server` + `pg19-vchord` + `valkey` on private podman net) | `127.0.0.1:2283` (server), `127.0.0.1:5433` (pg19 for trash script) | `immich.lan` | Mounts `/mnt/immich-upload:/usr/src/app/upload` & `/mnt/photos:/mnt/photos`; update `immich_trash_cleanup.py` |
-| **cekping-agent** | `quadlet-nix` (pinned digest `sha256:7384...`) | outbound only | none | Lightweight container |
-| **deepseek-harness** | Decision Gate in Phase 2 (retire vs `quadlet-nix`) | `127.0.0.1:8085` (if kept) | optional | Rotate startup access token if kept; reclaim 1.5G `dsh-state` if retired |
+| **CouchDB** | `services.couchdb` (if `>=3.5.3`) else `quadlet-nix` | `127.0.0.1:5984` | `couchdb.lan` (new) | **`obsidian.ssamu.id`** (was `.243:5984` -> `127.0.0.1:5984`) |
+| **Gowa** | `quadlet-nix` (pinned digest) | `127.0.0.1:3002` | `gowa.lan` | LAN only; update `/root/.hermes/scripts/gowa_*.sh` (was `.240:3000`) |
+| **Hoodik** | `quadlet-nix` (pinned digest) | `127.0.0.1:5443` | `hoodik.lan` (new) | **`cloud.ssamu.id`** (was `.248:80` -> `127.0.0.1:5443`) |
+| **Passbolt** | `quadlet-nix` + host `services.mysql` | `127.0.0.1:8084` | `passbolt.lan` (new) | **`vault.ssamu.id`** (was `.246:80` -> `127.0.0.1:8084`); MariaDB `11.8` supported |
+| **BookStack** | `services.bookstack` + `services.nginx` + `services.mysql` | `127.0.0.1:8082` (Nginx) | `bookstack.lan` | **`book.ssamu.id`** (was `.241:80` -> `127.0.0.1:8082`); add `serverAliases = [ "book.ssamu.id" ]` |
+| **Nextcloud** | `services.nextcloud` (`34`/`35`) + `services.nginx` + host PG + Redis | `127.0.0.1:8081` (Nginx) | `nextcloud.lan` | **`nc.ssamu.id`** (was `.250:80` -> `127.0.0.1:8081`); add `serverAliases = [ "nc.ssamu.id" ]` & `trusted_domains` |
+| **Perses** | `services.perses` (file DB!) | `127.0.0.1:8083` | `perses.lan` | LAN only; 8 dashboards declarative; queries `http://127.0.0.1:8428` |
+| **Forgejo** | `services.forgejo` (`17.x`) + host PG | `127.0.0.1:3500` + `0.0.0.0:2223` (SSH) | `forgejo.lan` (new) | **`git.ssamu.id`** (was `.249:3500` -> `127.0.0.1:3500`); open TCP `2223` in firewall |
+| **Immich v4** | `quadlet-nix` (`server` + `pg19-vchord` + `valkey` on private podman net) | `127.0.0.1:2283` (server), `127.0.0.1:5433` (pg19 for trash script) | `immich.lan` | **`photos.ssamu.id`** (was `.251:2283` -> `127.0.0.1:2283`); update `immich_trash_cleanup.py` |
+| **cekping-agent** | `quadlet-nix` (pinned digest `sha256:7384...`) | outbound only | none | Lightweight outbound agent |
+| **deepseek-harness** | **RETIRE (Phase 2)** | none | none | **Delete `ai.ssamu.id`** (was `.245:3080`) + k3s deploy/svc; reclaims 1.5G `dsh-state` |
 | **VictoriaMetrics** | `services.victoriametrics` | `127.0.0.1:8428` | none (internal) | 62d retention, `/var/lib/victoriametrics` |
 | **vmagent** | `services.vmagent` | `127.0.0.1:8429` | none (internal) | Static scrape configs; remoteWrite -> `http://127.0.0.1:8428/api/v1/write` |
 | **vmalert** | `services.vmalert` | `127.0.0.1:8880` | none (internal) | 5 rule groups + backup-failure alert; remove OpenObserve remote-write |
 | **Alertmanager** | `services.prometheus.alertmanager` | `127.0.0.1:9093` | none (internal) | Telegram receiver via agenix `EnvironmentFile`; escape `$` as `$$` |
 | **Exporters** | `services.prometheus.exporters.{node,blackbox,snmp,pve}` | `127.0.0.1:9100`, `9115`, `9116`, `9221` | none (internal) | Single `pve` exporter with `px1` & `px2` modules in agenix `pve.yml` |
+
+### Verified Cloudflare Tunnel topology (audited live via SSH + CF API, 2026-12-24)
+
+Checked every homelab host (`home`, `nas`, `px1`, `px2`, `arm1`–`arm4`, `vpz`) over SSH plus read-only Cloudflare API (`GET /cfd_tunnel/*/configurations`):
+
+- **`home` tunnel (`83033670-b996-49b7-8174-1032db860685`, `remote_config=True`, 4 conns):** runs **locally on `home`** via `services.cloudflared` (`tunnel.nix`). Owns **all 10 live `*.ssamu.id` app routes** (`note`, `git`, `book`, `up`, `photos`, `cloud`, `copy`, `obsidian`, `vault`, `nc`) plus 2 dead rules to remove in Phase 2 (`ai.ssamu.id -> .245:3080`, `mihon.ssamu.id -> .248:4567`) and 3 non-k3s routes untouched by this migration (`agent.ssamu.id -> 127.0.0.1:9120`, `nouride.ssamu.id -> localhost:18254`, `warp.ssamu.id -> ssh://192.168.50.200`).
+  - **Key takeaway:** Because this tunnel runs **on `home` itself**, binding migrated apps strictly to **`127.0.0.1:<port>`** works cleanly for BOTH Caddy `.lan` AND public `*.ssamu.id` — no extra LAN firewall ports needed (except Forgejo SSH `:2223`)! Update each wave's origins on tunnel `83033670` via Cloudflare API (`PUT /cfd_tunnel/83033670-b996-49b7-8174-1032db860685/configurations`) as each wave cuts over.
+- **`armbian` HA tunnel (`d8ad15d5-2aae-4a1b-89c9-e7a71c87d898`, 5 replicas on `px1`, `arm1`, `arm2`, `arm3`, `arm4`):** routes ONLY `ssh.ssamu.id -> 192.168.50.20`, `arm1.ssamu.id -> 192.168.50.40`, `winx.ssamu.id -> rdp://192.168.50.15:3389` — **zero k3s workloads**, completely unaffected.
+- **`nas` & `px2`:** no `cloudflared` running. **`vpz` / `vpx` / `pc`:** host-specific SSH tunnels only, unaffected.
 
 ---
 
@@ -477,8 +486,8 @@ Reclaiming ~3.5–4 GiB now gives comfortable headroom (~28 GiB free on `/`) for
 ssh moo@home 'sudo bash -se' <<'EOF'
 export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
 
-# 1. Remove dead scaled-0 apps & orphaned metadata
-for d in crawl4ai searxng suwayomi; do
+# 1. Remove dead scaled-0 apps + retired deepseek-harness (confirmed 2026-12-24)
+for d in crawl4ai searxng suwayomi deepseek-harness; do
   kubectl -n homelab delete deploy,svc "$d" --ignore-not-found
 done
 kubectl -n homelab delete secret crawl4ai-env searxng-settings suwayomi-env ghcr-pull-secret --ignore-not-found
@@ -493,16 +502,26 @@ helm uninstall -n cert-manager cert-manager || true
 EOF
 ```
 
-Also delete stale Technitium A records (`mihon`, `bastion`, `grafana`, `jellyfin`, `openwebui`, `syncyomi`) via Technitium web UI (`https://dns.lan`) or API, and decide **`deepseek-harness`** now (if retiring: `kubectl -n homelab delete deploy,svc deepseek-harness`; keep PVC/local-path archived until retention passes).
+Also remove stale Technitium A records (`mihon`, `bastion`, `grafana`, `jellyfin`, `openwebui`, `syncyomi`) via Technitium web UI (`https://dns.lan`) or API, and delete the two dead rules (`ai.ssamu.id`, `mihon.ssamu.id`) from Cloudflare Tunnel `83033670` (keep `dsh-state` archived in `/var/lib/rancher/k3s/storage` until Phase 7 reclaim).
 
-#### Task `W2-B`: Remove dead NixOS modules (`observability.nix`, `scheduled-jobs.nix`), `mihon.lan`, and reclaim caches/GC roots
+#### Task `W2-B`: Remove dead NixOS modules (`observability.nix`, `scheduled-jobs.nix`), `mihon.lan`, move age recovery key off-host, and reclaim caches/GC roots
 
-1. In `home-nixos` PR `chore/cleanup-dead-modules`:
+1. Move `/root/age-recovery-key.txt` off `home` to `moo@fedora` (`0600`) and shred the copy on `home` (confirmed 2026-12-24):
+   ```bash
+   # Run from moo@fedora:
+   install -d -m 0700 /home/moo/.config/agenix
+   ssh moo@home 'sudo cat /root/age-recovery-key.txt' > /home/moo/.config/agenix/home-recovery-key.txt
+   chmod 0600 /home/moo/.config/agenix/home-recovery-key.txt
+   # Verify non-empty key matches public recipient age1ttah86... before deleting on home:
+   age-keygen -y /home/moo/.config/agenix/home-recovery-key.txt
+   ssh moo@home 'sudo shred -u /root/age-recovery-key.txt'
+   ```
+2. In `home-nixos` PR `chore/cleanup-dead-modules`:
    - Remove `./observability.nix` import from `hosts/home/configuration.nix` and delete `hosts/home/observability.nix` (OpenObserve `192.168.50.230:5080` was deliberately removed 2026-12-09).
    - Delete commented-out `hosts/home/scheduled-jobs.nix` and `hosts/home/tg-notify.py`.
    - Remove `"mihon.lan"` from `hosts/home/proxy.nix`.
    - Merge and deploy: `ssh moo@home 'sudo nixos-rebuild switch --flake github:txtsamu/home-nixos#home --refresh'`
-2. Reclaim dead host files, stale GC roots, and regenerable caches:
+3. Reclaim dead host files, stale GC roots, and regenerable caches:
 
 ```bash
 ssh moo@home 'sudo bash -se' <<'EOF'
@@ -533,7 +552,7 @@ EOF
 
 - **`hosts/home/storage.nix`**:
   - Move `boot.supportedFilesystems = [ "nfs" ];` and `services.rpcbind.enable = true;` out of `k3s.nix` into `storage.nix` (so removing `k3s.nix` in Phase 7 never breaks NFS!).
-  - Move `/mnt/photos` from `tiktok-bot.nix` into `storage.nix`, and add `/mnt/immich-upload`, `/mnt/nextcloud`, and `/mnt/homelab-backups` (new TrueNAS NFS dataset for `restic`, or use SFTP to `192.168.50.10`):
+  - Move `/mnt/photos` from `tiktok-bot.nix` into `storage.nix`, and add `/mnt/immich-upload` and `/mnt/nextcloud`:
     ```nix
     fileSystems = let
       nfsOpts = [ "_netdev" "nofail" "x-systemd.automount" "x-systemd.idle-timeout=0" ];
@@ -543,11 +562,13 @@ EOF
       "/mnt/nextcloud" = { device = "192.168.50.10:/mnt/data/nextcloud"; fsType = "nfs4"; options = nfsOpts; };
     };
     ```
-- **`hosts/home/backups.nix`** (delivers **zero-data-loss** goal natively):
+- **`hosts/home/backups.nix`** (delivers **zero-data-loss** goal natively; **SFTP recommended over NFS**):
+  - **Why SFTP (`sftp:moo@192.168.50.10:/mnt/data/backups/home-restic`) over a permanent NFS mount:** (1) backup repo is NOT permanently mounted read-write on `home` (protects against local `rm -rf` or compromised service wiping backups); (2) zero boot/automount fragility or NFS export upkeep; (3) easily saturates 1GbE on `home`'s 8 vCPUs; (4) pairing with a dedicated TrueNAS ZFS dataset (`data/backups/home-restic`) + scheduled TrueNAS ZFS snapshots gives immutable rollback protection even against accidental `restic forget --prune`.
+  - Create dataset on TrueNAS once: `ssh moo@nas 'sudo zfs create -p data/backups/home-restic && sudo chown moo:moo /mnt/data/backups/home-restic'` and configure a dedicated SSH key in agenix (`restic-ssh-key.age`).
   - `services.postgresqlBackup`: `enable = true; backupAll = false; databases = [ "forgejo" "nextcloud" ]; location = "/var/backups/postgresql"; startAt = "*-*-* 02:30:00";`
   - `services.mysqlBackup`: `enable = true; singleTransaction = true; databases = [ "bookstack" "passbolt" ]; location = "/var/backups/mysql"; startAt = "*-*-* 02:45:00";`
   - `systemd.services.sqlite-backup` + timer (`02:50:00`): runs `sqlite3 <db> ".backup '/var/backups/sqlite/<app>.db'"` cleanly for `uptime-kuma`, `memos`, `gowa` (never raw-copies live WAL SQLite files).
-  - `services.restic.backups.nas`: runs at `03:15:00` (after all DB dumps finish!), backs up `/var/backups`, `/var/lib/{forgejo,nextcloud,bookstack,couchdb,uptime-kuma,memos,memogram,passbolt,gowa,hoodik,victoriametrics,technitium-dns-server}`, `/opt/tiktok-bot`, `/root/.hermes` to TrueNAS (`sftp:moo@192.168.50.10:/mnt/data/backups/home-restic` or dedicated NFS mount), with `passwordFile = config.age.secrets.restic-password.path`, `initialize = true`, `pruneOpts = [ "--keep-daily 14" "--keep-weekly 8" "--keep-monthly 6" ]`, `checkOpts = [ "--read-data-subset=5%" ]`.
+  - `services.restic.backups.nas`: runs at `03:15:00` (after all DB dumps finish!), backs up `/var/backups`, `/var/lib/{forgejo,nextcloud,bookstack,couchdb,uptime-kuma,memos,memogram,passbolt,gowa,hoodik,victoriametrics,technitium-dns-server}`, `/opt/tiktok-bot`, `/root/.hermes` to `sftp:moo@192.168.50.10:/mnt/data/backups/home-restic`, with `passwordFile = config.age.secrets.restic-password.path`, `extraOptions = [ "sftp.command='ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i ${config.age.secrets.restic-ssh-key.path} moo@192.168.50.10 -s sftp'" ]`, `initialize = true`, `pruneOpts = [ "--keep-daily 14" "--keep-weekly 8" "--keep-monthly 6" ]`, `checkOpts = [ "--read-data-subset=5%" ]`.
 
 ##### Task `W3-B`: Flake inputs (`quadlet-nix`, `copyparty`) + `hosts/home/databases.nix`
 
@@ -647,7 +668,7 @@ ssh moo@home 'sudo nixos-rebuild switch --flake github:txtsamu/home-nixos#home -
    # Verify ownership of /var/lib/{uptime-kuma,memos,memogram,couchdb} matches NixOS service users, restart if needed
    ssh moo@home 'sudo nixos-rebuild switch --flake github:txtsamu/home-nixos#home --refresh'
    ```
-   *(For CouchDB, copy `/opt/couchdb/data` out of its iSCSI PVC before scaling down or via a short-lived read-only helper pod before `nixos-rebuild test`, and update any Obsidian LiveSync / Cloudflare Tunnel target from `192.168.50.243:5984` to `https://couchdb.lan` / `127.0.0.1:5984`.)*
+   *(For CouchDB, copy `/opt/couchdb/data` out of its iSCSI PVC before scaling down or via a short-lived read-only helper pod before `nixos-rebuild test`. Update Cloudflare Tunnel `83033670` origins for Wave 4A: `up.ssamu.id -> 127.0.0.1:3001`, `copy.ssamu.id -> 127.0.0.1:3923`, `note.ssamu.id -> 127.0.0.1:5230`, `obsidian.ssamu.id -> 127.0.0.1:5984`.)*
 
 3. **Parallel Verification (Wave 4A — 3 read-only subagents):**
    - **Agent V4A-1 (HTTP/TLS):** `curl -skI https://{cka,uptime,copyparty,note,couchdb}.lan/` all 200/302; `curl -fsS http://127.0.0.1:5984/_up` returns `{"status":"ok"}`.
@@ -657,7 +678,7 @@ ssh moo@home 'sudo nixos-rebuild switch --flake github:txtsamu/home-nixos#home -
 #### Wave 4B: `bookstack`, `passbolt`, `gowa`, `hoodik`, `cekping-agent` (+ retire `route-manager`)
 
 1. **Parallel Authoring (5 git worktrees):**
-   - `hosts/home/apps/bookstack.nix`: `services.bookstack` with `services.mysql` DB `bookstack`, `hostname = "bookstack.lan"`, Nginx vhost bound strictly to `127.0.0.1:8082`, `settings.APP_URL = "https://bookstack.lan"`, `APP_KEY_FILE` & `DB_PASSWORD_FILE` from agenix.
+   - `hosts/home/apps/bookstack.nix`: `services.bookstack` with `services.mysql` DB `bookstack`, `hostname = "bookstack.lan"`, Nginx vhost bound strictly to `127.0.0.1:8082` with `serverAliases = [ "book.ssamu.id" ]`, `APP_KEY_FILE` & `DB_PASSWORD_FILE` from agenix (preserve live `APP_URL` value from k8s secret/env!).
    - `hosts/home/apps/passbolt.nix`: `quadlet-nix` container pinned to `passbolt/passbolt:5.17.0-1-ce@sha256:...` bound to `127.0.0.1:8084`, talking to host MariaDB `11.8` (`services.mysql` DB `passbolt`) or dedicated Quadlet MariaDB container, bind-mounting `/var/lib/passbolt/{gpg,jwt}`.
    - `hosts/home/apps/gowa.nix`: `quadlet-nix` container pinned to `go-whatsapp-web-multidevice:v9.8.0@sha256:...` on `127.0.0.1:3002`, bind-mounting `/var/lib/gowa/{data,statics}`.
    - `hosts/home/apps/hoodik.nix`: `quadlet-nix` container pinned to `hudik/hoodik:v2.6.1@sha256:...` on `127.0.0.1:5443`, bind-mounting `/var/lib/hoodik`.
@@ -669,7 +690,7 @@ ssh moo@home 'sudo nixos-rebuild switch --flake github:txtsamu/home-nixos#home -
    - Copy files from paused PVCs (via single read-only helper pod or temporary iSCSI mount) into `/var/lib/{bookstack,passbolt,gowa,hoodik}`.
    - Restore `bookstack.mariadb.sql.gz` and `passbolt.mariadb.sql.gz` into host MariaDB (`zcat ... | sudo mariadb bookstack`).
    - Deploy via `nixos-rebuild test` -> verify -> `nixos-rebuild switch`.
-   - **Update external callers found in `W1-B`:** update `/root/.hermes/scripts/gowa_chat_digest.sh` and `gowa_archive.sh` from `192.168.50.240:3000` -> `http://127.0.0.1:3002` (or `https://gowa.lan`), and update Cloudflare Tunnel `*.ssamu.id` origins for Passbolt/Hoodik/BookStack if any.
+   - **Update external callers & Cloudflare Tunnel `83033670`:** update `/root/.hermes/scripts/gowa_chat_digest.sh` and `gowa_archive.sh` from `192.168.50.240:3000` -> `http://127.0.0.1:3002`, and update tunnel `83033670` origins: `book.ssamu.id -> 127.0.0.1:8082`, `vault.ssamu.id -> 127.0.0.1:8084`, `cloud.ssamu.id -> 127.0.0.1:5443`.
 
 3. **Parallel Verification (Wave 4B — 3 read-only subagents):**
    - **Agent V4B-1:** `curl -skI https://{bookstack,gowa,passbolt,hoodik}.lan/`; Passbolt `curl -fsS http://127.0.0.1:8084/healthcheck.json` all green.
@@ -701,7 +722,7 @@ Author all 4 modules in **parallel git worktrees** first (`hosts/home/apps/{forg
 - **Nextcloud:**
   - Use `services.nextcloud.package = pkgs.nextcloud34;` (exact major match; bump to `nextcloud35` later as its own change!).
   - Point `datadir = "/mnt/nextcloud";`, `home = "/var/lib/nextcloud";`, `database.createLocally = false;` (or pre-create DB/user cleanly and restore dump BEFORE starting `nextcloud-setup.service`!), `configureRedis = true;`, `config.trustedProxies = [ "127.0.0.1" "::1" ];`.
-  - Bind `services.nginx.virtualHosts."nextcloud.lan".listen = [ { addr = "127.0.0.1"; port = 8081; } ];` and repoint Caddy `nextcloud.lan -> 127.0.0.1:8081`.
+  - Bind `services.nginx.virtualHosts."nextcloud.lan" = { listen = [ { addr = "127.0.0.1"; port = 8081; } ]; serverAliases = [ "nc.ssamu.id" ]; };`, include both `nextcloud.lan` and `nc.ssamu.id` in `trusted_domains`, repoint Caddy `nextcloud.lan -> 127.0.0.1:8081`, and update tunnel `83033670` `nc.ssamu.id -> http://127.0.0.1:8081`.
   - **CRITICAL:** Preserve `passwordsalt`, `secret`, and `instanceid` from live `config/config.php`! Do NOT let `maintenance:install` wipe or overwrite `config.php`.
   - Scale k3s `nextcloud` to `0`, take fresh `pg_dump -Fc`, restore into host PG `nextcloud` DB, copy app/config metadata (894M `nextcloud-app-data`) preserving ownership (`nextcloud:nextcloud`), run `nixos-rebuild test` -> `switch`, then run `sudo nextcloud-occ upgrade` if prompted and `sudo nextcloud-occ status`.
   - **Verify:** `sudo nextcloud-occ status` (`installed: true`, `maintenance: false`); WebDAV upload/delete test; check `https://nextcloud.lan` + `*.ssamu.id` if exposed.
@@ -714,7 +735,7 @@ Author all 4 modules in **parallel git worktrees** first (`hosts/home/apps/{forg
   2. Copy `/var/lib/postgresql/data/19` (5.2G) from `immich-db-data-v2` into `/var/lib/immich-pg19/19` (or mount `immich-db-data-v2` read-only via a 1-shot copy pod / host iSCSI copy — keeping `immich-db-data-v2` untouched as instant rollback!). Verify `cat /var/lib/immich-pg19/19/PG_VERSION` = `19`.
   3. Deploy `hosts/home/apps/immich.nix` (`immich.network`, `immich-postgres.container` pinned `ghcr.io/immich-app/postgres:19-vectorchord1.5.0@sha256:...` with `ShmSize=128m` + `127.0.0.1:5433:5432`, `immich-valkey.container` pinned `valkey/valkey:9.1.2@sha256:...`, `immich-server.container` pinned `ghcr.io/immich-app/immich-server:v4.0.0@sha256:...` with `/mnt/immich-upload:/usr/src/app/upload`, `/mnt/photos:/mnt/photos`, `RequiresMountsFor=/mnt/immich-upload /mnt/photos`, `127.0.0.1:2283:2283`, `IMMICH_CONFIG_MACHINE_LEARNING_ENABLED=false`).
   4. Update `/root/.hermes/scripts/immich_trash_cleanup.py` so it connects to `127.0.0.1:5433` (instead of `kubectl -n homelab exec deploy/immich -c postgres -- psql`) and `http://127.0.0.1:2283` (instead of `192.168.50.251:2283`).
-  5. Repoint `immich.lan -> 127.0.0.1:2283`, run `nixos-rebuild test` -> `switch`.
+  5. Repoint `immich.lan -> 127.0.0.1:2283`, update tunnel `83033670` `photos.ssamu.id -> http://127.0.0.1:2283`, run `nixos-rebuild test` -> `switch`.
 
 #### Parallel Verification (Wave 5 — 3 read-only subagents)
 
@@ -918,12 +939,12 @@ EOF
 
 ---
 
-## Remaining decision gates (confirm before Phase 2/4)
+## Confirmed decisions (2026-12-24)
 
-1. **Retire `deepseek-harness`?** (Zero traffic since Nov 29; retiring saves 1.5G and 1 workload.)
-2. **Confirm `*.ssamu.id` Cloudflare Tunnel host & ingress map** during `W1-B` (which LAN host runs the `*.ssamu.id` `cloudflared` tunnel, and whether any `*.ssamu.id` rules currently point to `192.168.50.239`–`.251`).
-3. **TrueNAS `restic` target path:** prefer SFTP (`sftp:moo@192.168.50.10:/mnt/data/backups/home-restic`) or a dedicated NFS dataset `/mnt/data/backups/home-restic`?
-4. **Confirm `/root/age-recovery-key.txt` handling** (move off-host vs rekey).
+1. **`deepseek-harness`: RETIRE in Phase 2** (delete k3s deploy/svc and Cloudflare Tunnel rule `ai.ssamu.id`; reclaims 1.5G `dsh-state` + VIP `.245`).
+2. **`*.ssamu.id` Cloudflare Tunnel topology: VERIFIED via SSH across all 9 hosts + Cloudflare API** — all 10 live app hostnames (`note`, `git`, `book`, `up`, `photos`, `cloud`, `copy`, `obsidian`, `vault`, `nc`) plus 2 dead ones (`ai`, `mihon`) run on **`home`'s own local `cloudflared` (`83033670`)**, so binding migrated apps to `127.0.0.1:<port>` serves both Caddy `.lan` and `*.ssamu.id` cleanly. The 5-node `armbian` HA tunnel (`px1`, `arm1`–`arm4`) only handles `ssh`/`arm1`/`winx` and has zero k3s workloads.
+3. **`restic` backup target: SFTP (`sftp:moo@192.168.50.10:/mnt/data/backups/home-restic`)** into a dedicated TrueNAS ZFS dataset with scheduled ZFS snapshots (recommended over permanent RW NFS mount for blast-radius/ransomware isolation and zero boot/automount fragility).
+4. **`/root/age-recovery-key.txt`: MOVE to `moo@fedora`** (`/home/moo/.config/agenix/home-recovery-key.txt`, mode `0600`) and `shred -u` on `home` in Phase 2.
 
 ## Related
 

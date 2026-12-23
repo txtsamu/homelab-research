@@ -1,359 +1,974 @@
 ---
 type: how-to
-tags: [k3s, kubernetes, nixos, home, migration, plan, cleanup, nixos-26.11, agenix, caddy, storage, iscsi, nfs, caddy-logs]
+tags: [k3s, kubernetes, nixos, home, migration, plan, cleanup, nixos-26.11, agenix, caddy, storage, iscsi, nfs, caddy-logs, quadlet-nix, restic, backups, parallel-subagents]
 created: 2026-12-24
 last_verified: 2026-12-24
 status: current
 ---
 
-# Migrate `home` k3s workloads to NixOS-native services (plan + cleanup audit)
+# Migrate `home` k3s workloads to NixOS-native services (parallelized plan + audit)
 
-Plan and audit only. **Nothing was changed** on `home` or in the repo on 2026-12-24; all work was read-only SSH recon plus online verification. This note stands alone: it records the live state, the per-app target, the concrete migration order, the cleanup candidates, and the NixOS update status.
+Plan and audit only. **Nothing was changed** on `home` or in `home-nixos` on 2026-12-24; all host recon was read-only SSH plus online/repo verification. Reviewed and hardened on 2026-12-24 against live `home-nixos` modules, local project repos (`vm-bot`, `route-manager`), prior homelab docs (`warp-vm-nixos-migration-retrospective.md`, `openobserve-removal-and-usage-comparison-2026-12-09.md`, `home-vm-reboot-hangs-k3s-killall-self-stop-2026-11-28.md`, `immich-v4-upgrade-plan-2026-12-18.md`), and NixOS 26.11 module/packaging docs so every phase can be executed safely by parallel subagents with zero data loss and maximum reproducibility.
 
-Baseline: `home` runs a single-node k3s `v1.35.10+k3s1` (105 days old) on NixOS `26.05.20261129.9aa1957` (generation 81, flake rev `c5147a967d8948564b153f4cd70085bad0899fcd`), from repo `https://github.com/txtsamu/home-nixos` (local clone at `/tmp/opencode/home-nixos` during the session). 44 pods / 56 containers across 33 active `homelab` workloads plus platform namespaces. 8 CPU cores, ~15.5 GiB usable RAM, 8 GiB swapfile, 98G root disk at 75% used (24G free), kernel `6.18.60`.
+Baseline: `home` runs single-node k3s `v1.35.10+k3s1` (105 days old) on NixOS `26.05.20261129.9aa1957` (generation 81, flake rev `c5147a967d8948564b153f4cd70085bad0899fcd`), from repo `https://github.com/txtsamu/home-nixos`. 44 pods / 56 containers across 33 active `homelab` workloads plus platform namespaces. 8 CPU cores, ~15.5 GiB usable RAM, 8 GiB swapfile, 98G root disk at 75% used (24G free), kernel `6.18.60`.
 
 ## Time estimate
 
-Every figure below is an **estimate**; no migration step has been timed because no migration step was run. Sizes come from measured recon (NFS dataset usage, iSCSI usage, local-path usage, database dump sizes).
+Every duration below is an **estimate** (no migration step has been executed yet); storage volumes are **measured** from recon.
 
-- **Total hands-on effort:** roughly 12-24 hours spread across several evenings, plus one NixOS upgrade window (1-2 hours estimated) and one final k3s teardown window (1-2 hours estimated).
-- **Phase 0, NixOS 26.11 upgrade:** 1-2 hours estimated (flake input bump, rebuild, service checks, rollback if needed). Do this before 2026-12-31.
-- **Phase 1, freeze/export/backup:** 1.5-3 hours estimated. PostgreSQL/MariaDB/SQLite logical dumps plus file copies; largest single item is Immich DB (~5.2 GiB used on `immich-db-data-v2`, manual dumps already ~2.3 GiB).
-- **Phase 2, dead-app removal and low-risk cleanup:** 30-60 minutes estimated. Metadata only, no data copies.
-- **Phase 3, host plumbing (Caddy vhosts, NFS/iSCSI mounts, agenix secrets):** 1-2 hours estimated, plus one rebuild.
-- **Phase 4, simple apps (uptime-kuma, cka-visual, copyparty, memos, couchdb, hoodik, gowa, bookstack, passbolt):** 2-4 hours estimated total, ~10-20 minutes each for the native-module ones.
-- **Phase 5, database-coupled apps (forgejo, nextcloud, immich, perses):** 4-8 hours estimated total. Data copy volumes are modest on the root disk (NFS data stays on the NAS), except iSCSI LUN reads of a few GiB.
-- **Phase 6, observability (vmsingle, vmagent, vmalert, alertmanager, exporters):** 2-4 hours estimated. Scrape config rewrite away from Kubernetes service discovery is the fiddly part. `vmsingle` currently holds ~3.1 GiB on local-path.
-- **Phase 7, k3s teardown:** 1-2 hours estimated. Most of `/var/lib/rancher/k3s` (24 G, includes 18 G containerd images) can be reclaimed after verifying nothing is left, but expect the real reclaim to be several G, not 24 G, because 5 G of local-path data must be preserved first.
+| Phase | Sequential baseline (original plan) | Parallelized + wave-batched (this plan) | What saves time |
+|---|---|---|---|
+| **Phase 0:** Fix reboot deadlock + NixOS 26.11 upgrade | 1–2 hours | **45–90 min** | Pre-eval/build via CI or `dry-build` before reboot window |
+| **Phase 1:** Audit, `Retain` guard, parallel exports/dumps, ZFS snapshots | 1.5–3 hours | **30–60 min** | 4 parallel read-only/dump subagents; serial ZFS snapshot barrier |
+| **Phase 2:** Dead workloads, OpenObserve/otelcol removal, cache/GC reclaim | 30–60 min | **20–30 min** | Confirmed OpenObserve decommissioned Dec 9; single cleanup wave |
+| **Phase 3:** Host plumbing (`storage.nix`, `backups.nix`, `quadlet-nix`, `copyparty` flake, shared DBs, `proxy.nix`, agenix) | 1–2 hours | **1–1.5 hours** | Parallel module drafting + secret prep; single `nixos-rebuild test` -> `switch` |
+| **Phase 4:** Simple apps (Wave 4A native/static + Wave 4B Quadlet/PHP, 12 apps incl. `vm-bot`) | 2–4 hours | **1.5–2.5 hours** | Parallel module authoring in git worktrees; **2 wave rebuilds** instead of 12; parallel verification |
+| **Phase 5:** DB-coupled apps (Wave 5A Forgejo + Perses, 5B Nextcloud, 5C Immich v4 Quadlet) | 4–8 hours | **2–3.5 hours** | Immich v4 via `quadlet-nix` (avoids PG19 collision & nixpkgs lag); Perses file DB; Nextcloud on localhost Nginx behind Caddy |
+| **Phase 6:** Observability (VM stack + native node/blackbox/snmp/pve exporters) | 2–4 hours | **1–1.5 hours** | Native exporter modules verified; 1 multi-module `pve` exporter for `px1`+`px2`; parallel scrape/alert verification |
+| **Phase 7:** Final sweep + k3s teardown + reboot verify | 1–2 hours | **45–60 min** | Pre-audited external refs + clean `/var/lib/<app>` state (zero CSI LUNs left) |
+| **Total wall-clock** | **14–28 hours** | **~8–12 hours** | **~45–55% faster**, strictly safer and more reproducible |
+
+## Critical review findings fixed in this plan
+
+The initial draft had eight real failure modes that would have caused outages, port collisions, or data loss if run as written:
+
+1. **Memos `26.11.0` CalVer downgrade trap (DATA LOSS):** Live Memos runs `26.11.0` (CalVer). Upstream forbids downgrading a `26.11` SQLite DB to SemVer `0.25.3` / `0.31.0` (which `nixos-26.05` ships). After Phase 0, check `nixos-26.11`'s `memos` version; if `< 26.11.0`, run Memos via `quadlet-nix` pinned to `docker.io/neosmemo/memos:26.11.0@sha256:...` (or `pkgs.unstable.memos` if `>= 26.11.0`).
+2. **Forgejo `16.0.7` downgrade trap + missing SSH port `:2223`:** `forgejo-lts` (`15.0.14`) is an unsupported downgrade from live `16.0.7`. Must migrate forward to `pkgs.forgejo` (`17.0.x`) after verified `pg_dump`. Also open and configure Forgejo SSH on `:2223` (used by live `forgejo-app` Service `192.168.50.249:2223`).
+3. **NixOS singleton DB collisions (`services.postgresql` & `services.mysql`):**
+   - NixOS runs **one** `services.postgresql` cluster per host. Live runs PG 16 (Forgejo, Nextcloud) AND PG 19 + `vchord 1.5.0` (Immich). Enabling `services.immich` alongside Forgejo/Nextcloud collides on the singleton PG cluster. **Fix:** Pin host `services.postgresql.package = pkgs.postgresql_16` (or `postgresql_18` via logical dump/restore) for **Forgejo + Nextcloud**, and run **Immich v4 + `postgres:19-vectorchord1.5.0` + `valkey:9.1.2`** in an isolated `quadlet-nix` Podman network with pinned digests.
+   - NixOS runs **one** `services.mysql` (MariaDB `11.8`). BookStack (`11.8.9`) matches directly; Passbolt (`10.11`) officially supports MariaDB `>= 10.6` including `11.8` via logical `mysqldump` restore; **Perses** (only 8 dashboards / 1.6 MiB schema) moves to **file DB** (declarative JSON/YAML in git) so it needs zero DB server at all.
+4. **Caddy vs Nginx port 80/443 collision + 3-way port `8080` collision:** Original plan mapped BookStack, Nextcloud, and Perses all to `127.0.0.1:8080`, and missed that `services.nextcloud` enables `services.nginx` on `:80/:443` (colliding with Caddy). **Fix:** Explicit **Port Registry** below; keep `services.nginx` bound strictly to `127.0.0.1:8081` (Nextcloud) and `127.0.0.1:8082` (BookStack) behind Caddy so we keep NixOS's maintained Nextcloud/BookStack Nginx rules without port conflicts or manual Caddy rewrite drift.
+5. **Phase 0 reboot deadlock (`k3s-shutdown-cleanup`):** Major NixOS upgrades (`26.05 -> 26.11`) should use `nixos-rebuild boot` + reboot (not live `switch`). However, `hosts/home/k3s.nix` still has the unfixed `k3s-shutdown-cleanup` self-stop deadlock (`k3s-killall.sh` globs `/etc/systemd/system/k3s*.service`, hanging shutdown for 240s; see `home-vm-reboot-hangs-k3s-killall-self-stop-2026-11-28.md`). **Fix:** Rename the unit to `kube-shutdown-cleanup` in Phase 0 BEFORE rebooting.
+6. **Hidden external references outside the flake (Retrospective §1):**
+   - `forgejo`, `couchdb`, `hoodik`, and `passbolt` have **no** `.lan` Caddy vhost in `proxy.nix` — they are reached via MetalLB VIPs (`192.168.50.239`–`.251`) and/or Cloudflare Tunnel `*.ssamu.id` ingress rules (`git.ssamu.id`, etc.) managed outside `tunnel.nix`.
+   - `/root/.hermes/scripts/` (`immich_trash_cleanup.py`, `gowa_chat_digest.sh`, `gowa_archive.sh`, etc.) and `/root/.hermes/config.yaml` call `kubectl` and/or MetalLB VIPs.
+   - `vm-bot` hardcodes `KUMA_METRICS_URL=http://uptime-kuma.homelab.svc.cluster.local:3001/metrics` and `KUMA_UI_URL=http://192.168.50.247:3001`.
+   - Uptime Kuma monitors may probe MetalLB VIPs or ClusterIPs.
+   - **Fix:** Mandatory Phase 1 Cross-Reference Audit before any cutover, updating every caller as each wave cuts over.
+7. **Missing workloads & resolved open questions:**
+   - **`vm-bot`** was missing from Phases 4–7. Its source exists locally at `/home/moo/code/projects/vm-bot` (Node.js/TypeScript; build with `pkgs.buildNpmPackage`).
+   - **`route-manager`** source exists locally at `/home/moo/code/projects/route-manager` (retire after static vhosts land in `proxy.nix`).
+   - **`memogram`** is upstream `github.com/usememos/telegram-integration` (`pkgs.memogram` or pinned release binary / `quadlet-nix`).
+   - **Telegram single-consumer lock (`409 Conflict`):** Both `vm-bot` and `memogram` MUST have their k3s Deployment scaled to `0` (`kubectl wait --for=delete`) BEFORE starting the native systemd unit.
+   - **OpenObserve (`192.168.50.230:5080`)** was already deliberately removed on 2026-12-09 (`openobserve-removal-and-usage-comparison-2026-12-09.md`). Removing `observability.nix` (`otelcol-o2.service`) and `vmalert`'s stale OpenObserve remote-write in Phase 2 immediately stops ~217k error lines/day.
+   - **All 3 Prometheus exporters verified native in NixOS 26.11:** `services.prometheus.exporters.{blackbox,snmp,pve}` exist; **one** `pve` exporter serves both `px1` and `px2` via multi-module `pve.yml`.
+   - **Copyparty has an official NixOS flake module** (`github:9001/copyparty`, `copyparty.nixosModules.default`).
+8. **Data-loss guards & zero-backup gap:**
+   - 9 of 22 iSCSI PVs (`truenas-iscsi`) have `reclaimPolicy: Delete` — deleting a PVC destroys the TrueNAS zvol immediately! **Patch ALL 22 PVs to `Retain` in Phase 1** before touching any workload.
+   - Add declarative **`hosts/home/backups.nix`** (`services.postgresqlBackup`, `services.mysqlBackup`, SQLite `.backup` timer, `services.restic.backups` to TrueNAS + `vmalert` failure alert) so the migrated homelab has real automated backups for the first time.
+   - Move small/medium app state (~16.1 GiB total across all 22 iSCSI + 5 local-path PVs, or ~14.6 GiB without `deepseek-harness`) cleanly into standard NixOS `/var/lib/<service>` directories (backed up to TrueNAS by `restic`) instead of writing 20 fragile `iscsi-login-*.service` units for old `csi-home-*` LUNs. Keep big media on zero-copy TrueNAS NFS (`/mnt/photos`, `/mnt/immich-upload`, `/mnt/nextcloud`) and keep the old `Retain` TrueNAS zvols untouched for 14–30 days as a cold rollback net.
+
+## Speedup & reproducibility levers (verified online)
+
+1. **Wave-batched rebuilds + parallel git worktrees:** Parallel subagents author independent `hosts/home/apps/<app>.nix` modules simultaneously in separate git worktrees (zero merge conflicts), then a single coordinator merges the wave's imports into `configuration.nix` / `proxy.nix` / `secrets.nix` and runs **one `nixos-rebuild test`** -> parallel verification -> **`nixos-rebuild switch`**. Cuts ~25 rebuild cycles down to **6–7**.
+2. **`nixos-rebuild test` before `switch` (auto-rollback safety):** `test` activates without modifying systemd-boot entries; if a firewall/network/mount change breaks SSH, a Proxmox VM reboot automatically reverts to the last working generation. Use `nixos-rebuild boot` + reboot for Phase 0's major release jump (`26.05 -> 26.11`).
+3. **Offline pre-build / CI closure caching:** Run `nix flake check` and `nixos-rebuild dry-build --flake .#home` (or build on the workstation with `--build-host` / push to GitHub CI) *before* starting a live cutover window so the live switch only activates already-built store paths (seconds instead of minutes). Use `nh os test` / `nix-output-monitor` (`nom`) if installed for faster feedback.
+4. **`quadlet-nix` (`github:SEIAROTg/quadlet-nix`) over `virtualisation.oci-containers`:** Maps containers, networks, and volumes natively to Podman Quadlet systemd units (`.container`, `.network`, `.volume`) with proper `After=`/`Requires=` ordering (critical for Immich `postgres` -> `immich-server`) and no imperative `podman network create` hacks. Always pin images by immutable `@sha256:` digest.
+5. **Upstream `copyparty` flake (`github:9001/copyparty`):** Gives a full declarative `services.copyparty` module instead of hand-rolled systemd units.
+6. **Declarative backup pipeline (`backups.nix`):** `services.postgresqlBackup` + `services.mysqlBackup` (`singleTransaction = true`) + SQLite `.backup` oneshot -> `services.restic.backups` to TrueNAS (NFS or SFTP) with `pruneOpts` and periodic `restic check`, plus scheduled TrueNAS ZFS snapshots.
+7. **Caddy native log rotation:** Add `log { output file /var/log/caddy/access-<site>.log { roll_size 10MB; roll_keep 5; roll_keep_days 14 } }` inside `proxy.nix` so `/var/log/caddy/` never grows unbounded again.
 
 ## NixOS update status (checked online 2026-12-24)
 
 | Item | Value |
 |---|---|
 | Host running | `26.05.20261129.9aa1957` (flake nixpkgs rev `9aa1957a9779`, 2026-11-29) |
-| Latest `nixos-26.05` channel | rev `d2459b10f99a`, 2026-12-21 |
-| Latest `nixos-26.11` channel | rev `1fbe61b5b277`, 2026-12-20 |
-| NixOS 26.11 "Zokor" release | 2026-12-03; supported until 2027-06-30 |
-| NixOS 26.05 "Yarara" EOL | **after 2026-12-31** (7 days away from 2026-12-24) |
-| Repo `flake.nix` input | `github:NixOS/nixpkgs/nixos-26.05` |
-| Open PR #29 | automated `update-flake-lock` bumped nixpkgs to `9412c284` (2026-12-20) and disko; CI `action_required`, unmerged |
+| Latest `nixos-26.05` channel | rev `d2459b10f99a`, 2026-12-21 (**EOL after 2026-12-31**) |
+| Latest `nixos-26.11` channel | rev `1fbe61b5b277`, 2026-12-20 ("Zokor", supported until **2027-06-30**) |
+| Key 26.11 changes affecting `home` | Nix 2.35; PG default moves to 18 for `stateVersion >= 26.11` (keep `system.stateVersion = "26.05"` and pin `services.postgresql.package` explicitly); OpenSSH adds hybrid ML-DSA-44/Ed25519 host key; firewall `rpFilter` defaults to `loose`; `nextcloud34`/`nextcloud35` available; PHP-FPM sandboxing tightened; `nixos-rebuild boot` + reboot recommended over live `switch` |
+| Repo `flake.nix` inputs | `nixpkgs` (`nixos-26.05` -> bump to `nixos-26.11`), `disko`, `agenix`; add `quadlet-nix`, `copyparty` (and optionally `nixpkgs-unstable` with `follows` kept clean) in Phase 3 |
 
-The host is three weeks behind the current 26.05 channel, and 26.05 stops receiving security updates on 2026-12-31. Upgrade to 26.11 as its own change (change the flake input branch, run `nix flake check`, rebuild, test services, keep the previous generation for rollback). Do not bundle it with the migration. Review 26.11 backward-incompatibilities against the host's modules (k3s, agenix, disko, caddy, postgresql, technitium) first.
+## Master parallel subagent execution architecture
 
-## Current state (verified read-only)
+```mermaid
+flowchart TD
+    subgraph P0["Phase 0: Prep & NixOS 26.11 (Serial Gate)"]
+        P0A["Fix k3s-shutdown-cleanup -> kube-shutdown-cleanup"]
+        P0B["Bump flake to nixos-26.11 + nix flake check + dry-build"]
+        P0C["nixos-rebuild boot + reboot + verify gen"]
+        P0A --> P0B --> P0C
+    end
 
-### Config repo and host conventions
+    subgraph P1A["Wave 1A: Parallel Audit, Guards & Exports (4 Agents)"]
+        A1["Agent 1A: Patch all 22 PVs Retain + k3s/Helm YAML export"]
+        A2["Agent 1B: External ref audit (Hermes, Cloudflare, DNS, Kuma)"]
+        A3["Agent 1C: Parallel DB dumps (PG + MariaDB + SQLite)"]
+        A4["Agent 1D: Inspect 26.11 pkg versions + capture image digests"]
+    end
 
-- `flake.nix` pins `nixpkgs` (`nixos-26.05`), `disko`, and `agenix`; defines `nixosConfigurations.home`; `checks.formatting` runs `nixfmt --check`.
-- Deploy path: `nixos-rebuild switch --flake github:txtsamu/home-nixos#home --refresh`. CI builds the toplevel and runs `nix flake check`.
-- `hosts/home/configuration.nix` imports `secrets.nix`, `dns.nix`, `proxy.nix`, `tunnel.nix`, `evomem.nix`, `mcp.nix`, `camofox.nix`, `headroom.nix`, `tiktok-bot.nix`, `k3s.nix`, `provision.nix`, `logging.nix`, `observability.nix`, `nouride.nix`. `./scheduled-jobs.nix` is **commented out** and dead.
-- **Critical gap:** the k3s layer is not in the flake. `k3s.nix` only enables `services.k3s` with extra flags. Workloads, Secrets, ConfigMaps, Services, Helm releases, MetalLB, cert-manager, and democratic-csi are imperative live cluster state. The repo cannot rebuild them. Export everything before teardown.
-- Patterns to reuse:
-  - `evomem.nix` lines 40-78: declarative iSCSI discovery/login oneshot + `fileSystems` entry with `_netdev,nofail,x-systemd.requires,x-systemd.after,x-systemd.device-timeout=30`.
-  - `tiktok-bot.nix` lines 38-47 and live `/etc/fstab`: `/mnt/photos` NFS4 mount with `_netdev,nofail,x-systemd.automount,x-systemd.idle-timeout=0`.
-  - `proxy.nix` lines 43-80: map-generated `services.caddy.virtualHosts`.
-  - `secrets/secrets.nix`: 4 age secrets (tunnel credentials, Technitium admin password, proxmox MCP config, camofox API key), two recipients; materialized under `/run/agenix`.
-  - `provision.nix`: out-of-store venvs/source checkouts; provisioning units are no-ops once paths exist, so a rebuild is not a restore.
-  - Hardening examples in `evomem.nix`, `headroom.nix`, `nouride.nix`, `observability.nix` (`MemoryMax`, `CPUQuota`, `NoNewPrivileges`, dynamic users).
+    B1{"Sync Gate 1: All DB Dumps Verified"}
+    P1B["Wave 1B (Serial): TrueNAS ZFS Snapshots AFTER DB Dumps"]
 
-### Workload inventory
+    subgraph P2["Wave 2: Dead Workloads, OpenObserve Removal & Disk Reclaim"]
+        A2A["Agent 2A: Delete dead k3s apps + stale DNS + cert-manager"]
+        A2B["Agent 2B: Remove observability.nix + scheduled-jobs.nix + GC/caches"]
+    end
 
-Active `homelab` workloads (33 pods): `alertmanager`, `blackbox-exporter`, `bookstack-app` + `bookstack-db`, `cekping-agent`, `cka-visual`, `copyparty`, `couchdb`, `deepseek-harness`, `forgejo-app` + `forgejo-db`, `gowa`, `hoodik`, `immich` (server + postgres + valkey), `kube-state-metrics`, `memogram`, `memos`, `nextcloud` (app + postgres + redis), `passbolt` + `passbolt-db`, `perses` + `perses-mariadb`, `pve-exporter`, `pve-exporter-px2`, `route-manager`, `snmp-exporter`, `uptime-kuma`, `vm-bot`, `vmagent-home`, `vmalert`, `vmsingle-victoria-metrics-single-server` (StatefulSet), plus DaemonSets `node-exporter` and `cgroup-exporter`.
+    subgraph P3["Wave 3: Host Plumbing (Parallel Authoring -> Single Rebuild)"]
+        A3A["Agent 3A: storage.nix (NFS) + backups.nix (PG/MySQL/Restic)"]
+        A3B["Agent 3B: flake inputs (quadlet-nix, copyparty) + shared PG/MariaDB"]
+        A3C["Agent 3C: proxy.nix (Caddy log rotation + static routes) + agenix secrets"]
+        G3["Coordinator: Merge -> nix flake check -> nixos-rebuild test -> switch"]
+        A3A --> G3
+        A3B --> G3
+        A3C --> G3
+    end
 
-Inactive deployments (`replicas: 0`, Services still present, PVCs missing): `crawl4ai`, `searxng`, `suwayomi`. `mihon.lan` still proxies to the dead suwayomi Service `10.43.206.59:4567`.
+    subgraph P4["Wave 4: Simple Apps (12 Apps in 2 Batched Waves)"]
+        W4A["Wave 4A Authoring (Parallel): cka-visual, uptime-kuma, vm-bot, copyparty, couchdb, memos+memogram"]
+        G4A["Coordinator: Stop bots -> Copy data -> nixos-rebuild test/switch -> Cutover Caddy"]
+        V4A["Wave 4A Verify (Parallel 3 Agents)"]
+        W4B["Wave 4B Authoring (Parallel): bookstack, passbolt, gowa, hoodik, cekping-agent, dsh decision"]
+        G4B["Coordinator: Copy/restore data -> nixos-rebuild test/switch -> Cutover Caddy/CF/Hermes"]
+        V4B["Wave 4B Verify (Parallel 3 Agents)"]
+        W4A --> G4A --> V4A --> W4B --> G4B --> V4B
+    end
 
-Platform: MetalLB `v0.15.2` (imperative; pool `192.168.50.224-251`, 13 VIPs allocated), cert-manager `v1.21.2` (Helm; zero Issuers/Certificates/Ingress, likely vestigial), democratic-csi `v1.9.5` (Helm; 22 iSCSI PVs, 21 active sessions), local-path-provisioner, metrics-server, CoreDNS, kubewall (Helm; 114 Caddy hits in 30 days, zero in last 7).
+    subgraph P5["Wave 5: DB-Coupled Apps (Parallel Authoring, Serial Cutovers)"]
+        W5A["Wave 5A: Forgejo (16->17 + SSH 2223) & Perses (file DB)"]
+        W5B["Wave 5B: Nextcloud (34/35 + Nginx :8081 + Redis)"]
+        W5C["Wave 5C: Immich v4 Quadlet Stack (PG19 + Valkey + NFS) + update trash cron"]
+        V5["Wave 5 Verify (Parallel: API, DB counts, write tests, backups, cron dry-runs)"]
+        W5A --> W5B --> W5C --> V5
+    end
 
-### Storage map
+    subgraph P6["Wave 6: Observability Stack (1 Wave Rebuild)"]
+        W6A["Parallel Authoring: victoriametrics, vmagent, vmalert, alertmanager, node/blackbox/snmp/pve exporters"]
+        G6["Coordinator: Copy 3.1G vmsingle -> nixos-rebuild test/switch -> Scale down k3s obs"]
+        V6["Wave 6 Verify (Parallel: 26 targets UP, Perses charts, Telegram test alert)"]
+        W6A --> G6 --> V6
+    end
 
-| Backing | Where | Apps / sizes |
-|---|---|---|
-| NFS PVs (static, `Retain`, RWX) | `192.168.50.10:/mnt/data/immich-upload` (82G/1.6T), `/mnt/data/nextcloud` (163G/1.7T), `/mnt/data/photos` (1.4T/2.9T) | immich, nextcloud, copyparty (photos) |
-| iSCSI PVs (22 total: 13 old `Retain` without storageClassName, 9 `truenas-iscsi` `Delete`; 21 mounted, ~11.3 GiB used) | TrueNAS `192.168.50.10:3260` via democratic-csi, datasets `data/k8s-warp-iscsi` / snapshots, prefix `csi-home-` | bookstack (app 7.2M, db 1.2G), copyparty config 76K, couchdb 2.0M, forgejo (data 1.3G, db 75M), immich (redis 138M, db-data-v2 5.2G; orphan `immich-db-data` 5Gi and `immich-model-cache` 3Gi unmounted), nextcloud (app 894M, db 456M, redis 72K), uptime-kuma 171M, dsh-workspace 44K, gowa (data 132M, statics 1.6G), hoodik 35M, memos 1.4M, passbolt (db 155M, gpg 36K, jwt 32K) |
-| local-path PVs (5, `Delete`, 4.8G total) | `/var/lib/rancher/k3s/storage` on root disk | perses-mariadb-data 163M, memogram-data 8K, dsh-state 1.5G, vmsingle volume 3.1G, kubewall-data 8K |
-| Host-side iSCSI | `evomem-kb` via its own login unit, independent of k3s | keep untouched |
+    subgraph P7["Wave 7: Final Audit & k3s Teardown (Serial Coordinator)"]
+        P7A["Zero-pod + zero-caller audit -> k3s-killall + iSCSI logout -> remove k3s.nix"]
+        P7B["nixos-rebuild boot + clean reboot test + verify all services & backups"]
+        P7A --> P7B
+    end
 
-Both `local-path` and `truenas-iscsi` are marked as default StorageClasses, which is unusual and worth fixing if k3s were kept. Two iSCSI PVs are retained but unmounted (`immich-db-data`, `immich-model-cache`).
+    P0C --> P1A
+    A1 --> B1
+    A2 --> B1
+    A3 --> B1
+    A4 --> B1
+    B1 --> P1B --> P2 --> P3 --> P4 --> P5 --> P6 --> P7
+```
 
-### Exposure, DNS, and routes
+### Hard rules for parallel subagents (DO NOT VIOLATE)
 
-- No Kubernetes Ingress exists. MetalLB VIPs `.239-.251`: cka-visual `.239`, gowa `.240`, bookstack `.241`, copyparty `.242`, couchdb `.243`, memos `.244`, deepseek-harness `.245`, passbolt `.246`, uptime-kuma `.247`, hoodik `.248`, forgejo `.249`, nextcloud `.250`, immich `.251`.
-- Host Caddy (NixOS `services.caddy`, `local_certs`) terminates `.lan` TLS on `192.168.50.200:80/443`. Static upstreams in `proxy.nix`: nextcloud `.250:80`, immich `.251:2283`, uptime `.247:3001`, bookstack `.241:80`, copyparty `.242:3923`, mihon `10.43.206.59:4567` (dead), perses `10.43.155.107:8080`, dns `127.0.0.1:5380`, route `10.43.200.80:80`, plus TLS-passthrough `nas .10`, `px1 .30:8006`, `px2 .50:8006`, `kwall 10.43.240.25:8443`.
-- `route-manager` (local image `localhost/route-manager:0.2.0`, hostPath `/var/lib/route-manager`) writes `/var/lib/route-manager/routes.caddy`, imported by `proxy.nix` via glob, and reloads Caddy through `caddy-routes-reload.path`. Current dynamic routes: `cka.lan -> .239:80`, `gowa.lan -> .240:3000`, `note.lan -> .244:5230`. It updates Technitium via API using `TECHNITIUM_TOKEN` and `API_TOKEN`.
-- Technitium zone `lan` (serial 56) has A records for the `.lan` names pointing to `.200` (or `.10` for `nas.lan`, `.40`/`.42` for DNS arms). No wildcard: unknown names return NXDOMAIN. Stale records with no live Caddy site: `bastion`, `grafana`, `jellyfin`, `openwebui`, `syncyomi`; `mihon` has a dead backend; `proxmox.lan` may be intentional. Public `*.ssamu.id` exposure is handled elsewhere (cloudflared config locally is only a 404 catch-all; public routing unverified).
+1. **One writer for host state & shared Nix files:** Only the **Coordinator** runs `nixos-rebuild`, `systemctl` mutations, `kubectl delete/scale`, or edits shared files (`flake.nix`, `hosts/home/configuration.nix`, `hosts/home/proxy.nix`, `hosts/home/secrets.nix`, `secrets/secrets.nix`). Parallel subagents author standalone files (`hosts/home/apps/<app>.nix`) in separate git worktrees or run read-only recon/verification/exports.
+2. **DB dumps ALWAYS finish BEFORE TrueNAS ZFS snapshots:** Never run `pg_dump`/`mysqldump` in parallel with `zfs snapshot` — snapshots must be taken *after* logical dumps complete so filesystem state is never older than DB state.
+3. **Patch ALL PVs to `Retain` before touching any Deployment/PVC:** 9 `truenas-iscsi` PVs default to `reclaimPolicy: Delete`. Never delete a PVC or tear down k3s until every PV is verified `Retain`.
+4. **Never overlap RWO iSCSI mounts or Telegram bot consumers:** Before mounting an iSCSI volume elsewhere or starting native `vm-bot` / `memogram`, scale the k3s Deployment to `0` and run `kubectl -n homelab wait --for=delete pod -l app=<name> --timeout=120s`.
+5. **Never downgrade a database:** Verify target NixOS package version `>=` live version (Forgejo `>= 16.0.7`, Nextcloud `>= 34.0.5`, Memos `>= 26.11.0`, CouchDB `>= 3.5.3`, Immich `>= 4.0.0`, MariaDB `>= 11.8`). If nixpkgs lags, use `quadlet-nix` with pinned `@sha256:` digest or `nixpkgs-unstable`.
+6. **Scale to 0 first, keep old k3s objects + TrueNAS zvols for 14–30 days:** During Phases 4–6, scale migrated k3s Deployments to `replicas=0` rather than deleting PVCs/zvols immediately.
+7. **Every command runs with `rtk` locally or over `ssh moo@home 'sudo bash -s'`:** Set `export KUBECONFIG=/etc/rancher/k3s/k3s.yaml` on `home`.
 
-### Observability
+### Subagent wave task cards
 
-- `vmsingle` on local-path 10Gi PVC (3.1G used), retention 62 days, ~96k series.
-- `vmagent-home` (hostNetwork) has 26 scrape jobs, remote-writes only to `vmsingle`; several jobs use Kubernetes SD (cAdvisor, nodes, pods, cert-manager, MetalLB controller). After k3s, rewrite to static host targets and drop Kubernetes-only jobs.
-- `vmalert` has 5 rule groups / 21 alerts, notifies in-cluster Alertmanager, and also remote-writes to a nonexistent `openobserve.homelab.svc.cluster.local:5080` (logging repeated DNS failures; credentials embedded in its command line).
-- Alertmanager delivers Telegram alerts via `vm-bot` secret token. `vmalert`/`alertmanager`/`vmsingle` are healthy with no active alerts.
-- Host `otelcol-o2.service` (NixOS, `observability.nix`) reads journald/hostmetrics and exports to `http://192.168.50.230:5080/api/default/...`, which is unreachable (`no route to host`, ~217k error lines/day, ~565k/week). No `openobserve` workload exists in k3s. Either that endpoint was retired or moved; decide before migration.
+| Wave | Task ID | Mode | Parallel with | Owns | Pass criteria |
+|---|---|---|---|---|---|
+| **0** | `W0-Upgrade` | Serial (coord) | None | Rename `k3s-shutdown-cleanup` -> `kube-shutdown-cleanup`, bump `nixpkgs` to `nixos-26.11`, `nixos-rebuild boot` + reboot | Clean reboot (no 240s hang), `nixos-version` shows `26.11`, `systemctl --failed` = 0, all 33 pods Running |
+| **1A** | `W1-A` | Write (backup + PV patch) | `W1-B`, `W1-C`, `W1-D` | Patch all 22 iSCSI PVs to `Retain`; export k3s YAML, CRDs, Helm values, PV->IQN map, `/root/k8s-manifests` | 0 PVs with `reclaimPolicy: Delete`; `/var/backups/k3s-export-20261224.yaml` mode `0600` non-empty |
+| **1A** | `W1-B` | Read-only | `W1-A`, `W1-C`, `W1-D` | Cross-reference audit: grep `/root/.hermes`, `/opt/*`, Cloudflare Tunnel rules, Technitium DNS, Uptime Kuma monitors for `192.168.50.23-25`, `10.43.`, `.svc.cluster.local`, `kubectl` | Complete caller map written to `/var/backups/external-refs-audit.txt` |
+| **1A** | `W1-C` | Write (backups) | `W1-A`, `W1-B`, `W1-D` | Parallel logical dumps of all DBs (`forgejo`, `nextcloud`, `immich`, `bookstack`, `passbolt`, `perses`, SQLite DBs) + `gzip -t` / `pg_restore -l` / `sha256sum` | All dumps verified non-empty, valid integrity checks, `SHA256SUMS` recorded |
+| **1A** | `W1-D` | Read-only | `W1-A`, `W1-B`, `W1-C` | Query exact `nixos-26.11` package versions (`forgejo`, `nextcloud34/35`, `immich`, `memos`, `memogram`, `couchdb`, `bookstack`, `perses`, `uptime-kuma`, `victoriametrics`) + record live container digests | Version compatibility matrix locked; zero surprise downgrades |
+| **1B** | `W1-ZFS` | Serial (after `W1-C`) | None | Create TrueNAS ZFS snapshots of `data/photos`, `data/immich-upload`, `data/nextcloud`, `data/k8s-warp-iscsi` | All snapshots present in `zfs list -t snapshot` |
+| **2** | `W2-A` | Write (k3s/DNS) | `W2-B` | Delete `crawl4ai`, `searxng`, `suwayomi`, `kuma-tool`, `ghcr-pull-secret`, `cert-manager` (if approved), stale DNS records | Dead objects removed; zero impact on active apps |
+| **2** | `W2-B` | Write (host/flake) | `W2-A` | Remove `observability.nix` (`otelcol-o2`), `scheduled-jobs.nix` + `tg-notify.py`, `mihon.lan`, stale GC roots & caches; run `nix-collect-garbage` | `otelcol-o2` gone; ~3.5+ GiB freed on `/` (`df -h /` >= 27G free) |
+| **3** | `W3-A` | Code (worktree) | `W3-B`, `W3-C` | Write `hosts/home/storage.nix` (NFS mounts) and `hosts/home/backups.nix` (`postgresqlBackup`, `mysqlBackup`, SQLite timer, `restic` to TrueNAS) | `nixfmt --check` clean |
+| **3** | `W3-B` | Code (worktree) | `W3-A`, `W3-C` | Wire `quadlet-nix` + `copyparty` flake inputs; write `hosts/home/databases.nix` (shared PG + MariaDB + Nginx localhost defaults) | `nix flake check` passes |
+| **3** | `W3-C` | Code (worktree) | `W3-A`, `W3-B` | Add Caddy log rotation to `proxy.nix`; prepare agenix `secrets/*.age` definitions for Wave 4–6 apps | `caddy validate` clean; all `.age` files decryptable |
+| **3** | `W3-Apply` | Serial (coord) | None | Merge `W3-A/B/C`, run `nixos-rebuild test` -> verify -> `nixos-rebuild switch` | NFS mounted, PG/MariaDB active, restic repo initialized, existing k3s apps unaffected |
+| **4A** | `W4A-Code` | Parallel (6 worktrees) | Each other | Author `apps/{cka-visual,uptime-kuma,vm-bot,copyparty,couchdb,memos}.nix` (incl. `memogram`) | `nix flake check` passes after coord merges imports |
+| **4A** | `W4A-Cut` | Serial (coord) | None | Stop k3s `vm-bot` & `memogram` first; copy state for 6 apps; `nixos-rebuild test` -> `switch`; cutover Caddy & Cloudflare/Hermes refs; scale k3s apps to 0 | All 6 native units active; old k3s apps at 0 replicas |
+| **4A** | `W4A-Ver` | Parallel (3 read-only) | Each other | Verify HTTP/TLS (`cka.lan`, `uptime.lan`, `copyparty.lan`, `note.lan`), CouchDB `_up`/docs, `vm-bot` `/monitors`, `memogram` `/start` log, Uptime Kuma DB | All functional checks & write tests pass |
+| **4B** | `W4B-Code` | Parallel (5 worktrees) | Each other | Author `apps/{bookstack,passbolt,gowa,hoodik,cekping-agent}.nix` (+ `deepseek-harness` if kept) | `nix flake check` passes |
+| **4B** | `W4B-Cut` | Serial (coord) | None | Restore BookStack & Passbolt MariaDB dumps + files; copy Gowa/Hoodik data; `nixos-rebuild test` -> `switch`; update `gowa_chat_digest.sh`/`gowa_archive.sh` & CF Tunnel; retire `route-manager`; scale k3s to 0 | All 5 native/Quadlet units active; `route-manager` retired |
+| **4B** | `W4B-Ver` | Parallel (3 read-only) | Each other | Verify BookStack UI/login, Passbolt `/healthcheck.json`, Gowa session + Hermes cron dry-run, Hoodik login, `cekping-agent` outbound logs | All functional checks pass; 0 `route-manager` snippets left |
+| **5** | `W5-Code` | Parallel (4 worktrees) | Each other | Author `apps/{forgejo,perses,nextcloud,immich}.nix` (Immich via `quadlet-nix` PG19+Valkey; Perses file DB) | `nix flake check` passes |
+| **5A–C** | `W5-Cut` | Serial (coord, 3 sub-waves) | None | Cut over **5A** (Forgejo + Perses) -> verify -> **5B** (Nextcloud) -> verify -> **5C** (Immich v4 + update `immich_trash_cleanup.py`) -> verify | Each DB app passes row-count equality + write test + `*.ssamu.id`/`.lan` check before next sub-wave |
+| **5** | `W5-Ver` | Parallel (3 read-only) | Each other | Verify Forgejo git clone over `:2223` & HTTPS, Perses 8 dashboards, Nextcloud `occ status` + WebDAV, Immich `/api/server/version` + 432K asset count + trash script dry-run + manual `restic` backup run | Zero data drift; `restic snapshots` shows fresh backup |
+| **6** | `W6-Code` | Parallel (3 worktrees) | Each other | Author `apps/monitoring.nix` (`victoriametrics`, `vmagent` static scrape rewrite, `vmalert` 5 rule groups minus OpenObserve, `alertmanager` Telegram, native `node`/`blackbox`/`snmp`/`pve` exporters) | `nix flake check` passes |
+| **6** | `W6-Cut` | Serial (coord) | None | Stop k3s `vmsingle`, `rsync -aHAX` 3.1G data to `/var/lib/victoriametrics`, `nixos-rebuild test` -> `switch`, scale down k3s obs + drop `kube-state-metrics`/`kubewall`/`cgroup-exporter` | All native monitoring units active |
+| **6** | `W6-Ver` | Parallel (3 read-only) | Each other | Verify `vmagent` `/targets` all UP, `vmsingle` historical series retained (62d), Perses dashboards rendering, `alertmanager` test Telegram alert, backup-failure alert rule loaded | 0 down targets; Telegram alert delivered |
+| **7** | `W7-Tear` | Serial (coord) | None | Confirm 0 active pods & 0 external callers; run `kube-shutdown-cleanup` / `k3s-killall.sh` + CSI iSCSI logout; remove `k3s.nix`; `nixos-rebuild boot` + clean reboot; archive then reclaim `/var/lib/rancher` | Clean reboot; `systemctl --failed` = 0; `df -h /` shows ~35–40G free; all `.lan` + `*.ssamu.id` + backups healthy |
 
-### Resource footprint
+---
 
-Node samples `430-1293m` CPU and `6.7-8.5Gi` memory used. Top pods: immich ~1.25Gi, uptime-kuma ~0.6Gi, vmsingle ~0.4Gi, deepseek-harness ~0.33Gi, vmagent ~0.2Gi. Memory limits sum to ~28.7GiB, nearly double physical RAM, so limits are not a real cap. Root disk 70G/98G used: `/var/lib/rancher/k3s` 24G (containerd 18G, local-path 4.8G, datastore 30M), `/nix/store` 14G, `/root` 16G, `/var/log` 1.5G.
+## Measured baseline snapshot (storage & MetalLB VIPs)
 
-No automated backups exist anywhere (no CronJobs, no backup timer; only logrotate/tmpfiles/k3s-image-prune/nix-gc/fstrim timers). Manual Immich dumps live in `/home/moo/immich-backups` (~2.3G), plus `/home/moo` YAML/SQL point-in-time backups.
+Preserved from the 2026-12-24 read-only recon on `home`:
 
-## Migration approach and decision rules
+- **Resource footprint:** `430–1293m` CPU, `6.7–8.5 GiB` RAM used (~15.5 GiB physical + 8 GiB swapfile at 3.8G/8G used). Top pods: `immich` ~1.25 GiB, `uptime-kuma` ~0.6 GiB, `vmsingle` ~0.4 GiB, `deepseek-harness` ~0.33 GiB, `vmagent` ~0.2 GiB. Root disk 70G/98G used (24G free): `/var/lib/rancher/k3s` 24G (containerd 18G, local-path 4.8G, datastore 30M), `/nix/store` 14G, `/root` 16G, `/var/log` 1.5G.
+- **NFS PVs (static, `Retain`, RWX — zero copy):** `192.168.50.10:/mnt/data/immich-upload` (82G), `/mnt/data/nextcloud` (163G), `/mnt/data/photos` (1.4T).
+- **iSCSI PVs (22 total: 13 old `Retain` + 9 `truenas-iscsi` `Delete` -> patch ALL to `Retain` in `W1-A`; 21 mounted, ~11.3 GiB used):** `bookstack` (app 7.2M, db 1.2G), `copyparty` config 76K, `couchdb` 2.0M, `forgejo` (data 1.3G, db 75M), `immich` (redis 138M, `db-data-v2` 5.2G; unmounted orphans `immich-db-data` 5Gi & `immich-model-cache` 3Gi), `nextcloud` (app 894M, db 456M, redis 72K), `uptime-kuma` 171M, `dsh-workspace` 44K, `gowa` (data 132M, statics 1.6G), `hoodik` 35M, `memos` 1.4M, `passbolt` (db 155M, gpg 36K, jwt 32K). Host-side `evomem-kb` iSCSI LUN is independent of k3s (keep untouched).
+- **local-path PVs (5, `Delete`, 4.8 GiB total under `/var/lib/rancher/k3s/storage`):** `vmsingle` 3.1G, `dsh-state` 1.5G, `perses-mariadb-data` 163M, `memogram-data` 8K, `kubewall-data` 8K.
+- **MetalLB VIPs (pool `192.168.50.224–251`, 13 allocated):** `.239` cka-visual, `.240` gowa, `.241` bookstack, `.242` copyparty, `.243` couchdb, `.244` memos, `.245` deepseek-harness, `.246` passbolt, `.247` uptime-kuma, `.248` hoodik, `.249` forgejo (`:3500` web, `:2223` ssh), `.250` nextcloud, `.251` immich.
 
-Choose the lightest option that preserves the app, in this order:
+## Conflict-free native port & routing registry
 
-1. **Native NixOS module** when one exists in nixpkgs (Forgejo, Nextcloud, Immich, BookStack, CouchDB, Memos, Perses, Uptime Kuma, VictoriaMetrics stack, node-exporter).
-2. **Plain `systemd.services.<name>`** when a package exists but no module (copyparty, memogram).
-3. **`virtualisation.oci-containers` (Podman)** when upstream is container-only and there is no usable native package (Passbolt server, Gowa, Hoodik, deepseek-harness, cekping-agent, vm-bot, cgroup-exporter). Pin image tags by digest; image tags are external mutable inputs otherwise.
-4. **`containers.<name>` (systemd-nspawn NixOS guest)** only if full isolation is worth the weight.
-5. **Keep k3s** only if a workload genuinely needs Kubernetes. Nothing here does today; single node means no HA anyway.
+Every migrated service gets a **unique, non-colliding port** (resolving the original plan's 3-way `:8080` collision and Caddy/Nginx `:80/:443` conflict). Services accessed by LAN clients or remote Cloudflare Tunnel bind `127.0.0.1` behind Caddy on `192.168.50.200:443` (or explicit firewall ports where non-HTTP like Forgejo SSH `:2223`).
 
-Cross-cutting rules:
-
-- **Secrets:** move every Kubernetes Secret/ConfigMap value into agenix `secrets/*.age` (declare in `secrets.nix` and `hosts/home/secrets.nix`) or a root-owned `EnvironmentFile` like `/var/lib/otelcol-o2/env`. Never put tokens in the Nix store. Rotate credentials that are exposed in `vmalert` args and the `suwayomi` last-applied annotation.
-- **Routing:** convert static and dynamic `.lan` vhosts to `proxy.nix` maps pointing at native `127.0.0.1:<port>` upstreams; remove the `/var/lib/route-manager/*.caddy` import and `caddy-routes-reload` path unit once `route-manager` is retired. Keep DNS names on `.200`; no zone rewrite needed beyond adding/removing hostnames.
-- **Storage:** serve NFS paths directly via `fileSystems` mounts; copy local-path data out before deleting it; decide per iSCSI LUN between direct host iSCSI mount (reuse the `evomem.nix` pattern) or logical dump/restore into new host dirs or new NAS datasets. Never mount the same filesystem read-write from two places.
-- **Logs:** add retention/rotation for `/var/log/caddy/access-*.log` (currently unbounded, ~180M total; immich log 63M, perses 55M).
-- **Hardening:** copy the `evomem.nix`/`nouride.nix` sandbox pattern and set explicit `MemoryMax`/`CPUQuota` per service.
-
-## Per-app target matrix
-
-Version column is live image/version from inventory; nixpkgs columns are verified online against 26.05 (`d2459b10`) and unstable (`23bf3288`) unless noted.
-
-| App | Live | Target | Verified native options / notes | Risk / gap |
+| Service | Target Runtime | Listen Address & Port | Caddy `.lan` Vhost | External / `*.ssamu.id` / Non-HTTP Notes |
 |---|---|---|---|---|
-| Forgejo + Postgres | forgejo `16.0.7`, postgres `16.15-alpine` | `services.forgejo` + `services.postgresql` | `services.forgejo.enable`, `database.type` (`sqlite3\|mysql\|postgres`), `database.host/port/name/user/passwordFile`; `createDatabase=true` requires db user = service user = db name; `services.forgejo.secrets` loads file paths via `LoadCredential`; nixpkgs has forgejo-lts 15.0.14 and forgejo 17.0.4 | live 16.0.7 vs packaged 15/17; verify data-dir migration and version path before cutover |
-| Nextcloud + Postgres + Redis | nextcloud `34.0.5-apache`, postgres 16.15, redis 7.4.11 | `services.nextcloud` (native DB and Redis) | `services.nextcloud.enable`, `hostName`, `home`, `datadir`, `secrets`, `config.dbtype/dbname/dbuser/dbpassFile/dbhost`, `database.createLocally`, `configureRedis`, `caching.redis`, `phpPackage`, `maxUploadSize`; 26.05 default is `nextcloud33` 33.0.12, `nextcloud35` 35.0.4 available | **live is v34**; packaged versions 33/35 only. Upgrading 31->33 directly is unsupported per 26.05 notes; 34->35 is one step but must verify after 26.11 upgrade. Do not rerun `maintenance:install` or delete `config.php` |
-| Immich + Postgres + valkey + ML | `immich-server:v4.0.0`, postgres 19-vectorchord 1.5.0, valkey 9.1.2 | `services.immich` **or** keep server in `oci-containers` | module verified (`enable`, `mediaLocation`, `secretsFile`, `settings`, `machine-learning.enable`, `database.*`, `redis.*`); nixpkgs 26.05 has immich `2.7.5`, unstable `3.4.3` | **major version lag:** native module is far behind live v4.0.0; use container target for now or wait for packaging. NFS `mediaLocation` needs pre-created directory, correct ownership, and `systemd.services.immich-server.unitConfig.RequiresMountsFor`; changing `mediaLocation` on an existing DB can require reset (see issue #491953, wiki). Module auto-provisions its own Postgres/pgvector; existing v4 PG19 + `vchord` DB must be migrated/verified |
-| BookStack + MariaDB | bookstack `v26.09.2-ls294`, mariadb `11.8.9` | `services.bookstack` + `services.mysql` (mariadb) | module exists (`enable`, `package`, `hostname`, `dataDir`, `settings.DB_HOST/DB_PORT/DB_PASSWORD_FILE/APP_KEY_FILE/APP_URL`); `services.bookstack.nginx` defaults to null, so point Caddy `php_fastcgi` at the module's FPM pool socket or enable its nginx vhost; `database.createLocally` removed, use `services.mysql.ensureDatabases/ensureUsers`; package 26.12.1/26.09.3 | container `/config` layout differs from native `dataDir`; migrate DB dump and uploads; verify PHP/LS image env vars |
-| CouchDB | `couchdb:3.5.3` | `services.couchdb` | `enable`, `databaseDir`, `bindAddress`, `port`, `extraConfig`, `extraConfigFiles`, `argsFile`, `user/group`; package 3.5.1/3.5.2 | do not put admin password in `adminPass` (store string); use `extraConfigFiles` pointing at secret file |
-| Copyparty | `copyparty/ac:1.20.26` | `systemd.services.copyparty` using `pkgs.copyparty` | package only (no module); 1.20.19 / 1.20.29; NFS photos mount direct | service unit + config/upgrade path manual |
-| Memos | `neosmemo/memos:26.11.0` | `services.memos` | module verified (`enable`, `dataDir`, `settings`, `environmentFile`, `user/group`); nixpkgs 26.05 `0.25.3`, unstable `0.31.0` | **live tag 26.11.0 vs packaged 0.25.3/0.31.0:** schema/version compatibility unverified. Module `openFirewall` references nonexistent `cfg.port` (bug); open port manually or route via Caddy |
-| Memogram | `localhost/memogram:26.11.3-dev.b0ceb70` (pull Never) | `systemd.services.memogram` with `pkgs.memogram` | package only (0.5.0 / 26.10.0) | upstream says it requires Memos 26.10/26.11; native 26.05 memos is 0.25.3, so do not pair those. Local custom image source not found on host, need source to rebuild |
-| Perses + MariaDB | perses `v0.55.0`, mariadb 11.8.9 | `services.perses` + `services.mysql` (or file DB) | module verified (`enable`, `port`, `listenAddress`, `settings` freeform YAML with `_secret`, `extraOptions`); Perses supports file DB or MySQL/MariaDB, not Postgres; package 0.54.0/0.55.1 | dashboard data in MariaDB; migrate 163M DB or switch to file DB and re-import dashboards; config has auth disabled |
-| Uptime Kuma | `louislam/uptime-kuma:2.5.8` | `services.uptime-kuma` | module verified (`enable`, `appriseSupport`, `settings` env map); defaults `127.0.0.1:3001`, sqlite at `/var/lib/uptime-kuma`; no `openFirewall` option; package 2.5.13 | verify live DB backend and copy `/app/data` into new dataDir; expose via Caddy |
-| Passbolt + MariaDB | passbolt `5.17.0-1-ce`, mariadb 10.11 | `virtualisation.oci-containers` (pinned digest) + native MariaDB or container | no nixpkgs package/module for server (only `go-passbolt-cli`); use `services.mysql` for DB | container compose equivalent needed; config via env secrets; data volumes gpg/jwt/db |
-| Gowa | `go-whatsapp-web-multidevice:v9.8.0` | `oci-containers` (pinned) or systemd with upstream Go binary | no nixpkgs package/module | keep WhatsApp session PVC data and static dirs; verify device session survives host/path move |
-| Hoodik | `hudik/hoodik:v2.6.1` | `oci-containers` (pinned) | no nixpkgs package/module | container-only upstream |
-| cka-visual | `nginx:1.27-alpine` serving CM `cka-visual` | Caddy `file_server` or drop / minimal systemd | no nixpkgs package/module; content is static CM | easiest: recreate static files under Nix `services.caddy` site or `/var/www`; inspect CM content first |
-| deepseek-harness | `node:24-bookworm`, local `dsh` script, privileged, 2 PVCs | `oci-containers` or systemd; unstable package `deepseek-harness 0.2.3-alpha.4` exists in unstable only | no module; absent in 26.05 | uncertain usage (zero pod logs 7d, last Nov 29, 1.5G local-path `dsh-state`); confirm retired before migrating; startup log contains access token, rotate if kept |
-| cekping-agent | `cekping-agent:latest` | `oci-containers` (pin digest from live `sha256:7384...`) | no package/module | mutable `:latest`; pin digest; outbound agent |
-| vm-bot | `localhost/vm-bot:0.5.1` (pull Never) | systemd service from source or `oci-containers` | no package/module; source not found on host | needs source location; depends on Uptime Kuma metrics URL and PVE token |
-| route-manager | `localhost/route-manager:0.2.0`, hostPath `/var/lib/route-manager` | **retire**; replace 3 dynamic routes with static Caddy vhosts | no nixpkgs package/module | if UI still wanted, port to native systemd service with same `/var/lib/route-manager` data and Technitium token; otherwise remove import/glob/path unit |
-| VictoriaMetrics single | `victoriametrics:v1.155.0`, 10Gi local-path | `services.victoriametrics` | module verified (`enable`, `listenAddress`, `stateDir`, `retentionPeriod`, `prometheusConfig`, `extraOptions`); 26.05 package 1.158.0 | copy 3.1G data dir from `.../storage` to new `stateDir`; check retention; verify data compatibility |
-| vmagent | `vmagent:v1.155.0`, hostNetwork, CM `vmagent-home-config` | `services.vmagent` | module verified (`remoteWrite.url`, `prometheusConfig`, `openFirewall`, `extraArgs`); 1.158.0 | rewrite 26 scrape jobs: keep static node/blackbox/snmp/pve/dns/self targets; drop Kubernetes SD jobs (cadvisor, kube-state-metrics, cert-manager, MetalLB controller, coredns) or replace with host metrics |
-| vmalert | `vmalert:v1.155.0` | `services.vmalert` | module verified; options moved under `services.vmalert.instances.<name>.{enable,settings,rules}`; `settings` needs `datasource.url`; 1.158.0 | copy 5 rule groups into `instances`; remove broken OpenObserve remote-write and rotate embedded credentials |
-| Alertmanager | `alertmanager:v0.34.2` | `services.prometheus.alertmanager` | module verified (`configuration`/`configText`, `environmentFile`, `listenAddress`, `port`, `webExternalUrl`); config runs through envsubst, escape `$` as `$$`; package 0.31.1/0.35.1 | keep Telegram receiver; move token to agenix/EnvironmentFile; verify config syntax |
-| node-exporter | `prometheus/node-exporter:v1.12.1` | `services.prometheus.exporters.node` | module verified; 1.11.1/1.13.1 | replaces DaemonSet/hostPort 9100 |
-| cgroup-exporter | `treydock/cgroup_exporter:v1.3.1` (privileged) | `oci-containers` or drop | no package/module | scraped as job `cgroup`; keep only if useful after k3s |
-| blackbox-exporter | `prometheus/blackbox-exporter:v0.29.1` | check `services.prometheus.exporters.blackbox` (not verified in this pass) or `oci-containers` | not in subagent verification table | candidate native module need verification before use |
-| pve-exporter / pve-exporter-px2 | `prometheus-pve-exporter:3.10.2` | check `services.prometheus.exporters.pve` (not verified) or `oci-containers` | not in subagent verification table | two instances with different secrets |
-| snmp-exporter | `prometheus/snmp-exporter:v0.31.0` | check `services.prometheus.exporters.snmp` (not verified) or `oci-containers` | not in subagent verification table | MikroTik module/auth file |
-| kube-state-metrics | `v2.20.0` | **drop** | Kubernetes-specific; package only | no longer meaningful without k3s |
-| kubewall | `kubewall:0.0.23` | **drop** (candidate) | no package/module; Kubernetes dashboard | 114 hits in 30d, zero last 7d; remove with k3s unless still needed for another cluster |
-| metrics-server, CoreDNS, local-path-provisioner, MetalLB, cert-manager, democratic-csi | platform | **drop** with k3s | no native equivalents needed | cert-manager already unused (0 certs/issuers); democratic-csi replaced by native mounts; MetalLB VIPs die with cluster |
-| crawl4ai, searxng, suwayomi | scaled 0, PVCs absent | **delete** | dead deployments, Services, Secrets, old ReplicaSets | remove dead `mihon.lan` route and `suwayomi-env` secret (contains literal proxy creds; rotate if ever real) |
+| **Caddy** (existing) | `services.caddy` | `:80`, `:443`, `127.0.0.1:8099` | All `.lan` sites | TLS internal CA + native log rotation |
+| **Technitium DNS** (existing) | `services.technitium-dns-server` | `:53`, `127.0.0.1:5380` | `dns.lan` | Keep as-is |
+| **cka-visual** | Caddy `file_server` | (served by Caddy) | `cka.lan` | Static files under `/var/www/cka-visual` (or Nix store derivation) |
+| **Uptime Kuma** | `services.uptime-kuma` | `127.0.0.1:3001` | `uptime.lan` | Also scraped by `vm-bot` at `http://127.0.0.1:3001/metrics` |
+| **Copyparty** | `copyparty.nixosModules.default` | `127.0.0.1:3923` | `copyparty.lan` | Mounts `/mnt/photos` directly |
+| **Memos** | `services.memos` (if `>=26.11`) else `quadlet-nix` | `127.0.0.1:5230` | `note.lan` | `memogram` connects to `http://127.0.0.1:5230` |
+| **Memogram** | `systemd.services.memogram` (`pkgs.memogram`) | outbound only | none | Telegram `@notesamu_bot` — stop k3s pod BEFORE start! |
+| **vm-bot** | `systemd.services.vm-bot` (`buildNpmPackage`) | outbound only | none | Source at `/home/moo/code/projects/vm-bot`; stop k3s pod BEFORE start! |
+| **CouchDB** | `services.couchdb` (if `>=3.5.3`) else `quadlet-nix` | `127.0.0.1:5984` | `couchdb.lan` (new) | Check Obsidian LiveSync / Cloudflare Tunnel target (was `.243:5984`) |
+| **Gowa** | `quadlet-nix` (pinned digest) | `127.0.0.1:3002` | `gowa.lan` | Update `/root/.hermes/scripts/gowa_*.sh` (was `.240:3000`) |
+| **Hoodik** | `quadlet-nix` (pinned digest) | `127.0.0.1:5443` | `hoodik.lan` (new) | Check Cloudflare Tunnel target (was `.248`) |
+| **Passbolt** | `quadlet-nix` + host `services.mysql` | `127.0.0.1:8084` | `passbolt.lan` (new) | Check Cloudflare Tunnel target (was `.246`); MariaDB `11.8` supported |
+| **BookStack** | `services.bookstack` + `services.nginx` + `services.mysql` | `127.0.0.1:8082` (Nginx) | `bookstack.lan` | Nginx bound strictly to `127.0.0.1:8082` (no `:80` conflict) |
+| **Nextcloud** | `services.nextcloud` (`34`/`35`) + `services.nginx` + host PG + Redis | `127.0.0.1:8081` (Nginx) | `nextcloud.lan` | Nginx bound strictly to `127.0.0.1:8081`; NFS `/mnt/nextcloud` |
+| **Perses** | `services.perses` (file DB!) | `127.0.0.1:8083` | `perses.lan` | 8 dashboards stored declaratively; queries `http://127.0.0.1:8428` |
+| **Forgejo** | `services.forgejo` (`17.x`) + host PG | `127.0.0.1:3500` + `0.0.0.0:2223` (SSH) | `forgejo.lan` (new) | Open TCP `2223` in firewall; update `git.ssamu.id` CF Tunnel (was `.249:3500`) |
+| **Immich v4** | `quadlet-nix` (`server` + `pg19-vchord` + `valkey` on private podman net) | `127.0.0.1:2283` (server), `127.0.0.1:5433` (pg19 for trash script) | `immich.lan` | Mounts `/mnt/immich-upload:/usr/src/app/upload` & `/mnt/photos:/mnt/photos`; update `immich_trash_cleanup.py` |
+| **cekping-agent** | `quadlet-nix` (pinned digest `sha256:7384...`) | outbound only | none | Lightweight container |
+| **deepseek-harness** | Decision Gate in Phase 2 (retire vs `quadlet-nix`) | `127.0.0.1:8085` (if kept) | optional | Rotate startup access token if kept; reclaim 1.5G `dsh-state` if retired |
+| **VictoriaMetrics** | `services.victoriametrics` | `127.0.0.1:8428` | none (internal) | 62d retention, `/var/lib/victoriametrics` |
+| **vmagent** | `services.vmagent` | `127.0.0.1:8429` | none (internal) | Static scrape configs; remoteWrite -> `http://127.0.0.1:8428/api/v1/write` |
+| **vmalert** | `services.vmalert` | `127.0.0.1:8880` | none (internal) | 5 rule groups + backup-failure alert; remove OpenObserve remote-write |
+| **Alertmanager** | `services.prometheus.alertmanager` | `127.0.0.1:9093` | none (internal) | Telegram receiver via agenix `EnvironmentFile`; escape `$` as `$$` |
+| **Exporters** | `services.prometheus.exporters.{node,blackbox,snmp,pve}` | `127.0.0.1:9100`, `9115`, `9116`, `9221` | none (internal) | Single `pve` exporter with `px1` & `px2` modules in agenix `pve.yml` |
 
-## Storage migration plan
+---
 
-### NFS (no data copy)
+## Phased execution runbook (with exact commands & verification)
 
-`immich-upload`, `nextcloud`, and `photos` already live on TrueNAS. Native services can mount them directly on the host, e.g. in a new `hosts/home/storage.nix`:
+All commands below are **runbook templates for the migration window**, not executed during this audit. Unless noted, workstation commands run in `~/code/projects/home-nixos` (or `/tmp/opencode/home-nixos`) and host commands run via `ssh moo@home 'sudo bash -s'` (with `export KUBECONFIG=/etc/rancher/k3s/k3s.yaml`).
 
-```nix
-fileSystems."/mnt/photos" = {
-  device = "192.168.50.10:/mnt/data/photos";
-  fsType = "nfs4";
-  options = [ "_netdev" "nofail" "x-systemd.automount" "x-systemd.idle-timeout=0" ];
-};
-```
+---
 
-Add `/mnt/immich-upload` and `/mnt/nextcloud` the same way. Keep `boot.supportedFilesystems = [ "nfs" ]` and `services.rpcbind.enable = true` (currently in `k3s.nix`, move to storage module if k3s is removed). Quiesce pods before first host mount to avoid concurrent writers.
+### Phase 0: Fix reboot deadlock + NixOS 26.11 upgrade (do BEFORE 2026-12-31)
 
-### iSCSI LUNs (per-app decision needed)
+**Goal:** Get onto supported NixOS 26.11 (`Zokor`, supported until 2027-06-30) and fix the `k3s-shutdown-cleanup` deadlock so reboots never hang for 240s. Do not bundle app migrations into this PR.
 
-Two paths, choose per volume:
-
-1. **Direct host reattach (least copy work).** Export the mapping of PVC -> PV -> target IQN (`sudo k3s kubectl get pv -o yaml`, `sudo iscsiadm -m session -P 3`, `lsblk -f`). After stopping the consuming pod and logging out the CSI session (`iscsiadm -m session`, logout `:csi-` sessions from inside the `k3s-shutdown-cleanup` preStop recipe), log in the LUN directly on the host with a oneshot like `evomem.nix` and mount ext4 by UUID with `_netdev,nofail`. Mount into new native state dirs and update the service config to point there.
-2. **Logical export/import (safer, more work).** Dump databases (`pg_dump`/`mysqldump`), `rsync` or `tar` file data to a new NAS dataset over NFS or local disk, then restore into native state dirs. Recommended for databases regardless, because raw LUN reuse freezes the app's old directory layout and secrets.
-
-Do both where cheap: logical DB dumps always, direct LUN mount or file copy for large data (`gowa-data/statics`, `nextcloud-app-data`, `forgejo-data`, `hoodik-data`). Keep the original LUNs (`Retain` PVs and TrueNAS snapshots) until native services have been validated for a retention period. The orphan `immich-db-data` (5Gi, Retain, no pod) should be kept until the v4 upgrade backup is verified, then released explicitly (deleting the PVC alone leaves the PV and zvol).
-
-### local-path (copy out)
-
-- `vmsingle` 3.1G at `/var/lib/rancher/k3s/storage/pvc-cc4e..._homelab_server-volume-vmsingle...` -> new `services.victoriametrics.stateDir`.
-- `dsh-state` 1.5G -> native dir or drop if `deepseek-harness` is retired.
-- `perses-mariadb-data` 163M -> MariaDB dump/restore.
-- `memogram-data` 8K and `kubewall-data` 8K -> negligible.
-
-Stop the writer, then copy with `cp -a` or `rsync -aHAX`; verify counts/sizes and ownership.
-
-## Routing and secrets migration
-
-1. Replace `route-manager` routes in `proxy.nix` `httpUpstreams`: add `cka.lan`, `gowa.lan`, `note.lan` with native upstream ports.
-2. Repoint all static upstreams to native listeners (usually `127.0.0.1:<port>`), e.g. `bookstack.lan -> 127.0.0.1:8080`, `immich.lan -> 127.0.0.1:2283`, `nextcloud.lan -> 127.0.0.1:8080`, `copyparty.lan -> 127.0.0.1:3923`, `uptime.lan -> 127.0.0.1:3001`, `perses.lan -> 127.0.0.1:8080`, `dns.lan -> 127.0.0.1:5380`. Remove `import /var/lib/route-manager/*.caddy` and the `caddy-routes-reload` path/service once no snippets remain. Remove `mihon.lan` and add/delete stale DNS records in Technitium (`bastion`, `grafana`, `jellyfin`, `openwebui`, `syncyomi`; check `proxmox`).
-3. Secrets to move into `secrets/*.age` or root-owned env files (names only): app env secrets for bookstack, copyparty, couchdb, deepseek-harness, forgejo, gowa session config, hoodik, immich, memos, nextcloud, passbolt, perses, pve exporters, snmp, uptime-kuma, vm-bot, route-manager; `alertmanager` Telegram token (`vm-bot` key); Technitium token; registry pull secret is not needed natively. Inspect each secret's keys on the host and create purpose-built agenix secrets rather than dumping whole Kubernetes Secrets into the store.
-4. Rotate credentials found embedded in `vmalert` args (OpenObserve basic auth) and `suwayomi` last-applied annotation (proxy creds). If `deepseek-harness` is kept, rotate the access token printed in its startup log.
-
-## Phased execution plan
-
-All commands below are **proposed for the migration window**, not run during this audit.
-
-### Phase 0, NixOS 26.11 upgrade (before 2026-12-31)
-
-1. Branch/PR in `home-nixos`: change `nixpkgs.url` to `github:NixOS/nixpkgs/nixos-26.11`, refresh lock, run `nix flake check --show-trace` and build toplevel in CI.
-2. Read 26.11 release notes backward-incompatibilities for every imported module.
-3. Deploy with `nixos-rebuild switch --flake github:txtsamu/home-nixos#home --refresh`; verify k3s, Caddy, Technitium, agenix secrets, tunnel, Hermes, evomem, observability before continuing. Roll back by selecting generation 81 if needed.
-
-### Phase 1, freeze, export, and back up
+#### Step 0.1 — Fix `k3s-shutdown-cleanup` deadlock and bump flake to `nixos-26.11` (workstation)
 
 ```bash
-sudo k3s kubectl get all,configmap,secret,pvc,pv,ingress,sa,role,rolebinding -A -o yaml > /var/backups/k3s-export-20261224.yaml
-sudo k3s kubectl get crd -o yaml > /var/backups/k3s-crds-20261224.yaml
-cd /home/moo && tar czf /var/backups/k8s-manifests-20261224.tgz /root/k8s-manifests /var/lib/route-manager
+cd /tmp/opencode/home-nixos
+rtk git checkout -b chore/nixos-26.11-upgrade
+
+# 1. Fix k3s-shutdown-cleanup self-stop deadlock (matches k3s*.service glob in k3s-killall.sh)
+sed -i 's/systemd\.services\.k3s-shutdown-cleanup/systemd.services.kube-shutdown-cleanup/' hosts/home/k3s.nix
+
+# 2. Bump nixpkgs branch from nixos-26.05 to nixos-26.11 (DO NOT change system.stateVersion!)
+sed -i 's|nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";|nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";|' flake.nix
+
+# 3. Refresh lock, format, check, and dry-build closure
+nix flake update
+nix fmt
+nix flake check --show-trace
 ```
 
-Store the export root-only and remember it contains raw Secret values; move it off-host encrypted or delete after migrating secrets. Export Helm values (`helm get values -n <ns> <release>`). Take fresh logical dumps per database and verify a restore on a scratch DB. Snapshot TrueNAS datasets/LUNs before any writes. Record PV -> app -> target IQN/LUN mapping. Keep a rollback point for every app until verified.
+#### Step 0.2 — Review 26.11 breaking changes & push PR
 
-### Phase 2, delete dead workloads and low-risk cleanup
+Check the diff and confirm `system.stateVersion = "26.05"` is untouched, `checks.formatting` passes, and CI builds the `home` toplevel cleanly. Merge the PR to `main`.
+
+#### Step 0.3 — Deploy via `nixos-rebuild boot` + reboot (host `home`)
+
+> [!IMPORTANT]
+> Use `nixos-rebuild boot` followed by a clean reboot (NOT live `switch`) for a major NixOS release upgrade (`26.05 -> 26.11`). Previous generation 81 stays in systemd-boot for instant rollback.
 
 ```bash
-for d in crawl4ai searxng suwayomi; do sudo k3s kubectl -n homelab delete deploy,svc,secret "$d"; done
+ssh moo@home 'sudo nixos-rebuild boot --flake github:txtsamu/home-nixos#home --refresh'
+# Verify new generation was registered in systemd-boot before rebooting:
+ssh moo@home 'sudo nixos-rebuild list-generations | head -5'
+# Trigger clean reboot (watch from Proxmox px1 or poll SSH; should return in ~30-60s, NOT hang 240s):
+ssh moo@home 'sudo systemctl reboot'
 ```
 
-Also remove dead ReplicaSets, `mihon.lan` Caddy vhost, stale Technitium records, and (after confirming no future use) uninstall cert-manager and remove its vmagent scrape job. Delete `Route-manager` only after `cka.lan`, `gowa.lan`, `note.lan` are static in `proxy.nix`. Apply the safe NixOS cleanup items listed below.
+#### Step 0.4 — Verify Phase 0 (host `home`)
 
-### Phase 3, host plumbing
+```bash
+ssh moo@home '
+  set -e
+  nixos-version
+  uptime
+  systemctl is-system-running
+  systemctl --failed
+  sudo k3s kubectl get nodes -o wide
+  sudo k3s kubectl get pods -A --field-selector=status.phase!=Running
+  ls -la /run/agenix
+  for h in nextcloud.lan immich.lan uptime.lan bookstack.lan copyparty.lan perses.lan dns.lan note.lan; do
+    printf "%-18s %s\n" "$h" "$(curl -sk -o /dev/null -w "%{http_code}" https://$h/)"
+  done
+'
+```
 
-Add `hosts/home/storage.nix` (NFS mounts, direct iSCSI mounts if chosen), add secrets with agenix, update `proxy.nix` map to native upstreams and static route-manager replacements, remove route-manager glob/reload unit. Rebuild, verify Caddy config (`caddy validate`), mounts, and that existing k3s apps still work through Caddy.
+**Pass criteria:** `nixos-version` starts with `26.11`; `systemctl is-system-running` = `running`; `0 loaded units listed` failed; all active k3s pods Running; all `.lan` sites respond; clean shutdown recorded in `last -x | head -5` (no hard stop).
 
-### Phase 4, simple apps first
+**Phase 0 Rollback:** Select generation `81` in Proxmox console (`systemd-boot`) or run `sudo nix-env --switch-generation 81 -p /nix/var/nix/profiles/system && sudo /nix/var/nix/profiles/system/bin/switch-to-configuration boot && sudo systemctl reboot`.
 
-Order: `cka-visual` (static), `uptime-kuma`, `copyparty`, `memos` + `memogram`, `couchdb`, `bookstack`, `passbolt`, `gowa`, `hoodik`, `cekping-agent`. One module/PR per app, migrate data, switch Caddy upstream, verify HTTP + logs + data, keep old k3s Deployment scaled to 0 for a retention window rather than deleting immediately.
+---
 
-### Phase 5, database-coupled apps
+### Phase 1: Parallel audit, `Retain` PV guard, full exports/DB dumps, then ZFS snapshots
 
-`forgejo`, `perses` (+ MariaDB or file DB), `nextcloud`, `immich`. For each: dump DB, stop app, copy file data, restore into native DB, start native service, run health checks and a write test, repoint Caddy, then scale down old k3s workload. Immich is the riskiest: live v4.0.0 vs nixpkgs lag; either keep `oci-containers` pinned `v4.0.0` (plus native Postgres/valkey or containerized DB) or wait for packaging. Do not change `mediaLocation` casually on the existing v4 DB.
+#### Wave 1A — Run 4 subagents in parallel
 
-### Phase 6, observability
+##### Task `W1-A`: Patch ALL 22 iSCSI PVs to `Retain` + full k3s/Helm/PV export
 
-Stand up native `services.victoriametrics`, `services.vmagent`, `services.vmalert`, `services.prometheus.alertmanager`, `services.prometheus.exporters.node` (and blackbox/snmp/pve if modules verified). Copy vmsingle data, rewrite scrape configs to static targets, copy rules, move Telegram token to secret, remove OpenObserve remote-write. Decide `otelcol-o2`: if OpenObserve at `192.168.50.230` is retired, remove `observability.nix` import and `/var/lib/otelcol-o2/env`; if it moved, fix endpoint. Verify alerts/rules and dashboards via Perses.
+```bash
+ssh moo@home 'sudo bash -se' <<'EOF'
+export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+BACKUP_DIR=/var/backups/k3s-migration-20261224
+install -d -m 0700 "$BACKUP_DIR"
 
-### Phase 7, decommission k3s (only after all consumers are native)
+# 1. CRITICAL DATA-LOSS GUARD: patch EVERY PV with Delete policy to Retain
+for pv in $(kubectl get pv -o jsonpath='{range .items[?(@.spec.persistentVolumeReclaimPolicy=="Delete")]}{.metadata.name}{"\n"}{end}'); do
+  echo "Patching PV $pv -> Retain"
+  kubectl patch pv "$pv" -p '{"spec":{"persistentVolumeReclaimPolicy":"Retain"}}'
+done
+kubectl get pv -o custom-columns=NAME:.metadata.name,CLAIM:.spec.claimRef.name,POLICY:.spec.persistentVolumeReclaimPolicy,SC:.spec.storageClassName \
+  | tee "$BACKUP_DIR/pv-reclaim-audit.txt"
 
-1. Confirm no pods remain, unmount CSI/NFS volumes cleanly, run the `k3s-shutdown-cleanup` recipe before stopping k3s (it waits for shims, runs `k3s-killall.sh`, logs out `:csi-` iSCSI sessions), then `systemctl disable --now k3s`.
-2. Remove `./k3s.nix` from `configuration.nix`; remove firewall ports 6443/10250, `systemd.services.k3s.path`, `/var/iscsi` tmpfiles rule, `k3s-image-prune`, `k3s-shutdown-cleanup` once no CSI sessions remain. Keep `openiscsi` and NFS support only if native mounts use them.
-3. Archive/keep `/var/lib/rancher/k3s/storage` and TrueNAS LUNs for the retention period, then delete `/var/lib/rancher` and `/var/lib/kubelet`; remove stray MetalLB/cert-manager/democratic-csi Helm state and namespaces. Revisit the 8G swapfile after kubelet is gone (swap was at 3.8G/8G used during recon).
-4. Verify boot, Caddy sites, DNS, backups, monitoring. Keep previous NixOS generation for rollback.
+# 2. Export all cluster objects (contains raw Secrets -> mode 0600 root-only!)
+umask 077
+kubectl get all,configmap,secret,pvc,pv,ingress,sa,role,rolebinding,networkpolicy -A -o yaml > "$BACKUP_DIR/k3s-export-20261224.yaml"
+kubectl get crd -o yaml > "$BACKUP_DIR/k3s-crds-20261224.yaml"
 
-## Cleanup audit
+# 3. Export all Helm releases & values
+mkdir -p "$BACKUP_DIR/helm"
+helm list -A -o json > "$BACKUP_DIR/helm/releases.json"
+helm list -A --short | while read -r rel; do
+  ns=$(helm list -A | awk -v r="$rel" '$1==r {print $2; exit}')
+  helm get values -n "$ns" "$rel" -a > "$BACKUP_DIR/helm/${ns}_${rel}-values.yaml"
+done
 
-### Unused k3s apps and resources
+# 4. Record PV -> IQN -> block device mapping & archive manifests
+iscsiadm -m session -P 3 > "$BACKUP_DIR/iscsi-sessions.txt" 2>&1 || true
+lsblk -f > "$BACKUP_DIR/lsblk.txt"
+tar czf "$BACKUP_DIR/k8s-manifests-and-routes.tgz" /root/k8s-manifests /var/lib/route-manager 2>/dev/null || true
+chmod 0600 "$BACKUP_DIR"/* 2>/dev/null || true
+ls -lh "$BACKUP_DIR"
+EOF
+```
 
-**Safe now (low risk, metadata only):**
-- Deployments `crawl4ai`, `searxng`, `suwayomi` (replicas 0, Services without endpoints, PVCs absent, leftover Secrets `crawl4ai-env`, `searxng-settings`, `suwayomi-env`, old ReplicaSets). Remove `mihon.lan` Caddy route and DNS record. No storage reclaim.
-- Unreferenced `homelab/kuma-tool` ConfigMap, `homelab/ghcr-pull-secret` (no ServiceAccount uses it), old Helm history Secrets.
-- Tiny host one-offs (~10-13MB total, all unreferenced): `/home/moo/alerting`, `/home/moo/logs`, stale `/home/moo/proxmox-jobs.sqlite3` and `/home/moo/proxmox_mcp.log` (active copies live at filesystem root `/proxmox-jobs.sqlite3`, `/proxmox_mcp.log`), `/home/moo/perses-mariadb-backup-20261009.sql`, `/home/moo/o2c-chart` / `o2c-src` / `o2c-values*.yaml`, `/home/moo/kuma-db-backup-20261029.sql`, old YAML rollback snapshots in `/home/moo` (low priority), removed-site Caddy logs (`access-rancher.lan.log` 7.47M, `monitor`, `bastion`, `grafana`, `jellyfin`, `openwebui`; ~7.7MB), `/root/k3s-upgrade-backups-20261009`, stale `checkmk-*` manifests in `/root/k8s-manifests`.
+##### Task `W1-B`: External reference & caller audit (read-only)
 
-**Needs confirmation:**
-- `deepseek-harness`: zero logs last 7d, last pod log Nov 29, but running; 1.5G local-path `dsh-state` plus VIP `.245` reclaimable if retired. Its startup log has an access token; rotate if kept.
-- `immich-db-data` orphan PV (5Gi logical, Retain, unmounted since `immich-db-data-v2` created Dec 18): keep until pre-v4 rollback need passes, then release PVC + PV + TrueNAS zvol explicitly.
-- `cert-manager`: 3 pods, zero Issuers/Certificates/Ingress; uninstall Helm release and remove vmagent job if no internal cert issuance is planned. Tens of MB estimated.
-- `kubewall`: 114 Caddy hits/30d, none last 7d; drop with k3s if not used.
-- Idle-looking but **not** proven unused: `couchdb` (active direct-IP logs), `passbolt` (13.6k log lines/7d), `hoodik` (39k/7d), `forgejo` (26k/7d), `bookstack` (quiet externally since Nov 28 but live DNS/data). Keep until owner confirms.
-- Rancher/Fleet namespace leftovers (objects like `kube-root-ca.crt`, `default` SA in namespaces that no longer exist, e.g. `cattle-*`, `fleet-*`, `p-*`, `user-9xknj`): negligible storage, needs API/etcd-level cleanup care.
-- Platform that stays for now: democratic-csi (21 active iSCSI mounts; snapshot sidecar unused), local-path-provisioner (4.8G data), MetalLB (13 VIPs allocated), full observability stack (all 26 scrape jobs up; no unused monitoring component found), `k3s-image-prune.timer` (all 45 images referenced).
+```bash
+ssh moo@home 'sudo bash -se' <<'EOF'
+OUT=/var/backups/k3s-migration-20261224/external-refs-audit.txt
+mkdir -p "$(dirname "$OUT")"
+{
+  echo "=== 1. Hermes scripts & config referencing k3s/VIPs/kubectl ==="
+  grep -rnE 'kubectl|192\.168\.50\.2[345][0-9]|10\.43\.|\.svc\.cluster\.local' /root/.hermes/ /opt/ /srv/ 2>/dev/null || true
 
-### Unused NixOS modules and config
+  echo "=== 2. Active systemd units & timers referencing k3s/VIPs ==="
+  grep -rnE 'kubectl|192\.168\.50\.2[345][0-9]|10\.43\.' /etc/systemd/system/ 2>/dev/null || true
 
-**Safe to remove (verified):**
-- `hosts/home/scheduled-jobs.nix` + `hosts/home/tg-notify.py`: import already commented out; no units/timers exist; ~22 KiB repo. Its own header says it was rolled back on 2026-11-06.
-- Stale GC roots `/home/moo/result`, `/root/result`, `/root/gc-roots/hermes-python` (pin old system/Python): remove then `nix-collect-garbage`; ~1.38 GiB store reclaim.
-- Regenerable caches `/root/.hermes/cache` (1.5G pnpm/uv), `/root/.cache` (270M), `/home/moo/.cache` (367M including old huggingface models): ~2.1 GiB, delete when no package install/update runs.
-- Removed-site Caddy logs (~7.4 MiB), Checkmk leftovers `/var/lib/check_mk_agent`, `/var/lib/cmk-agent`, `/var/log/check_mk_agent` (~20 KiB), broken boot entries 77/79 (missing store paths), empty stray dirs `/root/.camoufox` and `/root/camoufox`.
+  echo "=== 3. Active MetalLB Services & Ports ==="
+  KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl get svc -A -o wide
 
-**Needs confirmation:**
-- `observability.nix` / `otelcol-o2.service`: exports to unreachable `192.168.50.230:5080`; ~217k error lines/day, ~565k/week, ~34,779 s CPU since Dec 8. If OpenObserve is retired, remove import and `/var/lib/otelcol-o2/env`; if moved, fix endpoint.
-- `/root/age-recovery-key.txt` (189 bytes, root 0600, Sep 23) exists on the host while `secrets/secrets.nix` says the recovery identity is deliberately held off-host. Decision needed: move off-host/delete or rotate/rekey if unintentional.
-- `/root/evomem-backups` (1.4G) and old evomem artifacts (`evomem-archive` 69M, `evomem-proposed` 24K, `evomem-bridge` 57M): active evomem uses `/root/evomem-kb`, not these; confirm superseded.
-- `/home/moo/immich-backups` (2.3G): keep recent `v4-upgrade-20261218` until verified; two older dumps (591M + 565M) are candidates to remove after retention decision.
-- `/root/.claude/staging-fedora` (179M old session JSONL; active staging is `/root/.hermes/claude-staging`), `/root/.android` (248M), `/root/.gradle` (150M).
-- `/root/hermes-workspace` old session snapshots (607M total, 143 sessions; directory active), `/root/archive` (587M, deliberately assembled Dec 23), `/root/gowa-archive` (325M), `/root/dns-backups` (41M, recent), `/root/.npm` (1.3-1.7G, active `mikrotik-mcp`/`notion-mcp-server` npx processes run from it), `/root/camofox-browser` (2.6G, active auto-update jobs).
-- Stale repo comments: `README.md` mentions nonexistent `vpn.nix`; `configuration.nix` module list outdated; `evomem.nix` comment about old `/usr/local/bin/evomem` no longer applies.
+  echo "=== 4. Uptime Kuma monitors pointing at k3s VIPs/ClusterIPs ==="
+  KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl -n homelab exec deploy/uptime-kuma -- \
+    sh -c 'node -e "const fs=require(\"fs\"); console.log(\"check sqlite monitor URLs during dump\")"' 2>/dev/null || true
 
-**Keep (verified live):** all other NixOS modules/services (`caddy`, `technitium-dns-server`, `cloudflared` tunnel, `evomem`, `headroom-proxy`, `hermes-gateway`, `hermes-mcp`, `proxmox-mcp-plus`, `camofox-browser`, `tiktok-bot`, `nouride`, `k3s`, `iscsid`, `rpcbind`, `qemu-guest-agent`, `provision-*`), all 4 agenix secrets, all current firewall ports (22, 53/tcp+udp, 80, 443, 5380, 6443, 7700, 8787, 8811, 9377, 10250, 53443 all have live listeners/purposes), all timers, all 12 enabled Hermes cron jobs, and large active state (`/var/lib/rancher`, `/root/.hermes`, `/var/log/pods`, Technitium logs, `/opt`, `/srv/nouride`).
+  echo "=== 5. Live Technitium lan zone records ==="
+  dig +short @127.0.0.1 AXFR lan 2>/dev/null || ls -la /var/lib/technitium-dns-server/zones/ 2>/dev/null || true
+} | tee "$OUT"
+EOF
+```
 
-## Unverified items and open questions
+Also audit Cloudflare Tunnel `*.ssamu.id` ingress rules (via Cloudflare dashboard or API token from workstation) and record which `*.ssamu.id` hostnames point to `192.168.50.239`–`.251`, and which host runs their `cloudflared` daemon (so we know whether migrated apps must bind `192.168.50.200` / go through Caddy or `127.0.0.1`).
 
-- No migration step was executed, so all time estimates and reclaim numbers are estimates from measured sizes.
-- Nextcloud live is v34 while nixpkgs 26.05 packages v33/v35; exact upgrade path after 26.11 upgrade must be checked.
-- Immich native module (2.7.5/3.4.3) lags live v4.0.0; whether 26.11's nixpkgs catches up was not verified.
-- Memos live 26.11.0 vs nixpkgs 0.25.3/0.31.0 and memogram 26.10 compatibility not tested; custom `memogram:26.11.3-dev` and `vm-bot:0.5.1` source locations were not found on host.
-- Whether `deepseek-harness` is still wanted; whether OpenObserve at `192.168.50.230` is retired or moved; whether `kubewall` is still used.
-- Public `*.ssamu.id` routing via cloudflared was not verified locally (tunnel config in repo is a catch-all 404); LAN `.lan` names only.
-- `blackbox-exporter`, `pve-exporter`, `snmp-exporter` native NixOS exporter modules were not confirmed in the verification pass; check before choosing `oci-containers`.
-- TrueNAS snapshots/backup policy beyond what k3s sees was not audited; iSCSI LUN raw reuse versus logical export is a decision per volume.
+##### Task `W1-C`: Parallel logical dumps of ALL databases + integrity verification
+
+```bash
+ssh moo@home 'sudo bash -se' <<'EOF'
+export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+DUMP_DIR=/var/backups/k3s-migration-20261224/db-dumps
+install -d -m 0700 "$DUMP_DIR"
+umask 077
+
+# Run independent DB dumps concurrently, then wait & check every exit code
+pids=()
+
+# 1. Forgejo PostgreSQL
+(kubectl -n homelab exec deploy/forgejo-db -- sh -c 'pg_dump -U "$POSTGRES_USER" -d "${POSTGRES_DB:-forgejo}" -Fc' \
+  > "$DUMP_DIR/forgejo.pg.dump") & pids+=($!)
+
+# 2. Nextcloud PostgreSQL
+(kubectl -n homelab exec deploy/nextcloud-postgres -- sh -c 'pg_dump -U "$POSTGRES_USER" -d "${POSTGRES_DB:-nextcloud}" -Fc' \
+  > "$DUMP_DIR/nextcloud.pg.dump") & pids+=($!)
+
+# 3. Immich PostgreSQL 19 (plain sql.gz matching official restore format + custom dump)
+(kubectl -n homelab exec deploy/immich -c postgres -- \
+  pg_dump --clean --if-exists --dbname=immich --username=postgres \
+  | gzip > "$DUMP_DIR/immich.pg19.sql.gz") & pids+=($!)
+
+# 4. BookStack MariaDB
+(kubectl -n homelab exec deploy/bookstack-db -- sh -c 'mariadb-dump -u root -p"$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers "${MYSQL_DATABASE:-bookstack}"' \
+  | gzip > "$DUMP_DIR/bookstack.mariadb.sql.gz") & pids+=($!)
+
+# 5. Passbolt MariaDB
+(kubectl -n homelab exec deploy/passbolt-db -- sh -c 'mariadb-dump -u root -p"$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers "${MYSQL_DATABASE:-passbolt}"' \
+  | gzip > "$DUMP_DIR/passbolt.mariadb.sql.gz") & pids+=($!)
+
+# 6. Perses MariaDB + JSON dashboard export via API
+(kubectl -n homelab exec deploy/perses-mariadb -- sh -c 'mariadb-dump -u root -p"$MYSQL_ROOT_PASSWORD" --single-transaction "${MYSQL_DATABASE:-perses}"' \
+  | gzip > "$DUMP_DIR/perses.mariadb.sql.gz" \
+  && curl -fsS http://10.43.155.107:8080/api/v1/dashboards > "$DUMP_DIR/perses-dashboards.json" \
+  && curl -fsS http://10.43.155.107:8080/api/v1/datasources > "$DUMP_DIR/perses-datasources.json" \
+  && curl -fsS http://10.43.155.107:8080/api/v1/projects > "$DUMP_DIR/perses-projects.json") & pids+=($!)
+
+# 7. Memos SQLite + Uptime Kuma SQLite (consistent copy)
+(kubectl -n homelab exec deploy/memos -- sh -c 'tar czf - -C /var/opt/memos .' > "$DUMP_DIR/memos-data.tgz") & pids+=($!)
+(kubectl -n homelab exec deploy/uptime-kuma -- sh -c 'tar czf - -C /app/data .' > "$DUMP_DIR/uptime-kuma-data.tgz") & pids+=($!)
+
+fail=0
+for pid in "${pids[@]}"; do wait "$pid" || fail=1; done
+[ "$fail" -eq 0 ] || { echo "ONE OR MORE DUMPS FAILED" >&2; exit 1; }
+
+# Verify archive integrity & record checksums
+for f in "$DUMP_DIR"/*.gz "$DUMP_DIR"/*.tgz; do gzip -t "$f"; done
+sha256sum "$DUMP_DIR"/* | tee "$DUMP_DIR/SHA256SUMS"
+ls -lh "$DUMP_DIR"
+EOF
+```
+
+*(Note: verify actual Deployment names `nextcloud-postgres`, `bookstack-db`, `passbolt-db`, `perses-mariadb` against `kubectl -n homelab get deploy` on `home` if any differ slightly.)*
+
+##### Task `W1-D`: Lock NixOS 26.11 package versions & record pinned container digests (read-only)
+
+```bash
+ssh moo@home 'sudo bash -se' <<'EOF'
+# 1. Inspect exact package versions in our pinned nixos-26.11 flake
+for pkg in forgejo forgejo-lts nextcloud33 nextcloud34 nextcloud35 immich bookstack couchdb copyparty memos memogram perses uptime-kuma victoriametrics prometheus-alertmanager prometheus-node-exporter prometheus-blackbox-exporter prometheus-snmp-exporter prometheus-pve-exporter; do
+  ver=$(nix eval --raw "github:txtsamu/home-nixos#nixosConfigurations.home.pkgs.${pkg}.version" 2>/dev/null || echo "N/A")
+  printf "%-30s %s\n" "$pkg" "$ver"
+done
+
+# 2. Record exact live image digests for every container-only workload
+echo "=== Live container image digests ==="
+KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl -n homelab get pods -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{range .status.containerStatuses[*]}  {.name}: {.image} -> {.imageID}{"\n"}{end}{end}'
+EOF
+```
+
+#### Sync Gate 1 -> Wave 1B (Serial): TrueNAS ZFS snapshots (ONLY AFTER `W1-C` completes!)
+
+```bash
+TS=pre-k3s-migration-20261224
+ssh -o BatchMode=yes moo@192.168.50.10 "
+  sudo -n zfs snapshot data/photos@${TS} &&
+  sudo -n zfs snapshot data/immich-upload@${TS} &&
+  sudo -n zfs snapshot data/nextcloud@${TS} &&
+  sudo -n zfs snapshot -r data/k8s-warp-iscsi@${TS} &&
+  sudo -n zfs list -t snapshot -o name,creation | grep ${TS}
+"
+```
+
+**Pass criteria:** All 4 dataset/recursive snapshots listed; 0 PVs have `reclaimPolicy: Delete`; every dump passes `gzip -t` and checksum verification.
+
+---
+
+### Phase 2: Dead workloads, OpenObserve removal & disk reclaim (parallel)
+
+Reclaiming ~3.5–4 GiB now gives comfortable headroom (~28 GiB free on `/`) for all native `/var/lib/<service>` state before k3s is removed.
+
+#### Task `W2-A`: Clean dead k3s workloads & stale DNS records
+
+```bash
+ssh moo@home 'sudo bash -se' <<'EOF'
+export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+
+# 1. Remove dead scaled-0 apps & orphaned metadata
+for d in crawl4ai searxng suwayomi; do
+  kubectl -n homelab delete deploy,svc "$d" --ignore-not-found
+done
+kubectl -n homelab delete secret crawl4ai-env searxng-settings suwayomi-env ghcr-pull-secret --ignore-not-found
+kubectl -n homelab delete configmap kuma-tool --ignore-not-found
+
+# 2. Remove zero-replica old ReplicaSets in homelab
+kubectl -n homelab get rs -o jsonpath='{range .items[?(@.spec.replicas==0)]}{.metadata.name}{"\n"}{end}' \
+  | xargs -r kubectl -n homelab delete rs
+
+# 3. Uninstall unused cert-manager (confirmed 0 Issuers/Certificates/Ingress)
+helm uninstall -n cert-manager cert-manager || true
+EOF
+```
+
+Also delete stale Technitium A records (`mihon`, `bastion`, `grafana`, `jellyfin`, `openwebui`, `syncyomi`) via Technitium web UI (`https://dns.lan`) or API, and decide **`deepseek-harness`** now (if retiring: `kubectl -n homelab delete deploy,svc deepseek-harness`; keep PVC/local-path archived until retention passes).
+
+#### Task `W2-B`: Remove dead NixOS modules (`observability.nix`, `scheduled-jobs.nix`), `mihon.lan`, and reclaim caches/GC roots
+
+1. In `home-nixos` PR `chore/cleanup-dead-modules`:
+   - Remove `./observability.nix` import from `hosts/home/configuration.nix` and delete `hosts/home/observability.nix` (OpenObserve `192.168.50.230:5080` was deliberately removed 2026-12-09).
+   - Delete commented-out `hosts/home/scheduled-jobs.nix` and `hosts/home/tg-notify.py`.
+   - Remove `"mihon.lan"` from `hosts/home/proxy.nix`.
+   - Merge and deploy: `ssh moo@home 'sudo nixos-rebuild switch --flake github:txtsamu/home-nixos#home --refresh'`
+2. Reclaim dead host files, stale GC roots, and regenerable caches:
+
+```bash
+ssh moo@home 'sudo bash -se' <<'EOF'
+# Remove dead OpenObserve host env + Checkmk leftovers + removed-site Caddy logs
+rm -rf /var/lib/otelcol-o2 /var/lib/check_mk_agent /var/lib/cmk-agent /var/log/check_mk_agent
+rm -f /var/log/caddy/access-{rancher,monitor,bastion,grafana,jellyfin,openwebui}.lan.log
+
+# Remove stale GC roots & regenerable caches (~3.5 GiB reclaim)
+rm -f /home/moo/result /root/result /root/gc-roots/hermes-python
+rm -rf /root/.hermes/cache /root/.cache /home/moo/.cache
+nix-collect-garbage -d
+
+# Verify free disk space (target: >= 27 GiB free)
+df -h /
+systemctl --failed
+EOF
+```
+
+*(Security hygiene check during Phase 2: move `/root/age-recovery-key.txt` off-host or rotate/rekey if unintended; rotate credentials leaked in `vmalert` OpenObserve args and `suwayomi-env`.)*
+
+---
+
+### Phase 3: Host plumbing (parallel authoring -> single batched rebuild)
+
+#### Parallel Authoring (3 subagents in separate `home-nixos` git worktrees)
+
+##### Task `W3-A`: `hosts/home/storage.nix` + `hosts/home/backups.nix`
+
+- **`hosts/home/storage.nix`**:
+  - Move `boot.supportedFilesystems = [ "nfs" ];` and `services.rpcbind.enable = true;` out of `k3s.nix` into `storage.nix` (so removing `k3s.nix` in Phase 7 never breaks NFS!).
+  - Move `/mnt/photos` from `tiktok-bot.nix` into `storage.nix`, and add `/mnt/immich-upload`, `/mnt/nextcloud`, and `/mnt/homelab-backups` (new TrueNAS NFS dataset for `restic`, or use SFTP to `192.168.50.10`):
+    ```nix
+    fileSystems = let
+      nfsOpts = [ "_netdev" "nofail" "x-systemd.automount" "x-systemd.idle-timeout=0" ];
+    in {
+      "/mnt/photos" = { device = "192.168.50.10:/mnt/data/photos"; fsType = "nfs4"; options = nfsOpts; };
+      "/mnt/immich-upload" = { device = "192.168.50.10:/mnt/data/immich-upload"; fsType = "nfs4"; options = nfsOpts; };
+      "/mnt/nextcloud" = { device = "192.168.50.10:/mnt/data/nextcloud"; fsType = "nfs4"; options = nfsOpts; };
+    };
+    ```
+- **`hosts/home/backups.nix`** (delivers **zero-data-loss** goal natively):
+  - `services.postgresqlBackup`: `enable = true; backupAll = false; databases = [ "forgejo" "nextcloud" ]; location = "/var/backups/postgresql"; startAt = "*-*-* 02:30:00";`
+  - `services.mysqlBackup`: `enable = true; singleTransaction = true; databases = [ "bookstack" "passbolt" ]; location = "/var/backups/mysql"; startAt = "*-*-* 02:45:00";`
+  - `systemd.services.sqlite-backup` + timer (`02:50:00`): runs `sqlite3 <db> ".backup '/var/backups/sqlite/<app>.db'"` cleanly for `uptime-kuma`, `memos`, `gowa` (never raw-copies live WAL SQLite files).
+  - `services.restic.backups.nas`: runs at `03:15:00` (after all DB dumps finish!), backs up `/var/backups`, `/var/lib/{forgejo,nextcloud,bookstack,couchdb,uptime-kuma,memos,memogram,passbolt,gowa,hoodik,victoriametrics,technitium-dns-server}`, `/opt/tiktok-bot`, `/root/.hermes` to TrueNAS (`sftp:moo@192.168.50.10:/mnt/data/backups/home-restic` or dedicated NFS mount), with `passwordFile = config.age.secrets.restic-password.path`, `initialize = true`, `pruneOpts = [ "--keep-daily 14" "--keep-weekly 8" "--keep-monthly 6" ]`, `checkOpts = [ "--read-data-subset=5%" ]`.
+
+##### Task `W3-B`: Flake inputs (`quadlet-nix`, `copyparty`) + `hosts/home/databases.nix`
+
+- Add flake inputs with `.inputs.nixpkgs.follows = "nixpkgs"`:
+  - `quadlet-nix.url = "github:SEIAROTg/quadlet-nix";`
+  - `copyparty.url = "github:9001/copyparty";`
+  - Enable `virtualisation.podman = { enable = true; autoPrune.enable = true; defaultNetwork.settings.dns_enabled = true; };` and `virtualisation.quadlet.enable = true;`.
+- Create **`hosts/home/databases.nix`**:
+  - `services.postgresql`: `enable = true; package = pkgs.postgresql_16;` (explicitly pinned so future NixOS upgrades never auto-jump major PG versions unexpectedly; set `ensureDatabases` / `ensureUsers` as Wave 5 apps land).
+  - `services.mysql`: `enable = true; package = pkgs.mariadb;` (MariaDB 11.8 for BookStack + Passbolt).
+  - `services.nginx`: bind strictly to `127.0.0.1` (`defaultHTTPListenPort = 8081; defaultListenAddresses = [ "127.0.0.1" ];`) so Nginx NEVER touches `:80` or `:443` when Nextcloud/BookStack enable it.
+
+##### Task `W3-C`: `proxy.nix` log rotation + agenix secrets bootstrap
+
+- Update `hosts/home/proxy.nix` generator so every virtualHost gets bounded native Caddy access logs:
+  ```nix
+  log {
+    output file /var/log/caddy/access-${name}.log {
+      roll_size 10MB
+      roll_keep 5
+      roll_keep_days 14
+    }
+  }
+  ```
+- Create purpose-built agenix secrets under `secrets/*.age` (using the live `home` + `recovery` recipients in `secrets/secrets.nix`, never dumping raw k8s Secret YAML into git):
+  ```bash
+  # Example pattern (run on a host with recovery key or as root on home with /etc/ssh/ssh_host_ed25519_key):
+  nix run github:ryantm/agenix -- -e secrets/restic-password.age -i /etc/ssh/ssh_host_ed25519_key
+  ```
+  Secrets to create for Waves 3–6: `restic-password`, `vm-bot-env`, `memogram-env`, `couchdb-admin-ini`, `bookstack-env`, `passbolt-env`, `gowa-env`, `hoodik-env`, `forgejo-db-pass`, `nextcloud-db-pass`, `immich-env`, `alertmanager-env`, `pve-exporter-yml`, `snmp-exporter-yml`.
+
+#### Coordinator Apply & Verify (Phase 3)
+
+```bash
+# On workstation: merge W3-A/B/C, validate formatting & eval
+nix fmt && nix flake check --show-trace
+rtk git push origin main
+
+# On home: TEST first (auto-reverts on reboot if network/mounts fail!), then SWITCH
+ssh moo@home 'sudo nixos-rebuild test --flake github:txtsamu/home-nixos#home --refresh'
+ssh moo@home '
+  set -e
+  caddy validate --config /etc/caddy/caddy_config
+  systemctl is-active caddy postgresql mysql podman.socket
+  ls -ld /mnt/photos /mnt/immich-upload /mnt/nextcloud
+  ss -tlnp | grep -E ":80 |:443 |:5432 |:3306 "
+'
+ssh moo@home 'sudo nixos-rebuild switch --flake github:txtsamu/home-nixos#home --refresh'
+```
+
+**Pass criteria:** Caddy binds `:80/:443`; PostgreSQL & MariaDB bound to `127.0.0.1`/Unix sockets only; all 3 NFS mounts readable; existing k3s apps still reachable through Caddy.
+
+---
+
+### Phase 4: Simple apps (12 apps in 2 parallelized waves — 2 rebuilds total)
+
+#### Wave 4A: `cka-visual`, `uptime-kuma`, `vm-bot`, `copyparty`, `couchdb`, `memos` + `memogram`
+
+1. **Parallel Authoring (6 git worktrees, zero shared file conflicts):**
+   - `hosts/home/apps/cka-visual.nix`: static files served directly by Caddy `file_server` for `cka.lan`.
+   - `hosts/home/apps/uptime-kuma.nix`: `services.uptime-kuma.enable = true;` on `127.0.0.1:3001`, `/var/lib/uptime-kuma`.
+   - `hosts/home/apps/vm-bot.nix`: `pkgs.buildNpmPackage` from `vm-bot` repo (or pinned flake input/tarball), `EnvironmentFile = config.age.secrets.vm-bot-env.path`, `KUMA_METRICS_URL=http://127.0.0.1:3001/metrics`, `KUMA_UI_URL=https://uptime.lan`, hardened systemd unit (`DynamicUser`, `ProtectSystem=strict`, `MemoryMax=128M`).
+   - `hosts/home/apps/copyparty.nix`: `services.copyparty` via upstream flake on `127.0.0.1:3923`, mounting `/mnt/photos` with `RequiresMountsFor = "/mnt/photos"`.
+   - `hosts/home/apps/couchdb.nix`: `services.couchdb` (if 26.11 version `>= 3.5.3`; else `quadlet-nix` pinned `couchdb:3.5.3@sha256:...`), `extraConfigFiles = [ config.age.secrets.couchdb-admin-ini.path ]`, bound to `127.0.0.1:5984`.
+   - `hosts/home/apps/memos.nix`: if 26.11 `memos >= 26.11.0`, use `services.memos` on `127.0.0.1:5230` (do NOT enable buggy `openFirewall` option); otherwise use `quadlet-nix` pinned to `docker.io/neosmemo/memos:26.11.0@sha256:...` with `/var/lib/memos:/var/opt/memos`. Plus `systemd.services.memogram` using `pkgs.memogram` (pointing `SERVER_ADDR=http://127.0.0.1:5230`, `DATA=/var/lib/memogram/data.txt`, `EnvironmentFile = config.age.secrets.memogram-env.path`).
+
+2. **Serial Coordinator Cutover (Wave 4A):**
+   ```bash
+   ssh moo@home 'sudo bash -se' <<'EOF'
+   export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+
+   # 1. Stop Telegram bots & stateful writers BEFORE copying final state (prevents 409 Conflict & SQLite corruption)
+   for d in vm-bot memogram uptime-kuma memos couchdb copyparty cka-visual; do
+     kubectl -n homelab scale deploy/"$d" --replicas=0
+   done
+   for d in vm-bot memogram uptime-kuma memos couchdb copyparty cka-visual; do
+     kubectl -n homelab wait --for=delete pod -l app="$d" --timeout=120s 2>/dev/null || true
+   done
+   kubectl -n homelab wait --for=delete pod -l app.kubernetes.io/name=vm-bot --timeout=120s 2>/dev/null || true
+
+   # 2. Extract cka-visual ConfigMap, copy final state from Phase 1 dumps or paused PVC mount into /var/lib/<app>
+   install -d -m 0755 /var/www/cka-visual
+   kubectl -n homelab get cm cka-visual -o json | jq -r '.data | to_entries[] | "\(.key)\t\(.value)"' \
+     | while IFS=$'\t' read -r k v; do printf '%s' "$v" > "/var/www/cka-visual/$k"; done
+
+   # Restore Uptime Kuma & Memos SQLite from consistent dumps (or final pod-stopped PVC copy)
+   install -d -m 0750 /var/lib/uptime-kuma /var/lib/memos /var/lib/memogram /var/lib/couchdb
+   tar xzf /var/backups/k3s-migration-20261224/db-dumps/uptime-kuma-data.tgz -C /var/lib/uptime-kuma
+   tar xzf /var/backups/k3s-migration-20261224/db-dumps/memos-data.tgz -C /var/lib/memos
+   # Copy memogram-data from local-path PVC directly (8K):
+   MEMOGRAM_SRC=$(find /var/lib/rancher/k3s/storage -maxdepth 1 -type d -name '*memogram-data*' | head -1)
+   [ -n "$MEMOGRAM_SRC" ] && cp -a "$MEMOGRAM_SRC"/. /var/lib/memogram/
+   EOF
+
+   # 3. Coordinator merges Wave 4A imports + Caddy upstreams in proxy.nix, pushes, tests & switches
+   ssh moo@home 'sudo nixos-rebuild test --flake github:txtsamu/home-nixos#home --refresh'
+   # Verify ownership of /var/lib/{uptime-kuma,memos,memogram,couchdb} matches NixOS service users, restart if needed
+   ssh moo@home 'sudo nixos-rebuild switch --flake github:txtsamu/home-nixos#home --refresh'
+   ```
+   *(For CouchDB, copy `/opt/couchdb/data` out of its iSCSI PVC before scaling down or via a short-lived read-only helper pod before `nixos-rebuild test`, and update any Obsidian LiveSync / Cloudflare Tunnel target from `192.168.50.243:5984` to `https://couchdb.lan` / `127.0.0.1:5984`.)*
+
+3. **Parallel Verification (Wave 4A — 3 read-only subagents):**
+   - **Agent V4A-1 (HTTP/TLS):** `curl -skI https://{cka,uptime,copyparty,note,couchdb}.lan/` all 200/302; `curl -fsS http://127.0.0.1:5984/_up` returns `{"status":"ok"}`.
+   - **Agent V4A-2 (Bots & Logs):** `journalctl -u vm-bot -u memogram --since "5 min ago"` shows zero `409 Conflict` and `Memogram started` / `vm-bot` connected; test `/monitors` in Telegram.
+   - **Agent V4A-3 (Data & Resources):** Confirm Uptime Kuma monitor count matches pre-migration; create & delete a test memo via `note.lan`; verify `copyparty.lan` lists `/mnt/photos`; check `systemctl --failed` = 0.
+
+#### Wave 4B: `bookstack`, `passbolt`, `gowa`, `hoodik`, `cekping-agent` (+ retire `route-manager`)
+
+1. **Parallel Authoring (5 git worktrees):**
+   - `hosts/home/apps/bookstack.nix`: `services.bookstack` with `services.mysql` DB `bookstack`, `hostname = "bookstack.lan"`, Nginx vhost bound strictly to `127.0.0.1:8082`, `settings.APP_URL = "https://bookstack.lan"`, `APP_KEY_FILE` & `DB_PASSWORD_FILE` from agenix.
+   - `hosts/home/apps/passbolt.nix`: `quadlet-nix` container pinned to `passbolt/passbolt:5.17.0-1-ce@sha256:...` bound to `127.0.0.1:8084`, talking to host MariaDB `11.8` (`services.mysql` DB `passbolt`) or dedicated Quadlet MariaDB container, bind-mounting `/var/lib/passbolt/{gpg,jwt}`.
+   - `hosts/home/apps/gowa.nix`: `quadlet-nix` container pinned to `go-whatsapp-web-multidevice:v9.8.0@sha256:...` on `127.0.0.1:3002`, bind-mounting `/var/lib/gowa/{data,statics}`.
+   - `hosts/home/apps/hoodik.nix`: `quadlet-nix` container pinned to `hudik/hoodik:v2.6.1@sha256:...` on `127.0.0.1:5443`, bind-mounting `/var/lib/hoodik`.
+   - `hosts/home/apps/cekping-agent.nix`: `quadlet-nix` container pinned to live digest `sha256:7384...` (outbound only).
+   - Remove `route.lan`, `import /var/lib/route-manager/*.caddy`, and `caddy-routes-reload.{path,service}` from `proxy.nix` once `cka.lan`, `gowa.lan`, `note.lan` are all static in `proxy.nix`.
+
+2. **Serial Coordinator Cutover (Wave 4B):**
+   - Scale k3s `bookstack-app`, `passbolt`, `gowa`, `hoodik`, `cekping-agent`, `route-manager` to `0` (`kubectl wait --for=delete`).
+   - Copy files from paused PVCs (via single read-only helper pod or temporary iSCSI mount) into `/var/lib/{bookstack,passbolt,gowa,hoodik}`.
+   - Restore `bookstack.mariadb.sql.gz` and `passbolt.mariadb.sql.gz` into host MariaDB (`zcat ... | sudo mariadb bookstack`).
+   - Deploy via `nixos-rebuild test` -> verify -> `nixos-rebuild switch`.
+   - **Update external callers found in `W1-B`:** update `/root/.hermes/scripts/gowa_chat_digest.sh` and `gowa_archive.sh` from `192.168.50.240:3000` -> `http://127.0.0.1:3002` (or `https://gowa.lan`), and update Cloudflare Tunnel `*.ssamu.id` origins for Passbolt/Hoodik/BookStack if any.
+
+3. **Parallel Verification (Wave 4B — 3 read-only subagents):**
+   - **Agent V4B-1:** `curl -skI https://{bookstack,gowa,passbolt,hoodik}.lan/`; Passbolt `curl -fsS http://127.0.0.1:8084/healthcheck.json` all green.
+   - **Agent V4B-2:** Confirm Gowa WhatsApp device session stays logged in (no QR re-pair needed) + dry-run `gowa_chat_digest.sh`; confirm `cekping-agent` logs healthy heartbeats.
+   - **Agent V4B-3:** Confirm BookStack uploads/images load and login works; confirm Hoodik encrypted vault loads; confirm `route-manager` unit/glob removed cleanly and `caddy validate` succeeds.
+
+---
+
+### Phase 5: Database-coupled apps (parallel authoring, 3 serial sub-waves)
+
+Author all 4 modules in **parallel git worktrees** first (`hosts/home/apps/{forgejo,perses,nextcloud,immich}.nix`), run `nix flake check`, then cut over in 3 isolated sub-waves so blast radius stays minimal:
+
+#### Sub-wave 5A: Forgejo (`16.0.7 -> 17.x`) + Perses (file DB)
+
+- **Forgejo:**
+  - `services.forgejo = { enable = true; package = pkgs.forgejo; stateDir = "/var/lib/forgejo"; database = { type = "postgres"; createDatabase = true; }; settings.server = { HTTP_ADDR = "127.0.0.1"; HTTP_PORT = 3500; START_SSH_SERVER = true; SSH_PORT = 2223; DOMAIN = "git.ssamu.id"; ROOT_URL = "https://git.ssamu.id/"; }; };`
+  - Open TCP `2223` in `networking.firewall.allowedTCPPorts`.
+  - Scale k3s `forgejo-app` to `0`, take a fresh `pg_dump -Fc`, copy `forgejo-data` (1.3G: git repos, avatars, attachments, `app.ini` secrets like `SECRET_KEY` and `INTERNAL_TOKEN`!) into `/var/lib/forgejo`, restore `pg_dump` into host PG `forgejo` DB (`sudo -u postgres pg_restore -d forgejo --clean --if-exists`), run `nixos-rebuild test` -> `switch`.
+  - Update Cloudflare Tunnel `git.ssamu.id` origin from `192.168.50.249:3500` -> `http://127.0.0.1:3500` (or `https://forgejo.lan`).
+  - **Verify:** `journalctl -u forgejo` shows clean 16 -> 17 migration; `curl -fsS http://127.0.0.1:3500/api/v1/version`; test `git ls-remote ssh://git@192.168.50.200:2223/samu/diskos.git` and pull-mirror sync; verify repo row count matches pre-migration.
+
+- **Perses (file DB — 100% declarative!):**
+  - `services.perses = { enable = true; listenAddress = "127.0.0.1"; port = 8083; settings.database.file = { folder = "/var/lib/perses/data"; extension = "json"; }; };`
+  - Import the exported `perses-projects.json`, `perses-datasources.json`, and `perses-dashboards.json` (8 dashboards / 383 panels) via Perses API (temporarily pointing datasource at `http://192.168.50.200` / `vmsingle` until Phase 6, then `http://127.0.0.1:8428`), repoint `perses.lan -> 127.0.0.1:8083`, scale k3s `perses` & `perses-mariadb` to `0`.
+  - **Verify:** All 8 dashboards open on `https://perses.lan` with live graphs.
+
+#### Sub-wave 5B: Nextcloud (`34.0.5` -> native `nextcloud34` or `nextcloud35`)
+
+- **Nextcloud:**
+  - Use `services.nextcloud.package = pkgs.nextcloud34;` (exact major match; bump to `nextcloud35` later as its own change!).
+  - Point `datadir = "/mnt/nextcloud";`, `home = "/var/lib/nextcloud";`, `database.createLocally = false;` (or pre-create DB/user cleanly and restore dump BEFORE starting `nextcloud-setup.service`!), `configureRedis = true;`, `config.trustedProxies = [ "127.0.0.1" "::1" ];`.
+  - Bind `services.nginx.virtualHosts."nextcloud.lan".listen = [ { addr = "127.0.0.1"; port = 8081; } ];` and repoint Caddy `nextcloud.lan -> 127.0.0.1:8081`.
+  - **CRITICAL:** Preserve `passwordsalt`, `secret`, and `instanceid` from live `config/config.php`! Do NOT let `maintenance:install` wipe or overwrite `config.php`.
+  - Scale k3s `nextcloud` to `0`, take fresh `pg_dump -Fc`, restore into host PG `nextcloud` DB, copy app/config metadata (894M `nextcloud-app-data`) preserving ownership (`nextcloud:nextcloud`), run `nixos-rebuild test` -> `switch`, then run `sudo nextcloud-occ upgrade` if prompted and `sudo nextcloud-occ status`.
+  - **Verify:** `sudo nextcloud-occ status` (`installed: true`, `maintenance: false`); WebDAV upload/delete test; check `https://nextcloud.lan` + `*.ssamu.id` if exposed.
+
+#### Sub-wave 5C: Immich v4 (`quadlet-nix` isolated stack)
+
+- **Why `quadlet-nix` instead of `services.immich`:** Live Immich is `v4.0.0` on `postgres:19-vectorchord1.5.0` + `valkey:9.1.2`, while NixOS 26.11 lags on `v3.4.x` AND `services.immich` collides with the singleton host `services.postgresql` used by Forgejo/Nextcloud. Running Immich v4 as a declarative `quadlet-nix` stack (3 units on a private `immich.network`) gives 100% version parity, zero DB collision, zero `mediaLocation` path migration, and pinned `@sha256:` reproducibility.
+- **Cutover steps (Coordinator, outside 02:00 / `0 */6` scan windows):**
+  1. Scale k3s `deploy/immich` to `0` and `kubectl -n homelab wait --for=delete pod -l app=immich --timeout=120s`.
+  2. Copy `/var/lib/postgresql/data/19` (5.2G) from `immich-db-data-v2` into `/var/lib/immich-pg19/19` (or mount `immich-db-data-v2` read-only via a 1-shot copy pod / host iSCSI copy — keeping `immich-db-data-v2` untouched as instant rollback!). Verify `cat /var/lib/immich-pg19/19/PG_VERSION` = `19`.
+  3. Deploy `hosts/home/apps/immich.nix` (`immich.network`, `immich-postgres.container` pinned `ghcr.io/immich-app/postgres:19-vectorchord1.5.0@sha256:...` with `ShmSize=128m` + `127.0.0.1:5433:5432`, `immich-valkey.container` pinned `valkey/valkey:9.1.2@sha256:...`, `immich-server.container` pinned `ghcr.io/immich-app/immich-server:v4.0.0@sha256:...` with `/mnt/immich-upload:/usr/src/app/upload`, `/mnt/photos:/mnt/photos`, `RequiresMountsFor=/mnt/immich-upload /mnt/photos`, `127.0.0.1:2283:2283`, `IMMICH_CONFIG_MACHINE_LEARNING_ENABLED=false`).
+  4. Update `/root/.hermes/scripts/immich_trash_cleanup.py` so it connects to `127.0.0.1:5433` (instead of `kubectl -n homelab exec deploy/immich -c postgres -- psql`) and `http://127.0.0.1:2283` (instead of `192.168.50.251:2283`).
+  5. Repoint `immich.lan -> 127.0.0.1:2283`, run `nixos-rebuild test` -> `switch`.
+
+#### Parallel Verification (Wave 5 — 3 read-only subagents)
+
+```bash
+# Agent V5-1: Immich API, PG19 checksums, asset count baseline (432,009), & trash cron dry-run
+ssh moo@home 'sudo bash -se' <<'EOF'
+curl -fsS http://127.0.0.1:2283/api/server/version && echo
+curl -fsS http://127.0.0.1:2283/api/server/ping && echo
+podman exec immich-postgres psql -U postgres -d immich -At -c "
+  SELECT 'pg_ver=' || version();
+  SELECT 'assets_total=' || count(*) FROM asset;
+  SELECT 'assets_offline=' || count(*) FROM asset WHERE \"isOffline\" = true;
+  SELECT 'checksum_failures=' || coalesce(sum(checksum_failures),0) FROM pg_stat_database;
+"
+python3 /root/.hermes/scripts/immich_trash_cleanup.py cleanup --dry-run --out-dir /tmp/immich-native-trash-dryrun
+EOF
+
+# Agent V5-2: Forgejo + Nextcloud + Perses functional checks
+ssh moo@home 'sudo bash -se' <<'EOF'
+curl -fsS http://127.0.0.1:3500/api/v1/version && echo
+sudo -u nextcloud nextcloud-occ status
+curl -skI https://nextcloud.lan/ | head -5
+curl -fsS http://127.0.0.1:8083/api/v1/dashboards | jq length
+EOF
+
+# Agent V5-3: Trigger & verify automated backup pipeline end-to-end!
+ssh moo@home 'sudo bash -se' <<'EOF'
+systemctl start postgresqlBackup.service mysqlBackup.service sqlite-backup.service
+systemctl start restic-backups-nas.service
+systemctl status restic-backups-nas.service --no-pager
+EOF
+```
+
+---
+
+### Phase 6: Observability stack (1 wave rebuild)
+
+#### Parallel Authoring (3 worktrees -> `hosts/home/apps/monitoring.nix`)
+
+1. **Agent W6-A (TSDB + Alerting):**
+   - `services.victoriametrics`: `enable = true; listenAddress = "127.0.0.1:8428"; stateDir = "victoriametrics"; retentionPeriod = "62d";`
+   - `services.vmalert.instances.home`: copy all 5 rule groups (21 alerts) + add a **`SystemdBackupFailed` alert** for `restic-backups-nas.service`, `postgresqlBackup.service`, `mysqlBackup.service`. Point `datasource.url = "http://127.0.0.1:8428"`, `notifier.url = "http://127.0.0.1:9093"`. **DROP** the broken OpenObserve remote-write flag and credentials!
+   - `services.prometheus.alertmanager`: `listenAddress = "127.0.0.1"; port = 9093; environmentFile = config.age.secrets.alertmanager-env.path;` preserving the Telegram receiver (remember to escape literal `$` as `$$` because NixOS runs `envsubst` on alertmanager config!).
+2. **Agent W6-B (Exporters — ALL native NixOS modules!):**
+   - `services.prometheus.exporters.node`: `enable = true; listenAddress = "127.0.0.1"; port = 9100; enabledCollectors = [ "systemd" ];`
+   - `services.prometheus.exporters.blackbox`: `enable = true; listenAddress = "127.0.0.1"; port = 9115; configFile = ./blackbox.yml;`
+   - `services.prometheus.exporters.snmp`: `enable = true; listenAddress = "127.0.0.1"; port = 9116; configurationPath = config.age.secrets.snmp-exporter-yml.path;`
+   - `services.prometheus.exporters.pve`: `enable = true; listenAddress = "127.0.0.1"; port = 9221; configFile = config.age.secrets.pve-exporter-yml.path;` (**single instance** with `px1` and `px2` module blocks replacing both k3s `pve-exporter` and `pve-exporter-px2`!).
+3. **Agent W6-C (`vmagent` static scrape rewrite):**
+   - `services.vmagent`: `enable = true; remoteWrite.url = "http://127.0.0.1:8428/api/v1/write";`
+   - Rewrite scrape jobs to static host targets (`127.0.0.1:9100` node, `127.0.0.1:9115` blackbox, `127.0.0.1:9116` snmp MikroTik, `127.0.0.1:9221` pve `px1`+`px2`, Technitium DNS, Uptime Kuma `127.0.0.1:3001/metrics`, self-scrape `vmsingle`/`vmagent`/`vmalert`/`alertmanager`, plus any remote LAN arm/px hosts).
+   - Drop k3s-only Kubernetes SD jobs (`cadvisor`, `kube-state-metrics`, `cert-manager`, `metallb-controller`, `coredns`, `cgroup-exporter`).
+
+#### Serial Coordinator Cutover (Phase 6)
+
+```bash
+ssh moo@home 'sudo bash -se' <<'EOF'
+export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+
+# 1. Stop k3s vmsingle & vmagent cleanly so TSDB flushes to disk
+kubectl -n homelab scale statefulset/vmsingle-victoria-metrics-single-server --replicas=0
+kubectl -n homelab scale deploy/vmagent-home deploy/vmalert deploy/alertmanager --replicas=0
+kubectl -n homelab wait --for=delete pod -l app.kubernetes.io/name=vmsingle --timeout=120s 2>/dev/null || true
+
+# 2. Copy 3.1G VictoriaMetrics history out of local-path PVC (preserves full 62d history)
+VM_SRC=$(find /var/lib/rancher/k3s/storage -maxdepth 1 -type d -name '*vmsingle*' | head -1)
+test -n "$VM_SRC"
+install -d -m 0750 /var/lib/victoriametrics
+rsync -aHAX --info=progress2 "$VM_SRC"/ /var/lib/victoriametrics/
+EOF
+
+# 3. Deploy native observability stack & point Perses datasource to http://127.0.0.1:8428
+ssh moo@home 'sudo nixos-rebuild test --flake github:txtsamu/home-nixos#home --refresh'
+ssh moo@home 'sudo nixos-rebuild switch --flake github:txtsamu/home-nixos#home --refresh'
+
+# 4. Scale down remaining k3s observability pods (node-exporter, blackbox, snmp, pve, cgroup, kube-state-metrics, kubewall)
+ssh moo@home 'sudo bash -se' <<'EOF'
+export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+for d in blackbox-exporter pve-exporter pve-exporter-px2 snmp-exporter kube-state-metrics; do
+  kubectl -n homelab scale deploy/"$d" --replicas=0 2>/dev/null || true
+done
+EOF
+```
+
+#### Parallel Verification (Phase 6 — 3 read-only subagents)
+
+```bash
+# Agent V6-1: Verify all vmagent scrape targets are UP & historical data exists
+ssh moo@home '
+  curl -fsS http://127.0.0.1:8429/api/v1/targets | jq ".data.activeTargets | group_by(.health) | map({health: .[0].health, count: length})"
+  curl -fsS "http://127.0.0.1:8428/api/v1/query?query=count(up)" | jq .
+'
+
+# Agent V6-2: Verify vmalert loaded all rule groups + zero OpenObserve errors
+ssh moo@home '
+  curl -fsS http://127.0.0.1:8880/api/v1/groups | jq ".data.groups | map({name, rules: (.rules|length)})"
+  journalctl -u vmalert-home --since "5 min ago" | grep -iE "openobserve|error|fail" || echo "CLEAN"
+'
+
+# Agent V6-3: Verify Alertmanager status + Perses dashboards rendering from 127.0.0.1:8428
+ssh moo@home '
+  curl -fsS http://127.0.0.1:9093/api/v2/status | jq .cluster.status
+  curl -sk -o /dev/null -w "perses.lan HTTP %{http_code}\n" https://perses.lan/
+'
+```
+
+---
+
+### Phase 7: Final audit & k3s decommission (ONLY after all waves soak cleanly)
+
+#### Step 7.1 — Mandatory pre-teardown zero-consumer sweep (Retrospective §4)
+
+```bash
+ssh moo@home 'sudo bash -se' <<'EOF'
+export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+
+echo "=== 1. Check for ANY remaining non-platform running pods ==="
+kubectl get pods -A --field-selector=status.phase=Running
+
+echo "=== 2. Confirm ZERO PVs still have Delete reclaim policy ==="
+kubectl get pv -o jsonpath='{range .items[?(@.spec.persistentVolumeReclaimPolicy=="Delete")]}{.metadata.name}{"\n"}{end}'
+
+echo "=== 3. Check for any lingering host callers to k3s/VIPs ==="
+grep -rnE 'kubectl|192\.168\.50\.2[345][0-9]|10\.43\.' /root/.hermes/ /opt/ /srv/ 2>/dev/null || echo "CLEAN"
+EOF
+```
+
+**Gate:** Do NOT proceed if any unexpected pod or caller appears.
+
+#### Step 7.2 — Clean k3s shutdown & CSI iSCSI logout
+
+```bash
+ssh moo@home 'sudo bash -se' <<'EOF'
+# Stop k3s cleanly and detach ONLY :csi- iSCSI sessions (DO NOT touch evomem-kb!)
+systemctl stop k3s.service
+k3s-killall.sh || true
+iscsiadm -m session 2>/dev/null \
+  | sed -n 's/^tcp: \[[0-9]*\] \([^ ,]*\),[0-9]* \(iqn[^ ]*\) .*/\1 \2/p' \
+  | grep ':csi-' \
+  | while read -r portal target; do
+      iscsiadm -m node -p "$portal" -T "$target" --logout || true
+    done
+# Confirm ONLY evomem-kb remains logged in:
+iscsiadm -m session
+EOF
+```
+
+#### Step 7.3 — Remove `k3s.nix` from `home-nixos` & verify clean reboot
+
+1. In `home-nixos` PR `chore/decommission-k3s`:
+   - Remove `./k3s.nix` from `hosts/home/configuration.nix` and delete `hosts/home/k3s.nix` (NFS + `rpcbind` already live in `storage.nix`; `openiscsi` lives in `evomem.nix`).
+   - Remove `"kwall.lan"` from `hosts/home/proxy.nix` (and delete `kwall.lan` DNS record).
+   - Verify `nix flake check`, merge & push.
+2. Deploy with `nixos-rebuild boot` and perform a **real reboot test** (proves clean shutdown, NFS automounts, `evomem-kb` iSCSI mount, Quadlet containers, databases, Caddy, DNS, and backups all come up automatically from cold boot):
+   ```bash
+   ssh moo@home 'sudo nixos-rebuild boot --flake github:txtsamu/home-nixos#home --refresh'
+   ssh moo@home 'sudo systemctl reboot'
+   ```
+3. Post-reboot full verification:
+   ```bash
+   ssh moo@home '
+     set -e
+     systemctl is-system-running
+     systemctl --failed
+     iscsiadm -m session
+     df -h / /mnt/photos /mnt/immich-upload /mnt/nextcloud /root/evomem-kb
+     for h in nextcloud.lan immich.lan uptime.lan bookstack.lan copyparty.lan perses.lan dns.lan note.lan cka.lan gowa.lan forgejo.lan couchdb.lan hoodik.lan passbolt.lan; do
+       printf "%-18s %s\n" "$h" "$(curl -sk -o /dev/null -w "%{http_code}" https://$h/)"
+     done
+   '
+   ```
+4. **Reclaim disk space (ONLY after 48–72h soak; keep `/var/backups/k3s-migration-20261224` and TrueNAS `Retain` zvols for 14–30 days):**
+   ```bash
+   ssh moo@home 'sudo bash -se' <<'EOF'
+   # Archive local-path storage if anything still needed, then remove containerd/k3s/kubelet (~20+ GiB freed)
+   rm -rf /var/lib/rancher /var/lib/kubelet /etc/rancher /var/iscsi
+   nix-collect-garbage -d
+   df -h /
+   EOF
+   ```
+   After 14–30 days of verified native operation + clean `restic` backups, explicitly delete the old TrueNAS `data/k8s-warp-iscsi/*` zvols (including orphan `immich-db-data`) and old pre-migration snapshots, and move/shred `/var/backups/k3s-migration-20261224/k3s-export-20261224.yaml` (contains raw k8s Secrets).
+
+---
+
+## Cleanup audit (reference)
+
+### Safe to remove now (Phase 2)
+- k3s scaled-0 dead apps: `crawl4ai`, `searxng`, `suwayomi`, Secrets `crawl4ai-env`/`searxng-settings`/`suwayomi-env`/`ghcr-pull-secret`, ConfigMap `kuma-tool`, old 0-replica ReplicaSets, `cert-manager` Helm release (0 Issuers/Certs/Ingress).
+- NixOS dead modules: `hosts/home/observability.nix` (`otelcol-o2.service`, confirmed dead since OpenObserve removal 2026-12-09), `hosts/home/scheduled-jobs.nix` + `tg-notify.py`, `mihon.lan` Caddy route.
+- Stale Technitium A records: `mihon`, `bastion`, `grafana`, `jellyfin`, `openwebui`, `syncyomi` (verify `proxmox.lan`).
+- Stale GC roots & caches (~3.5 GiB): `/home/moo/result`, `/root/result`, `/root/gc-roots/hermes-python`, `/root/.hermes/cache` (1.5G), `/root/.cache` (270M), `/home/moo/.cache` (367M), removed-site Caddy logs (~7.7M), `/var/lib/check_mk_agent`, `/var/lib/cmk-agent`, `/var/log/check_mk_agent`, `/var/lib/otelcol-o2`.
+- Tiny host leftovers (~10–13M): `/home/moo/alerting`, `/home/moo/logs`, stale `/home/moo/proxmox-jobs.sqlite3` & `proxmox_mcp.log`, `/home/moo/o2c-*`, `/home/moo/perses-mariadb-backup-20261009.sql`, `/home/moo/kuma-db-backup-20261029.sql`, `/root/k3s-upgrade-backups-20261009`, stale `checkmk-*` manifests.
+
+### Needs owner confirmation before deleting
+- **`deepseek-harness`**: zero logs in 7d (last Nov 29), 1.5G `dsh-state` + VIP `.245`; retire in Phase 2 or migrate via `quadlet-nix` (rotate access token if kept).
+- **`/root/age-recovery-key.txt`** (189B, 0600): `secrets/secrets.nix` states recovery key should stay off-host — verify & remove/rotate.
+- **`immich-db-data`** orphan PV (5Gi, `Retain`) & two older dumps in `/home/moo/immich-backups`: keep until native Immich v4 soaks 14–30 days.
+- **`/root/evomem-backups`** (1.4G) & old `evomem-{archive,proposed,bridge}`: confirm superseded by `/root/evomem-kb`.
+- **`/root/.claude/staging-fedora`** (179M), **`/root/.android`** (248M), **`/root/.gradle`** (150M).
+- **Keep (verified live):** `caddy`, `technitium-dns-server`, `cloudflared`, `evomem`, `headroom-proxy`, `hermes-gateway`, `hermes-mcp`, `proxmox-mcp-plus`, `camofox-browser`, `tiktok-bot`, `nouride`, `iscsid` (for `evomem-kb`), `rpcbind`, `qemu-guest-agent`, `provision-*`, `/root/.npm` (active MCP `npx`), `/root/camofox-browser`, `/root/archive`, `/root/dns-backups`, `/root/hermes-workspace`.
+
+---
+
+## Remaining decision gates (confirm before Phase 2/4)
+
+1. **Retire `deepseek-harness`?** (Zero traffic since Nov 29; retiring saves 1.5G and 1 workload.)
+2. **Confirm `*.ssamu.id` Cloudflare Tunnel host & ingress map** during `W1-B` (which LAN host runs the `*.ssamu.id` `cloudflared` tunnel, and whether any `*.ssamu.id` rules currently point to `192.168.50.239`–`.251`).
+3. **TrueNAS `restic` target path:** prefer SFTP (`sftp:moo@192.168.50.10:/mnt/data/backups/home-restic`) or a dedicated NFS dataset `/mnt/data/backups/home-restic`?
+4. **Confirm `/root/age-recovery-key.txt` handling** (move off-host vs rekey).
 
 ## Related
 
 - [[immich-v4-upgrade-plan-2026-12-18]]
+- [[openobserve-removal-and-usage-comparison-2026-12-09]]
+- [[warp-vm-nixos-migration-retrospective]]
 - [[warp-vm-nixos-migration-plan]]
 - [[home-vm-reboot-hangs-k3s-killall-self-stop-2026-11-28]]
+- [[memos-k3s-deploy-on-home]]
+- [[forgejo-create-pull-mirror-with-temporary-admin-token-2026-11-12]]
 - [[home-k8s-resource-rightsizing-victoriametrics]]
 - [[k3s-swap-nixos-correct-setup]]
 - [[rancher-full-decommission-k3s-home]]
 - [[agenix-technitium-admin-password-fix]]
-- [[technitium-dns-cloudflare-quad9-doh-2026-12-18]]
 
 ## References
 
-NixOS release/update status:
-- [NixOS 26.11 release announcement](https://nixos.org/blog/announcements/2026/nixos-2611/)
+NixOS 26.11 release, upgrade, and fast-deploy practices:
+- [NixOS 26.11 "Zokor" release announcement](https://nixos.org/blog/announcements/2026/nixos-2611/)
 - [nixos-26.05 channel git-revision](https://channels.nixos.org/nixos-26.05/git-revision)
 - [nixos-26.11 channel git-revision](https://channels.nixos.org/nixos-26.11/git-revision)
-- [home-nixos PR #29 (update-flake-lock)](https://github.com/txtsamu/home-nixos/pull/29)
 - [NixOS options manual (stable)](https://nixos.org/manual/nixos/stable/options)
+- [NixOS Wiki: `nixos-rebuild` (`test` / `boot` / `build-vm`)](https://wiki.nixos.org/wiki/Nixos-rebuild)
+- [Nixcademy: Remote builds with `--build-host` and `--target-host`](https://nixcademy.com/posts/nixos-rebuild-remote/)
+- [home-nixos PR #29 (update-flake-lock)](https://github.com/txtsamu/home-nixos/pull/29)
 
-Nixpkgs module sources checked (26.05, commit d2459b10):
-- [forgejo.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/misc/forgejo.nix)
-- [nextcloud.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/web-apps/nextcloud.nix) and [nextcloud.md](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/web-apps/nextcloud.md)
-- [NixOS 26.05 release notes](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/doc/manual/release-notes/rl-2605.section.md)
-- [immich.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/web-apps/immich.nix) and [nixpkgs issue #491953](https://github.com/NixOS/nixpkgs/issues/491953)
+Containers, flakes, and declarative backups:
+- [quadlet-nix (Podman Quadlet NixOS module)](https://github.com/SEIAROTg/quadlet-nix)
+- [Copyparty official repository & NixOS flake module (`9001/copyparty`)](https://github.com/9001/copyparty)
+- [NixOS `postgresqlBackup` & `mysqlBackup` & `restic` modules (NixOS Manual)](https://nixos.org/manual/nixos/stable/options#opt-services.restic.backups)
+- [Caddy `log` directive (`roll_size`, `roll_keep`, `roll_keep_days`)](https://caddyserver.com/docs/caddyfile/directives/log)
+
+Verified NixOS modules & app compatibility:
+- [forgejo.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/misc/forgejo.nix) & [Forgejo release/upgrade notes](https://codeberg.org/forgejo/forgejo/releases)
+- [nextcloud.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/web-apps/nextcloud.nix) & [nextcloud.md](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/web-apps/nextcloud.md)
+- [Nextcloud behind Caddy on NixOS (`services.nginx` port isolation vs `php_fastcgi`)](https://caddy.community/)
+- [immich.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/web-apps/immich.nix), [nixpkgs issue #491953](https://github.com/NixOS/nixpkgs/issues/491953), & [NixOS wiki: Immich](https://wiki.nixos.org/wiki/Immich)
 - [bookstack.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/web-apps/bookstack.nix)
 - [couchdb.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/databases/couchdb.nix)
-- [memos.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/misc/memos.nix)
-- [perses.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/monitoring/perses.nix) and [Perses configuration docs](https://perses.dev/docs/perses/latest/configuration/configuration/)
+- [memos.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/misc/memos.nix), [usememos/memos CalVer & SQLite migration baseline](https://www.usememos.com/docs/install/upgrade), & [usememos/telegram-integration (Memogram)](https://github.com/usememos/telegram-integration)
+- [perses.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/monitoring/perses.nix) & [Perses configuration docs](https://perses.dev/docs/perses/latest/configuration/configuration/)
 - [uptime-kuma.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/monitoring/uptime-kuma.nix)
-- [victoriametrics.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/databases/victoriametrics.nix)
-- [vmagent.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/monitoring/vmagent.nix)
-- [vmalert.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/monitoring/vmalert.nix)
-- [alertmanager.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/monitoring/prometheus/alertmanager.nix)
-- [node exporter module](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/monitoring/prometheus/exporters/node.nix)
-- [nfs.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/tasks/filesystems/nfs.nix)
-- [iscsi initiator.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/networking/iscsi/initiator.nix)
-- [oci-containers.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/virtualisation/oci-containers.nix)
-- [nixos-containers.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/virtualisation/nixos-containers.nix)
-- [caddy default.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/web-servers/caddy/default.nix)
-- [technitium-dns-server.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/networking/technitium-dns-server.nix)
-- [postgresql.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/databases/postgresql.nix)
-- [mysql.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/databases/mysql.nix)
-- [k3s module (rancher/default.nix)](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/cluster/rancher/default.nix)
-
-Package/upstream sources:
-- [memogram package.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/pkgs/by-name/me/memogram/package.nix) and [Memogram README](https://github.com/usememos/telegram-integration)
-- [deepseek-harness unstable package.nix](https://github.com/NixOS/nixpkgs/blob/23bf3288/pkgs/by-name/de/deepseek-harness/package.nix)
-- [go-whatsapp-web-multidevice (Gowa)](https://github.com/aldinokemal/go-whatsapp-web-multidevice)
-- [Hoodik](https://github.com/hudikhq/hoodik)
-- [Passbolt server](https://github.com/passbolt/passbolt_api) and [package request #227484](https://github.com/NixOS/nixpkgs/issues/227484)
-- [kubewall](https://github.com/kubewall/kubewall)
-
-Technical facts:
-- [Kubernetes v1.33 release (kube-proxy nftables GA)](https://kubernetes.io/blog/2025/04/23/kubernetes-v1-33-release/)
-- [k3s server CLI flags](https://docs.k3s.io/cli/server)
-- [k3s known issues](https://docs.k3s.io/known-issues)
-- [k3s issue #11493](https://github.com/k3s-io/k3s/issues/11493) (closed `NOT_PLANNED`)
-- [NixOS wiki: Immich](https://wiki.nixos.org/wiki/Immich)
-- [NixOS wiki: NFS](https://wiki.nixos.org/wiki/NFS)
-- [NixOS wiki: Podman](https://wiki.nixos.org/wiki/Podman)
-- [NixOS wiki: NixOS Containers](https://wiki.nixos.org/wiki/NixOS_Containers)
-- [NixOS wiki: PostgreSQL](https://wiki.nixos.org/wiki/PostgreSQL)
-- [NixOS wiki: MySQL](https://wiki.nixos.org/wiki/Mysql)
-- [Fractal-Tess immich-flake](https://github.com/Fractal-Tess/immich-flake/blob/main/modules/nixos.nix)
+- [Passbolt MariaDB compatibility requirements (>= 10.6)](https://www.passbolt.com/docs/hosting/install/) & [nixpkgs package request #227484](https://github.com/NixOS/nixpkgs/issues/227484)
+- [victoriametrics.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/databases/victoriametrics.nix), [vmagent.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/monitoring/vmagent.nix), [vmalert.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/monitoring/vmalert.nix), [alertmanager.nix](https://github.com/NixOS/nixpkgs/blob/d2459b10/nixos/modules/services/monitoring/prometheus/alertmanager.nix)
+- [Prometheus exporters (`node.nix`, `blackbox.nix`, `snmp.nix`, `pve.nix`) in nixpkgs](https://github.com/NixOS/nixpkgs/tree/nixos-26.11/nixos/modules/services/monitoring/prometheus/exporters)
+- [prometheus-pve-exporter multi-module `pve.yml` configuration](https://github.com/prometheus-pve/prometheus-pve-exporter)
+- [go-whatsapp-web-multidevice (Gowa)](https://github.com/aldinokemal/go-whatsapp-web-multidevice) & [Hoodik](https://github.com/hudikhq/hoodik)
+- [k3s issue #11493](https://github.com/k3s-io/k3s/issues/11493) & [Kubernetes v1.33 nftables GA](https://kubernetes.io/blog/2025/04/23/kubernetes-v1-33-release/)

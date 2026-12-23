@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-12-24 | [k3s-to-nixos-native-migration-plan-2026-12-24.md](k3s-to-nixos-native-migration-plan-2026-12-24.md) | how-to |
 | 2026-12-18 | [immich-v4-upgrade-plan-2026-12-18.md](immich-v4-upgrade-plan-2026-12-18.md) | how-to |
 | 2026-12-18 | [hermes-gateway-restart-2026-12-18.md](hermes-gateway-restart-2026-12-18.md) | how-to |
 | 2026-12-18 | [iphone-whatsapp-apple-dns-blocking-check-2026-12-18.md](iphone-whatsapp-apple-dns-blocking-check-2026-12-18.md) | investigation |
@@ -251,6 +252,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [k3s-to-nixos-native-migration-plan-2026-12-24.md](k3s-to-nixos-native-migration-plan-2026-12-24.md) | k3s, kubernetes, nixos, home, migration, plan, cleanup, nixos-26.11, agenix, caddy, storage, iscsi, nfs | 2026-12-24 |
 | [immich-v4-upgrade-plan-2026-12-18.md](immich-v4-upgrade-plan-2026-12-18.md) | immich, kubernetes, k3s, home, upgrade, v4, postgres, vectorchord, machine-learning, plan | 2026-12-18 |
 | [hermes-gateway-restart-2026-12-18.md](hermes-gateway-restart-2026-12-18.md) | hermes, gateway, systemd, home, restart | 2026-12-18 |
 | [technitium-dns-cloudflare-quad9-doh-2026-12-18.md](technitium-dns-cloudflare-quad9-doh-2026-12-18.md) | technitium, dns, doh, forwarders, cloudflare, quad9, adguard, mullvad, performance, cluster, arm1, arm2, arm3, arm4, home | 2026-12-18 |

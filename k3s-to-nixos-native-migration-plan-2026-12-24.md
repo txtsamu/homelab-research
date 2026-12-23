@@ -948,6 +948,7 @@ EOF
 
 ## Related
 
+- [[home-nixos-disaster-recovery-runbook-2026-12-24]]
 - [[immich-v4-upgrade-plan-2026-12-18]]
 - [[openobserve-removal-and-usage-comparison-2026-12-09]]
 - [[warp-vm-nixos-migration-retrospective]]

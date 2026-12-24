@@ -41,6 +41,8 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-12-25 | [hermes-agent-update-v1-1-1-cua-driver-nixld-2026-12-25.md](hermes-agent-update-v1-1-1-cua-driver-nixld-2026-12-25.md) | how-to |
+| 2026-12-25 | [home-moo-directory-organization-2026-12-25.md](home-moo-directory-organization-2026-12-25.md) | how-to |
 | 2026-12-25 | [fedora-github-actions-nix-runner-home-nixos-2026-12-25.md](fedora-github-actions-nix-runner-home-nixos-2026-12-25.md) | how-to |
 | 2026-12-24 | [forgejo-mirror-secret-key-recovery-2026-12-24.md](forgejo-mirror-secret-key-recovery-2026-12-24.md) | troubleshooting |
 | 2026-12-24 | [home-post-migration-fixes-2026-12-24.md](home-post-migration-fixes-2026-12-24.md) | how-to |
@@ -258,6 +260,8 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [hermes-agent-update-v1-1-1-cua-driver-nixld-2026-12-25.md](hermes-agent-update-v1-1-1-cua-driver-nixld-2026-12-25.md) | hermes, hermes-agent, home, nixos, update, cua-driver, nix-ld, systemd, home-nixos | 2026-12-25 |
+| [home-moo-directory-organization-2026-12-25.md](home-moo-directory-organization-2026-12-25.md) | home, organization, filesystem, cleanup, nixos, moo, downloads, probes | 2026-12-25 |
 | [fedora-github-actions-nix-runner-home-nixos-2026-12-25.md](fedora-github-actions-nix-runner-home-nixos-2026-12-25.md) | github-actions, self-hosted-runner, nix, determinate-nix, selinux, fedora, home-nixos, ci, systemd | 2026-12-25 |
 | [forgejo-mirror-secret-key-recovery-2026-12-24.md](forgejo-mirror-secret-key-recovery-2026-12-24.md) | forgejo, mirrors, secret-key, encryption, chacha20poly1305, migration, k3s, truenas, zfs, recovery, home | 2026-12-24 |
 | [home-post-migration-fixes-2026-12-24.md](home-post-migration-fixes-2026-12-24.md) | home, nixos, monitoring, passbolt, nextcloud, uptime-kuma, cgroup-exporter, cleanup, post-migration | 2026-12-24 |

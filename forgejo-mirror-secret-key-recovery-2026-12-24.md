@@ -14,8 +14,10 @@ Follow-up to [[k3s-to-nixos-native-migration-execution-2026-12-24]] and [[home-p
 
 ## Time estimate
 
-- **Repair window (measured):** last pre-fix mirror error at `13:11:21 WIB`; config backup directory created `13:14:03`; Forgejo restarted `13:14:17`; independent 58-row decrypt check and triggered mirror sync verified by `13:16` WIB. That is **~5 minutes** from the last old error to verified sync.
-- **Investigation before the repair (estimate):** the subagent's whole task started around `13:02 WIB`; the TrueNAS snapshot clone, `debugfs` read, source inspection, and cleanup took roughly **~10 minutes** before the measured repair window.
+All times below are **measured** from the subagent's tool records on 2026-12-24 WIB (UTC+7):
+
+- **Overall investigation and fix window:** `13:02:25` to `13:16:38` WIB = **14 min 13.3 s**.
+- **Active remediation window:** backup start `13:14:02.7` to final verification/cleanup `13:16:38.3` WIB = **2 min 35.6 s**. Inside that: config/DB backup `1.5 s`, key restore + restart + active check `10.2 s`, 58-row decrypt verification `4.2 s`, mirror-sync API test `11.6 s`, health/temp-token cleanup `3.5 s`, temporary clone destroy + origin checks `13.5 s`.
 
 ## Root cause
 
@@ -33,12 +35,26 @@ The old Forgejo PVC mapped to TrueNAS zvol:
 data/k8s-warp-iscsi/pvc-9c92b371-148c-4284-b8f2-b7486e78607b
 ```
 
-The retained snapshot is `@pre-k3s-migration-20261224`. On TrueNAS:
+The retained snapshot is `@pre-k3s-migration-20261224`. On TrueNAS (`moo@192.168.50.10`, via the root SSH key on `home`):
 
-1. Clone that snapshot to a temporary zvol (do not modify the original zvol or snapshot).
-2. Read `/gitea/conf/app.ini` from the temporary zvol with `debugfs` **without mounting** it.
-3. Confirm the old `[security] SECRET_KEY =` line is blank (legacy fallback key).
-4. Destroy only the temporary clone; leave the original zvol and snapshot untouched.
+```bash
+# create a temporary clone of the pre-migration snapshot (writes only data/forgejo-recover-tmp-20261224)
+sudo -n /usr/sbin/zfs clone \
+  data/k8s-warp-iscsi/pvc-9c92b371-148c-4284-b8f2-b7486e78607b@pre-k3s-migration-20261224 \
+  data/forgejo-recover-tmp-20261224
+sudo -n debugfs -R 'cat /gitea/conf/app.ini' /dev/zvol/data/forgejo-recover-tmp-20261224 2>/dev/null \
+  | sed -E 's/^(SECRET_KEY|INTERNAL_TOKEN|JWT_SECRET|PASSWD)[[:space:]]*=.*/\1 = <redacted>/'
+```
+
+The old `SECRET_KEY =` line was blank (line 55), confirming the legacy fallback key. After verification, destroy only the temporary clone and confirm the originals still exist:
+
+```bash
+sudo -n /usr/sbin/zfs destroy data/forgejo-recover-tmp-20261224
+sudo -n /usr/sbin/zfs list -H -t snapshot -o name \
+  data/k8s-warp-iscsi/pvc-9c92b371-148c-4284-b8f2-b7486e78607b@pre-k3s-migration-20261224
+sudo -n /usr/sbin/zfs list -H -t volume -o name \
+  data/k8s-warp-iscsi/pvc-9c92b371-148c-4284-b8f2-b7486e78607b
+```
 
 ### 2. Back up Forgejo config and database on `home`
 
@@ -68,7 +84,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3500/api/healthz
 
 ### 4. Verify all 58 mirror rows and a real sync
 
-- Independent decrypt check against all 58 `mirror.encrypted_remote_address` rows using Forgejo's HKDF-SHA256 + XChaCha20-Poly1305 scheme with AAD `remote_address_auth:<id>`: **58 okay, 0 failed** (all decoded to GitHub URLs; contents not printed).
+- Independent decrypt check against all 58 `mirror.encrypted_remote_address` rows using Forgejo's HKDF-SHA256 + XChaCha20-Poly1305 scheme with AAD `keying.ColumnAndID("remote_address_auth", id)`: **58 okay, 0 failed** (all decoded to GitHub URLs; contents not printed). With the previous generated key the same check was `0 okay, 58 failed`. Note the AAD is `remote_address_auth:` (20 bytes) followed by the big-endian `uint64` row ID, 28 bytes total; the first test scripts used a wrong 29-byte AAD and failed until corrected.
 - Triggered a real mirror sync for one repository through `POST /api/v1/repos/<owner>/<repo>/mirror-sync` with a temporary administrative API token. Returned HTTP `200`; `mirror.updated_unix` advanced from `1798092681` (13:11 WIB) to `1798092969` (13:16 WIB).
 - After restart: `failed to decrypt remote address` errors since 13:14: `0`; `SyncMirrors ... failed` errors: `0`.
 - Removed the temporary token row and token file after verification.
@@ -95,6 +111,9 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3500/api/healthz
 
 ## References
 
-- [NixOS 26.11 `services.forgejo` module (`forgejo-secrets` generates `secret_key` only when missing/empty)](https://github.com/NixOS/nixpkgs/blob/nixos-26.11/nixos/modules/services/misc/forgejo.nix)
+The working source came from the Forgejo 17.0.4 source tree materialized in the Nix store on `home` (not from online docs; web searches failed at the tool layer during the fix). The relevant upstream files are:
+
+- [NixOS 26.11 `services.forgejo` module (`forgejo-secrets` generates `secret_key` only when missing/empty; `forgejo.preStart` rewrites `app.ini`)](https://github.com/NixOS/nixpkgs/blob/nixos-26.11/nixos/modules/services/misc/forgejo.nix)
 - [Forgejo `modules/setting/security.go` (`SECRET_KEY` blank-value fallback behavior)](https://codeberg.org/forgejo/forgejo/src/branch/forgejo/modules/setting/security.go)
-- [Forgejo source repository (mirror encryption/decryption and `remote_address_auth` AAD)](https://codeberg.org/forgejo/forgejo)
+- [Forgejo `modules/keying/keying.go` (HKDF-SHA256 `pullmirror` key, XChaCha20-Poly1305, `ColumnAndID` AAD)](https://codeberg.org/forgejo/forgejo/src/branch/forgejo/modules/keying/keying.go)
+- [Forgejo `models/repo/mirror.go` (`UpdateRemoteAddress` / `DecryptRemoteAddress`)](https://codeberg.org/forgejo/forgejo/src/branch/forgejo/models/repo/mirror.go)

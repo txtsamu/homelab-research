@@ -145,7 +145,7 @@ Rebuild activated generation 97. `vmagent.service` restarted with the new scrape
 
 ## Remaining caveats
 
-- `f1ec049` is a local commit on `home`; it has **not** been pushed to `github.com/txtsamu/home-nixos`.
+- `f1ec049` was pushed to `origin/main` on `2026-12-24` after the live verification.
 - `nextcloud-update-db.service` ran during switch and exited 0 (`Done.`), but still printed the pre-existing `Cannot write into "config" directory!` warning even though `/mnt/nextcloud/data/config` and `config.php` are writable by `nextcloud`. Not investigated further in this session; unrelated to the cron failure.
 - `samsung-tv` monitor remains active and will report down whenever the TV is off.
 - `cgroup-exporter` will continue to emit occasional transient `/proc/<pid>/cgroup` race errors until upstream fixes or adds a suppression/filter option.
@@ -155,6 +155,7 @@ Rebuild activated generation 97. `vmagent.service` restarted with the new scrape
 - [[k3s-to-nixos-native-migration-execution-2026-12-24]]
 - [[home-monitoring-post-migration-fix-plan-2026-12-24]]
 - [[home-nixos-disaster-recovery-runbook-2026-12-24]]
+- [[forgejo-mirror-secret-key-recovery-2026-12-24]]
 
 ## References
 

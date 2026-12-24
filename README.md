@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-12-24 | [forgejo-mirror-secret-key-recovery-2026-12-24.md](forgejo-mirror-secret-key-recovery-2026-12-24.md) | troubleshooting |
 | 2026-12-24 | [home-post-migration-fixes-2026-12-24.md](home-post-migration-fixes-2026-12-24.md) | how-to |
 | 2026-12-24 | [k3s-to-nixos-native-migration-execution-2026-12-24.md](k3s-to-nixos-native-migration-execution-2026-12-24.md) | how-to |
 | 2026-12-24 | [home-monitoring-post-migration-fix-plan-2026-12-24.md](home-monitoring-post-migration-fix-plan-2026-12-24.md) | how-to |
@@ -256,6 +257,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [forgejo-mirror-secret-key-recovery-2026-12-24.md](forgejo-mirror-secret-key-recovery-2026-12-24.md) | forgejo, mirrors, secret-key, encryption, chacha20poly1305, migration, k3s, truenas, zfs, recovery, home | 2026-12-24 |
 | [home-post-migration-fixes-2026-12-24.md](home-post-migration-fixes-2026-12-24.md) | home, nixos, monitoring, passbolt, nextcloud, uptime-kuma, cgroup-exporter, cleanup, post-migration | 2026-12-24 |
 | [k3s-to-nixos-native-migration-execution-2026-12-24.md](k3s-to-nixos-native-migration-execution-2026-12-24.md) | k3s, kubernetes, nixos, nixos-26.11, quadlet, podman, home, migration, execution, agenix, restic, immich, nextcloud, forgejo, perses, victoriametrics, monitoring | 2026-12-24 |
 | [home-monitoring-post-migration-fix-plan-2026-12-24.md](home-monitoring-post-migration-fix-plan-2026-12-24.md) | monitoring, perses, victoriametrics, vmagent, vmalert, alertmanager, uptime-kuma, cekping-agent, cgroup-exporter, nixos, home, plan | 2026-12-24 |

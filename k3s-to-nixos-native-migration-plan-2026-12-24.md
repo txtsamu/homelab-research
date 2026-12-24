@@ -426,9 +426,10 @@ pids=()
   && curl -fsS http://10.43.155.107:8080/api/v1/datasources > "$DUMP_DIR/perses-datasources.json" \
   && curl -fsS http://10.43.155.107:8080/api/v1/projects > "$DUMP_DIR/perses-projects.json") & pids+=($!)
 
-# 7. Memos SQLite + Uptime Kuma SQLite (consistent copy)
+# 7. Memos SQLite + Uptime Kuma embedded MariaDB (NOTE: Kuma uses embedded MariaDB `kuma`, NOT SQLite — kuma.db is 0 bytes!)
 (kubectl -n homelab exec deploy/memos -- sh -c 'tar czf - -C /var/opt/memos .' > "$DUMP_DIR/memos-data.tgz") & pids+=($!)
-(kubectl -n homelab exec deploy/uptime-kuma -- sh -c 'tar czf - -C /app/data .' > "$DUMP_DIR/uptime-kuma-data.tgz") & pids+=($!)
+(kubectl -n homelab exec deploy/uptime-kuma -- sh -c 'mariadb-dump -S /app/data/run/mariadb.sock --single-transaction kuma' \
+  | gzip > "$DUMP_DIR/uptime-kuma.mariadb.sql.gz") & pids+=($!)
 
 fail=0
 for pid in "${pids[@]}"; do wait "$pid" || fail=1; done
@@ -566,8 +567,8 @@ EOF
   - **Why SFTP (`sftp:moo@192.168.50.10:/mnt/data/backups/home-restic`) over a permanent NFS mount:** (1) backup repo is NOT permanently mounted read-write on `home` (protects against local `rm -rf` or compromised service wiping backups); (2) zero boot/automount fragility or NFS export upkeep; (3) easily saturates 1GbE on `home`'s 8 vCPUs; (4) pairing with a dedicated TrueNAS ZFS dataset (`data/backups/home-restic`) + scheduled TrueNAS ZFS snapshots gives immutable rollback protection even against accidental `restic forget --prune`.
   - Create dataset on TrueNAS once: `ssh moo@nas 'sudo zfs create -p data/backups/home-restic && sudo chown moo:moo /mnt/data/backups/home-restic'` and configure a dedicated SSH key in agenix (`restic-ssh-key.age`).
   - `services.postgresqlBackup`: `enable = true; backupAll = false; databases = [ "forgejo" "nextcloud" ]; location = "/var/backups/postgresql"; startAt = "*-*-* 02:30:00";`
-  - `services.mysqlBackup`: `enable = true; singleTransaction = true; databases = [ "bookstack" "passbolt" ]; location = "/var/backups/mysql"; startAt = "*-*-* 02:45:00";`
-  - `systemd.services.sqlite-backup` + timer (`02:50:00`): runs `sqlite3 <db> ".backup '/var/backups/sqlite/<app>.db'"` cleanly for `uptime-kuma`, `memos`, `gowa` (never raw-copies live WAL SQLite files).
+  - `services.mysqlBackup`: `enable = true; singleTransaction = true; databases = [ "bookstack" "passbolt" "kuma" ]; location = "/var/backups/mysql"; startAt = "*-*-* 02:45:00";`
+  - `systemd.services.sqlite-backup` + timer (`02:50:00`): runs `sqlite3 <db> ".backup '/var/backups/sqlite/<app>.db'"` cleanly for `memos` and `gowa` (never raw-copies live WAL SQLite files; Uptime Kuma uses MariaDB `kuma` above).
   - `services.restic.backups.nas`: runs at `03:15:00` (after all DB dumps finish!), backs up `/var/backups`, `/var/lib/{forgejo,nextcloud,bookstack,couchdb,uptime-kuma,memos,memogram,passbolt,gowa,hoodik,victoriametrics,technitium-dns-server}`, `/opt/tiktok-bot`, `/root/.hermes` to `sftp:moo@192.168.50.10:/mnt/data/backups/home-restic`, with `passwordFile = config.age.secrets.restic-password.path`, `extraOptions = [ "sftp.command='ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i ${config.age.secrets.restic-ssh-key.path} moo@192.168.50.10 -s sftp'" ]`, `initialize = true`, `pruneOpts = [ "--keep-daily 14" "--keep-weekly 8" "--keep-monthly 6" ]`, `checkOpts = [ "--read-data-subset=5%" ]`.
 
 ##### Task `W3-B`: Flake inputs (`quadlet-nix`, `copyparty`) + `hosts/home/databases.nix`
@@ -629,7 +630,7 @@ ssh moo@home 'sudo nixos-rebuild switch --flake github:txtsamu/home-nixos#home -
 
 1. **Parallel Authoring (6 git worktrees, zero shared file conflicts):**
    - `hosts/home/apps/cka-visual.nix`: static files served directly by Caddy `file_server` for `cka.lan`.
-   - `hosts/home/apps/uptime-kuma.nix`: `services.uptime-kuma.enable = true;` on `127.0.0.1:3001`, `/var/lib/uptime-kuma`.
+   - `hosts/home/apps/uptime-kuma.nix`: `services.uptime-kuma` on `127.0.0.1:3001`, configured for host MariaDB (`UPTIME_KUMA_DB_TYPE=mariadb`, DB `kuma` in `services.mysql` — live Kuma uses embedded MariaDB, NOT SQLite!).
    - `hosts/home/apps/vm-bot.nix`: `pkgs.buildNpmPackage` from `vm-bot` repo (or pinned flake input/tarball), `EnvironmentFile = config.age.secrets.vm-bot-env.path`, `KUMA_METRICS_URL=http://127.0.0.1:3001/metrics`, `KUMA_UI_URL=https://uptime.lan`, hardened systemd unit (`DynamicUser`, `ProtectSystem=strict`, `MemoryMax=128M`).
    - `hosts/home/apps/copyparty.nix`: `services.copyparty` via upstream flake on `127.0.0.1:3923`, mounting `/mnt/photos` with `RequiresMountsFor = "/mnt/photos"`.
    - `hosts/home/apps/couchdb.nix`: `services.couchdb` (if 26.11 version `>= 3.5.3`; else `quadlet-nix` pinned `couchdb:3.5.3@sha256:...`), `extraConfigFiles = [ config.age.secrets.couchdb-admin-ini.path ]`, bound to `127.0.0.1:5984`.
@@ -654,9 +655,9 @@ ssh moo@home 'sudo nixos-rebuild switch --flake github:txtsamu/home-nixos#home -
    kubectl -n homelab get cm cka-visual -o json | jq -r '.data | to_entries[] | "\(.key)\t\(.value)"' \
      | while IFS=$'\t' read -r k v; do printf '%s' "$v" > "/var/www/cka-visual/$k"; done
 
-   # Restore Uptime Kuma & Memos SQLite from consistent dumps (or final pod-stopped PVC copy)
+   # Restore Uptime Kuma (MariaDB `kuma` DB!) & Memos SQLite from consistent dumps
    install -d -m 0750 /var/lib/uptime-kuma /var/lib/memos /var/lib/memogram /var/lib/couchdb
-   tar xzf /var/backups/k3s-migration-20261224/db-dumps/uptime-kuma-data.tgz -C /var/lib/uptime-kuma
+   zcat /var/backups/k3s-migration-20261224/db-dumps/uptime-kuma.mariadb.sql.gz | mariadb kuma
    tar xzf /var/backups/k3s-migration-20261224/db-dumps/memos-data.tgz -C /var/lib/memos
    # Copy memogram-data from local-path PVC directly (8K):
    MEMOGRAM_SRC=$(find /var/lib/rancher/k3s/storage -maxdepth 1 -type d -name '*memogram-data*' | head -1)
@@ -682,7 +683,7 @@ ssh moo@home 'sudo nixos-rebuild switch --flake github:txtsamu/home-nixos#home -
    - `hosts/home/apps/passbolt.nix`: `quadlet-nix` container pinned to `passbolt/passbolt:5.17.0-1-ce@sha256:...` bound to `127.0.0.1:8084`, talking to host MariaDB `11.8` (`services.mysql` DB `passbolt`) or dedicated Quadlet MariaDB container, bind-mounting `/var/lib/passbolt/{gpg,jwt}`.
    - `hosts/home/apps/gowa.nix`: `quadlet-nix` container pinned to `go-whatsapp-web-multidevice:v9.8.0@sha256:...` on `127.0.0.1:3002`, bind-mounting `/var/lib/gowa/{data,statics}`.
    - `hosts/home/apps/hoodik.nix`: `quadlet-nix` container pinned to `hudik/hoodik:v2.6.1@sha256:...` on `127.0.0.1:5443`, bind-mounting `/var/lib/hoodik`.
-   - `hosts/home/apps/cekping-agent.nix`: `quadlet-nix` container pinned to live digest `sha256:7384...` (outbound only).
+   - `hosts/home/apps/cekping-agent.nix`: `quadlet-nix` container pinned to live digest `sha256:7384...` with `Network=host`, `AddCapability=NET_RAW` (required for ICMP ping checks!), and `EnvironmentFile = config.age.secrets.cekping-env.path`.
    - Remove `route.lan`, `import /var/lib/route-manager/*.caddy`, and `caddy-routes-reload.{path,service}` from `proxy.nix` once `cka.lan`, `gowa.lan`, `note.lan` are all static in `proxy.nix`.
 
 2. **Serial Coordinator Cutover (Wave 4B):**
@@ -771,23 +772,26 @@ EOF
 
 ---
 
-### Phase 6: Observability stack (1 wave rebuild)
+### Phase 6: Observability stack & post-migration monitoring fixes (1 wave rebuild + Perses dashboard rewrites)
+
+> [!IMPORTANT]
+> Full per-job scrape rewrite (`26 -> 19` jobs, **9 `blackbox-http` VIP->localhost rewrites**), exact `vmalert` rules, `cgroup_exporter` retention for per-systemd-unit CPU/RAM, and parallel **8-dashboard Perses fix plan** (including replacing dead 143-panel k8s Dashboard `04` with `04 · NixOS Services, Quadlets & Backups` + automated proxy verification harness) live in [[home-monitoring-post-migration-fix-plan-2026-12-24]]. Follow that runbook for Phase 6 execution!
 
 #### Parallel Authoring (3 worktrees -> `hosts/home/apps/monitoring.nix`)
 
 1. **Agent W6-A (TSDB + Alerting):**
    - `services.victoriametrics`: `enable = true; listenAddress = "127.0.0.1:8428"; stateDir = "victoriametrics"; retentionPeriod = "62d";`
-   - `services.vmalert.instances.home`: copy all 5 rule groups (21 alerts) + add a **`SystemdBackupFailed` alert** for `restic-backups-nas.service`, `postgresqlBackup.service`, `mysqlBackup.service`. Point `datasource.url = "http://127.0.0.1:8428"`, `notifier.url = "http://127.0.0.1:9093"`. **DROP** the broken OpenObserve remote-write flag and credentials!
+   - `services.vmalert.instances.home`: copy the 20 surviving rules (drop `metallb`) + add the 4 new `home-nixos` rules (`SystemdUnitFailed`, `BackupServiceFailed`, `HomeServiceHttpDown`, `NfsMountMissing`). Point `datasource.url = "http://127.0.0.1:8428"`, `notifier.url = "http://127.0.0.1:9093"`. **DROP** the broken OpenObserve remote-write flag and credentials!
    - `services.prometheus.alertmanager`: `listenAddress = "127.0.0.1"; port = 9093; environmentFile = config.age.secrets.alertmanager-env.path;` preserving the Telegram receiver (remember to escape literal `$` as `$$` because NixOS runs `envsubst` on alertmanager config!).
-2. **Agent W6-B (Exporters — ALL native NixOS modules!):**
+2. **Agent W6-B (Exporters — native NixOS modules + `cgroup_exporter` Quadlet):**
    - `services.prometheus.exporters.node`: `enable = true; listenAddress = "127.0.0.1"; port = 9100; enabledCollectors = [ "systemd" ];`
    - `services.prometheus.exporters.blackbox`: `enable = true; listenAddress = "127.0.0.1"; port = 9115; configFile = ./blackbox.yml;`
    - `services.prometheus.exporters.snmp`: `enable = true; listenAddress = "127.0.0.1"; port = 9116; configurationPath = config.age.secrets.snmp-exporter-yml.path;`
    - `services.prometheus.exporters.pve`: `enable = true; listenAddress = "127.0.0.1"; port = 9221; configFile = config.age.secrets.pve-exporter-yml.path;` (**single instance** with `px1` and `px2` module blocks replacing both k3s `pve-exporter` and `pve-exporter-px2`!).
+   - **`cgroup_exporter` (`quadlet-nix`, `127.0.0.1:9306`):** Keep `treydock/cgroup_exporter:v1.3.1` (pinned digest, `/sys/fs/cgroup:ro`) so Perses retains per-systemd-unit CPU/RAM metrics after cAdvisor is dropped!
 3. **Agent W6-C (`vmagent` static scrape rewrite):**
    - `services.vmagent`: `enable = true; remoteWrite.url = "http://127.0.0.1:8428/api/v1/write";`
-   - Rewrite scrape jobs to static host targets (`127.0.0.1:9100` node, `127.0.0.1:9115` blackbox, `127.0.0.1:9116` snmp MikroTik, `127.0.0.1:9221` pve `px1`+`px2`, Technitium DNS, Uptime Kuma `127.0.0.1:3001/metrics`, self-scrape `vmsingle`/`vmagent`/`vmalert`/`alertmanager`, plus any remote LAN arm/px hosts).
-   - Drop k3s-only Kubernetes SD jobs (`cadvisor`, `kube-state-metrics`, `cert-manager`, `metallb-controller`, `coredns`, `cgroup-exporter`).
+   - Rewrite 26 live jobs -> 19 native jobs per [[home-monitoring-post-migration-fix-plan-2026-12-24]]: repoint the **9 `blackbox-http` VIP/ClusterIP targets** to `127.0.0.1:<port>` (preserving `name` labels), drop the 7 k3s-only jobs (`cadvisor`, `kubernetes-nodes`, `kube-state-metrics`, `coredns`, `cert-manager`, `metallb`, `metallb-controller`), keep `cgroup` + all fleet `node`/`smartctl`/`cloudflared` targets.
 
 #### Serial Coordinator Cutover (Phase 6)
 
@@ -948,6 +952,7 @@ EOF
 
 ## Related
 
+- [[home-monitoring-post-migration-fix-plan-2026-12-24]]
 - [[home-nixos-disaster-recovery-runbook-2026-12-24]]
 - [[immich-v4-upgrade-plan-2026-12-18]]
 - [[openobserve-removal-and-usage-comparison-2026-12-09]]

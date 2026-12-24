@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-12-24 | [home-monitoring-post-migration-fix-plan-2026-12-24.md](home-monitoring-post-migration-fix-plan-2026-12-24.md) | how-to |
 | 2026-12-24 | [home-nixos-disaster-recovery-runbook-2026-12-24.md](home-nixos-disaster-recovery-runbook-2026-12-24.md) | how-to |
 | 2026-12-24 | [k3s-to-nixos-native-migration-plan-2026-12-24.md](k3s-to-nixos-native-migration-plan-2026-12-24.md) | how-to |
 | 2026-12-18 | [immich-v4-upgrade-plan-2026-12-18.md](immich-v4-upgrade-plan-2026-12-18.md) | how-to |
@@ -253,6 +254,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [home-monitoring-post-migration-fix-plan-2026-12-24.md](home-monitoring-post-migration-fix-plan-2026-12-24.md) | monitoring, perses, victoriametrics, vmagent, vmalert, alertmanager, uptime-kuma, cekping-agent, cgroup-exporter, nixos, home, plan | 2026-12-24 |
 | [home-nixos-disaster-recovery-runbook-2026-12-24.md](home-nixos-disaster-recovery-runbook-2026-12-24.md) | nixos, home, disaster-recovery, restic, agenix, disko, nixos-anywhere, proxmox, truenas, backups | 2026-12-24 |
 | [k3s-to-nixos-native-migration-plan-2026-12-24.md](k3s-to-nixos-native-migration-plan-2026-12-24.md) | k3s, kubernetes, nixos, home, migration, plan, cleanup, nixos-26.11, agenix, caddy, storage, iscsi, nfs | 2026-12-24 |
 | [immich-v4-upgrade-plan-2026-12-18.md](immich-v4-upgrade-plan-2026-12-18.md) | immich, kubernetes, k3s, home, upgrade, v4, postgres, vectorchord, machine-learning, plan | 2026-12-18 |

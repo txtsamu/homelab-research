@@ -238,8 +238,7 @@ for dir in \
   fi
 done
 
-# 2. Restore clean atomic SQLite backups over any live-copied DB files
-[ -f "$SRC/var/backups/sqlite/uptime-kuma.db" ] && cp -a "$SRC/var/backups/sqlite/uptime-kuma.db" /var/lib/uptime-kuma/kuma.db
+# 2. Restore clean atomic SQLite backups over any live-copied DB files (Uptime Kuma uses MariaDB `kuma` below)
 [ -f "$SRC/var/backups/sqlite/memos.db" ]       && cp -a "$SRC/var/backups/sqlite/memos.db" /var/lib/memos/memos_prod.db
 
 # 3. Restore PostgreSQL databases (Forgejo + Nextcloud) from clean logical dumps
@@ -252,8 +251,8 @@ for db in forgejo nextcloud; do
   fi
 done
 
-# 4. Restore MariaDB databases (BookStack + Passbolt) from clean logical dumps
-for db in bookstack passbolt; do
+# 4. Restore MariaDB databases (BookStack + Passbolt + Uptime Kuma `kuma`) from clean logical dumps
+for db in bookstack passbolt kuma; do
   dump=$(ls -t "$SRC"/var/backups/mysql/${db}*.sql.gz 2>/dev/null | head -1 || true)
   if [ -n "$dump" ]; then
     echo "Restoring MariaDB DB: $db from $dump"
@@ -375,6 +374,7 @@ ssh moo@nas 'sudo zfs list -t snapshot -o name,creation | tail -n 20'
 ## Related
 
 - [[k3s-to-nixos-native-migration-plan-2026-12-24]]
+- [[home-monitoring-post-migration-fix-plan-2026-12-24]]
 - [[immich-v4-upgrade-plan-2026-12-18]]
 - [[warp-vm-nixos-migration-retrospective]]
 - [[agenix-technitium-admin-password-fix]]

@@ -97,11 +97,11 @@ flowchart TD
 | `pve` + `pve-px2` | **CONSOLIDATE** | Single native `services.prometheus.exporters.pve` at `127.0.0.1:9221` with `px1` and `px2` modules in agenix `pve.yml`; **preserve `job="pve"` and `host="px1"`/`"px2"` labels** so Dashboard `06 · Proxmox VE` works unchanged! |
 | `snmp-mikrotik`, `snmp-if_mib` | **REPOINT** | `replacement: 127.0.0.1:9116` (native `services.prometheus.exporters.snmp`, target `192.168.50.1`) |
 | `blackbox-icmp`, `blackbox-icmp-px2`, `blackbox-internet`, `blackbox-dns`, `blackbox-http-px2` | **REPOINT** | `replacement: 127.0.0.1:9115` (native `services.prometheus.exporters.blackbox`) — keep all targets & `name` labels identical! |
-| **`blackbox-http`** | **REPOINT 9 VIP TARGETS + ADD 3** | Update exporter to `127.0.0.1:9115` AND rewrite the 9 k3s targets below (keeping the **exact same `name` label** so 62d SLA history in Dashboard `02` stays continuous!): |
+| **`blackbox-http`** | **REPOINT 9 VIP TARGETS + ADD 2** | Update exporter to `127.0.0.1:9115` AND rewrite the 9 k3s targets below (keeping the **exact same `name` label** so 62d SLA history in Dashboard `02` stays continuous!): |
 | **`cgroup`** | **KEEP (`quadlet-nix`)** | `127.0.0.1:9306` (`treydock/cgroup_exporter:v1.3.1` pinned digest, mounts `/sys/fs/cgroup:ro`) — gives per-systemd-unit CPU/memory for Dashboards `04` & `08`! |
 | **`uptime-kuma` (NEW, optional)** | **ADD** | `127.0.0.1:3001/metrics` (with Kuma API key from agenix) for correlating Kuma monitor status in VictoriaMetrics |
 
-#### Exact `blackbox-http` target rewrites (9 changed + 3 added, 8 remote unchanged)
+#### Exact `blackbox-http` target rewrites (9 changed + 2 added, 8 remote unchanged)
 
 | Target `name` label (preserve!) | Old k3s VIP / ClusterIP | New NixOS-Native Target |
 |---|---|---|
@@ -116,7 +116,6 @@ flowchart TD
 | `perses` | `http://perses.homelab.svc.cluster.local:8080` | `http://127.0.0.1:8083` |
 | `memos` *(new)* | *(not probed)* | `http://127.0.0.1:5230/healthz` |
 | `passbolt` *(new)* | *(not probed)* | `http://127.0.0.1:8084/healthcheck.json` |
-| `hoodik` *(new)* | *(not probed)* | `http://127.0.0.1:5443` |
 | Remote/host targets *(unchanged)* | `https://192.168.50.30:8006`, `https://192.168.50.50:8006`, `https://192.168.50.10`, `http://192.168.50.1`, `http://192.168.50.{40,42,43,200}:5380`, `http://192.168.50.200:7700` | Keep identical |
 
 ### 2. `vmalert` rule updates (21 live alerts -> 24 native alerts)
@@ -166,7 +165,7 @@ All 8 Perses dashboards move out of MariaDB into **declarative file DB JSON** (`
 | # | Dashboard ID | Panels | Impact of k3s Removal | Owner Agent & Exact Fix |
 |---|---|---|---|---|
 | 01 | `homelab-overview` | 28 | 2 k8s panels (`pods running / unhealthy`) go blank | **Agent M2-A:** Replace pod stats with `count(node_systemd_unit_state{host="home",state="active"})`, `sum(node_systemd_unit_state{host="home",state="failed"}) or vector(0)`, and Restic backup status; update global datasource URL to `http://127.0.0.1:8428` |
-| 02 | `services-probes` | 21 | 9 HTTP probes red until `blackbox-http` rewritten | **Agent M2-A:** Verify all probes green with rewritten `127.0.0.1` targets + new `memos`/`passbolt`/`hoodik` probes; confirm 7d SLA history continuous |
+| 02 | `services-probes` | 21 | 9 HTTP probes red until `blackbox-http` rewritten | **Agent M2-A:** Verify all probes green with rewritten `127.0.0.1` targets + new `memos`/`passbolt` probes; confirm 7d SLA history continuous |
 | 03 | `hosts-node-exporter` | 39 | None (pure `node_exporter`) | **Agent M2-D:** Run proxy harness to confirm 0 `EMPTY` / 0 `NaN` |
 | 04 | `node-and-cluster` | 143 | **100% dead** (KSM, cAdvisor, kubelet, CoreDNS, MetalLB, cert-manager) | **Agent M2-B:** Export & archive old `node-and-cluster.json` into `homelab-research/perses-archive/`; replace with **`04 · NixOS Services, Quadlets & Backups`** (`nixos-services`) using `node_systemd_unit_state`, `cgroup_exporter` (top services by CPU/RAM/OOM), NFS & `evomem-kb` mount usage, and backup unit states |
 | 05 | `nas-storage` | 42 | None (TrueNAS `node_exporter` + `smartctl`) | **Agent M2-D:** Run proxy harness to confirm 0 `EMPTY` / 0 `NaN` |

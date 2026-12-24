@@ -104,13 +104,13 @@ flowchart TD
     subgraph PIPELINE["Pipelined Parallel Track (Max 4 Workers — Zero Shared-File Overlap)"]
         direction LR
         subgraph P2["Wave 2: Cleanup & Reclaim (2 Agents)"]
-            A2A["Agent 2A: Delete dead k3s + deepseek-harness + stale DNS/CF"]
+            A2A["Agent 2A: Delete dead k3s + deepseek-harness + hoodik + stale DNS/CF"]
             A2B["Agent 2B: Move age key to fedora + drop observability/scheduled-jobs + GC"]
         end
         subgraph P34["Parallel Authoring & Pre-Staging (4 Workers, Disjoint Leaf Files)"]
             B3A["Worker A: storage.nix + backups.nix + databases.nix"]
             B3B["Worker B: Wave 4A apps (cka, kuma, vm-bot, copyparty, couchdb, memos+memogram)"]
-            B3C["Worker C: Wave 4B+5 apps (bookstack, passbolt, gowa, hoodik, cekping, forgejo, perses, nextcloud, immich)"]
+            B3C["Worker C: Wave 4B+5 apps (bookstack, passbolt, gowa, cekping, forgejo, perses, nextcloud, immich)"]
             B3D["Worker D: monitoring-{tsdb,exporters,scrape}.nix + background Podman image pre-pulls"]
         end
     end
@@ -169,17 +169,17 @@ flowchart TD
 | **1A** | `W1-C` | Write (backups) | `W1-A`, `W1-B`, `W1-D` | Parallel logical dumps of all DBs (`forgejo`, `nextcloud`, `immich`, `bookstack`, `passbolt`, `perses`, Uptime Kuma embedded MariaDB `kuma`, Memos SQLite) + `gzip -t` + `sha256sum` | All dumps verified non-empty, valid integrity checks, `SHA256SUMS` recorded |
 | **1A** | `W1-D` | Read-only | `W1-A`, `W1-B`, `W1-C` | Query exact `nixos-26.11` package versions + record live container `@sha256:` digests for all Quadlet apps | Version compatibility matrix & digest lock table returned to Coordinator |
 | **1B** | `W1-ZFS` | Serial (after `W1-C`) | None | Create TrueNAS ZFS snapshots of `data/photos`, `data/immich-upload`, `data/nextcloud`, `data/k8s-warp-iscsi` | All snapshots present in `zfs list -t snapshot` |
-| **2** | `W2-A` | Write (k3s/DNS/CF) | `W2-B` | Delete `crawl4ai`, `searxng`, `suwayomi`, retired `deepseek-harness`, `kuma-tool`, `ghcr-pull-secret`, `cert-manager`, stale DNS & CF rules (`ai.ssamu.id`, `mihon.ssamu.id`) | Dead objects removed; zero impact on active apps |
+| **2** | `W2-A` | Write (k3s/DNS/CF) | `W2-B` | Delete `crawl4ai`, `searxng`, `suwayomi`, retired `deepseek-harness` & `hoodik`, `kuma-tool`, `ghcr-pull-secret`, `cert-manager`, stale DNS & CF rules (`ai.ssamu.id`, `cloud.ssamu.id`, `mihon.ssamu.id`) | Dead/retired objects removed; zero impact on active apps |
 | **2** | `W2-B` | Write (host/fedora) | `W2-A` | Move `/root/age-recovery-key.txt` to `moo@fedora` (`0600`) + `shred -u` on `home`; remove `observability.nix`, `scheduled-jobs.nix`, `mihon.lan`, stale GC roots & caches; run `nix-collect-garbage` | Key verified on `fedora`; `otelcol-o2` gone; `df -h /` >= 27G free |
 | **3–6 Auth** | `WA-Plumb` | Code (leaf files) | `WB-4A`, `WC-4B5`, `WD-MonPre` | Author disjoint leaf files: `hosts/home/storage.nix`, `hosts/home/backups.nix` (SFTP `restic`), `hosts/home/databases.nix` (PG16 + MariaDB + Nginx `:8081/:8082`) | `nixfmt --check` clean; structured handoff returned |
 | **3–6 Auth** | `WB-4A` | Code (leaf files) | `WA-Plumb`, `WC-4B5`, `WD-MonPre` | Author disjoint Wave 4A leaf files: `apps/{cka-visual,uptime-kuma,vm-bot,copyparty,couchdb,memos}.nix` (incl. `memogram`) | `nixfmt --check` clean; structured handoff returned |
-| **3–6 Auth** | `WC-4B5` | Code (leaf files) | `WA-Plumb`, `WB-4A`, `WD-MonPre` | Author disjoint Wave 4B & 5 leaf files: `apps/{bookstack,passbolt,gowa,hoodik,cekping-agent,forgejo,perses,nextcloud,immich}.nix` | `nixfmt --check` clean; structured handoff returned |
+| **3–6 Auth** | `WC-4B5` | Code (leaf files) | `WA-Plumb`, `WB-4A`, `WD-MonPre` | Author disjoint Wave 4B & 5 leaf files: `apps/{bookstack,passbolt,gowa,cekping-agent,forgejo,perses,nextcloud,immich}.nix` | `nixfmt --check` clean; structured handoff returned |
 | **3–6 Auth** | `WD-MonPre` | Code + Pre-Pull | `WA-Plumb`, `WB-4A`, `WC-4B5` | Author 3 disjoint monitoring files `apps/monitoring-{tsdb,exporters,scrape}.nix` (keeping `cgroup_exporter`) AND pre-pull all pinned Quadlet images into `podman` on `home` | `nixfmt --check` clean; `podman images` shows all pinned Quadlet digests cached |
 | **3** | `W3-Apply` | Serial (coord) | None | Wire `flake.nix` (`quadlet-nix`, `copyparty`), `proxy.nix` log rotation, `secrets.nix` + agenix `.age` files, import `storage`/`backups`/`databases`; `nixos-rebuild test` -> `switch` | NFS mounted, PG/MariaDB active, TrueNAS `restic` dataset ready, existing k3s apps unaffected |
 | **4A** | `W4A-Cut` | Serial (coord) | None | Stop k3s bots (`vm-bot`, `memogram`) & Wave 4A pods; restore Kuma MariaDB + Memos/CouchDB/cka state; import Wave 4A in `configuration.nix` + `proxy.nix`; `nixos-rebuild test` -> `switch`; update CF tunnel `up`/`copy`/`note`/`obsidian` | All 6 native units active; old k3s apps at 0 replicas |
 | **4A** | `W4A-Ver` | Parallel (3 read-only) | Each other | Verify `.lan` + `*.ssamu.id` HTTP/TLS, CouchDB `_up`, `vm-bot` `/monitors`, `memogram` log (0 `409 Conflict`), Uptime Kuma 14 monitors on MariaDB | All functional checks & write tests pass |
-| **4B** | `W4B-Cut` | Serial (coord) | None | Pre-sync `gowa-statics` (1.6G); stop Wave 4B pods + `route-manager`; delta sync + restore BookStack/Passbolt MariaDB; import Wave 4B & remove `route-manager` glob; `nixos-rebuild test` -> `switch`; update `gowa_*.sh` & CF tunnel `book`/`vault`/`cloud` | All 5 native/Quadlet units active; `route-manager` retired |
-| **4B** | `W4B-Ver` | Parallel (3 read-only) | Each other | Verify BookStack, Passbolt `/healthcheck.json`, Gowa session + `gowa_chat_digest.sh` dry-run, Hoodik login, `cekping-agent` (`NET_RAW`) logs, `caddy validate` | All functional checks pass; 0 `route-manager` snippets left |
+| **4B** | `W4B-Cut` | Serial (coord) | None | Pre-sync `gowa-statics` (1.6G); stop Wave 4B pods + `route-manager`; delta sync + restore BookStack/Passbolt MariaDB; import Wave 4B & remove `route-manager` glob; `nixos-rebuild test` -> `switch`; update `gowa_*.sh` & CF tunnel `book`/`vault` | All 4 native/Quadlet units active; `route-manager` retired |
+| **4B** | `W4B-Ver` | Parallel (3 read-only) | Each other | Verify BookStack, Passbolt `/healthcheck.json`, Gowa session + `gowa_chat_digest.sh` dry-run, `cekping-agent` (`NET_RAW`) logs, `caddy validate` | All functional checks pass; 0 `route-manager` snippets left |
 | **5A–C** | `W5-Cut` | Serial (coord, 3 sub-waves) | Background pre-sync `rsync` | Pre-sync `forgejo-data` (1.3G) & `nextcloud-app` (894M) before stop; cut over **5A** (Forgejo 16->17 + SSH `:2223` + `git.ssamu.id`, Perses file DB) -> **5B** (Nextcloud 34 + `nc.ssamu.id`) -> **5C** (Immich v4 Quadlet + `photos.ssamu.id` + update `immich_trash_cleanup.py`) | Each DB app passes row-count equality + write test + `.lan`/`*.ssamu.id` check before next sub-wave |
 | **5** | `W5-Ver` | Parallel (3 read-only) | Each other | Verify Forgejo SSH `:2223` & HTTPS, Perses 8 dashboards, Nextcloud `occ status` + WebDAV, Immich 432K assets + trash script dry-run, and trigger full `postgresqlBackup`/`mysqlBackup`/`restic-backups-nas` run | Zero data drift; `restic snapshots` shows fresh backup on TrueNAS |
 | **6** | `W6-Cut` | Serial (coord) | Pre-sync 3.1G `vmsingle` | Live pre-sync + stopped delta `rsync` 3.1G `vmsingle` -> `/var/lib/victoriametrics`; import `monitoring-{tsdb,exporters,scrape}.nix`; `nixos-rebuild test` -> `switch`; scale down k3s obs (keeping native `cgroup_exporter`) | All native monitoring units active; 19 scrape jobs UP |
@@ -214,7 +214,7 @@ Every migrated service gets a **unique, non-colliding port** (resolving the orig
 | **vm-bot** | `systemd.services.vm-bot` (`buildNpmPackage`) | outbound only | none | Source at `/home/moo/code/projects/vm-bot`; stop k3s pod BEFORE start! |
 | **CouchDB** | `services.couchdb` (if `>=3.5.3`) else `quadlet-nix` | `127.0.0.1:5984` | `couchdb.lan` (new) | **`obsidian.ssamu.id`** (was `.243:5984` -> `127.0.0.1:5984`) |
 | **Gowa** | `quadlet-nix` (pinned digest) | `127.0.0.1:3002` | `gowa.lan` | LAN only; update `/root/.hermes/scripts/gowa_*.sh` (was `.240:3000`) |
-| **Hoodik** | `quadlet-nix` (pinned digest) | `127.0.0.1:5443` | `hoodik.lan` (new) | **`cloud.ssamu.id`** (was `.248:80` -> `127.0.0.1:5443`) |
+| **Hoodik** | **RETIRE (Phase 2)** | none | none | **Delete `cloud.ssamu.id`** (was `.248:80`) + k3s deploy/svc; reclaims 35M PVC + VIP `.248` |
 | **Passbolt** | `quadlet-nix` + host `services.mysql` | `127.0.0.1:8084` | `passbolt.lan` (new) | **`vault.ssamu.id`** (was `.246:80` -> `127.0.0.1:8084`); MariaDB `11.8` supported |
 | **BookStack** | `services.bookstack` + `services.nginx` + `services.mysql` | `127.0.0.1:8082` (Nginx) | `bookstack.lan` | **`book.ssamu.id`** (was `.241:80` -> `127.0.0.1:8082`); add `serverAliases = [ "book.ssamu.id" ]` |
 | **Nextcloud** | `services.nextcloud` (`34`/`35`) + `services.nginx` + host PG + Redis | `127.0.0.1:8081` (Nginx) | `nextcloud.lan` | **`nc.ssamu.id`** (was `.250:80` -> `127.0.0.1:8081`); add `serverAliases = [ "nc.ssamu.id" ]` & `trusted_domains` |
@@ -233,7 +233,7 @@ Every migrated service gets a **unique, non-colliding port** (resolving the orig
 
 Checked every homelab host (`home`, `nas`, `px1`, `px2`, `arm1`–`arm4`, `vpz`) over SSH plus read-only Cloudflare API (`GET /cfd_tunnel/*/configurations`):
 
-- **`home` tunnel (`83033670-b996-49b7-8174-1032db860685`, `remote_config=True`, 4 conns):** runs **locally on `home`** via `services.cloudflared` (`tunnel.nix`). Owns **all 10 live `*.ssamu.id` app routes** (`note`, `git`, `book`, `up`, `photos`, `cloud`, `copy`, `obsidian`, `vault`, `nc`) plus 2 dead rules to remove in Phase 2 (`ai.ssamu.id -> .245:3080`, `mihon.ssamu.id -> .248:4567`) and 3 non-k3s routes untouched by this migration (`agent.ssamu.id -> 127.0.0.1:9120`, `nouride.ssamu.id -> localhost:18254`, `warp.ssamu.id -> ssh://192.168.50.200`).
+- **`home` tunnel (`83033670-b996-49b7-8174-1032db860685`, `remote_config=True`, 4 conns):** runs **locally on `home`** via `services.cloudflared` (`tunnel.nix`). Owns **all 9 live `*.ssamu.id` app routes to migrate** (`note`, `git`, `book`, `up`, `photos`, `copy`, `obsidian`, `vault`, `nc`) plus 3 dead/retired rules to remove in Phase 2 (`ai.ssamu.id -> .245:3080`, `cloud.ssamu.id -> .248:80`, `mihon.ssamu.id -> .248:4567`) and 3 non-k3s routes untouched by this migration (`agent.ssamu.id -> 127.0.0.1:9120`, `nouride.ssamu.id -> localhost:18254`, `warp.ssamu.id -> ssh://192.168.50.200`).
   - **Key takeaway:** Because this tunnel runs **on `home` itself**, binding migrated apps strictly to **`127.0.0.1:<port>`** works cleanly for BOTH Caddy `.lan` AND public `*.ssamu.id` — no extra LAN firewall ports needed (except Forgejo SSH `:2223`)! Update each wave's origins on tunnel `83033670` via Cloudflare API (`PUT /cfd_tunnel/83033670-b996-49b7-8174-1032db860685/configurations`) as each wave cuts over.
 - **`armbian` HA tunnel (`d8ad15d5-2aae-4a1b-89c9-e7a71c87d898`, 5 replicas on `px1`, `arm1`, `arm2`, `arm3`, `arm4`):** routes ONLY `ssh.ssamu.id -> 192.168.50.20`, `arm1.ssamu.id -> 192.168.50.40`, `winx.ssamu.id -> rdp://192.168.50.15:3389` — **zero k3s workloads**, completely unaffected.
 - **`nas` & `px2`:** no `cloudflared` running. **`vpz` / `vpx` / `pc`:** host-specific SSH tunnels only, unaffected.
@@ -480,8 +480,8 @@ Reclaiming ~3.5–4 GiB now gives comfortable headroom (~28 GiB free on `/`) for
 ssh moo@home 'sudo bash -se' <<'EOF'
 export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
 
-# 1. Remove dead scaled-0 apps + retired deepseek-harness (confirmed 2026-12-24)
-for d in crawl4ai searxng suwayomi deepseek-harness; do
+# 1. Remove dead scaled-0 apps + retired deepseek-harness & hoodik (confirmed 2026-12-24)
+for d in crawl4ai searxng suwayomi deepseek-harness hoodik; do
   kubectl -n homelab delete deploy,svc "$d" --ignore-not-found
 done
 kubectl -n homelab delete secret crawl4ai-env searxng-settings suwayomi-env ghcr-pull-secret --ignore-not-found
@@ -496,7 +496,7 @@ helm uninstall -n cert-manager cert-manager || true
 EOF
 ```
 
-Also remove stale Technitium A records (`mihon`, `bastion`, `grafana`, `jellyfin`, `openwebui`, `syncyomi`) via Technitium web UI (`https://dns.lan`) or API, and delete the two dead rules (`ai.ssamu.id`, `mihon.ssamu.id`) from Cloudflare Tunnel `83033670` (keep `dsh-state` archived in `/var/lib/rancher/k3s/storage` until Phase 7 reclaim).
+Also remove stale Technitium A records (`mihon`, `bastion`, `grafana`, `jellyfin`, `openwebui`, `syncyomi`) via Technitium web UI (`https://dns.lan`) or API, and delete the three dead/retired rules (`ai.ssamu.id`, `cloud.ssamu.id`, `mihon.ssamu.id`) from Cloudflare Tunnel `83033670` (keep `dsh-state` and `hoodik` `Retain` PV archived until retention passes).
 
 #### Task `W2-B`: Remove dead NixOS modules (`observability.nix`, `scheduled-jobs.nix`), `mihon.lan`, move age recovery key off-host, and reclaim caches/GC roots
 
@@ -562,7 +562,7 @@ EOF
   - `services.postgresqlBackup`: `enable = true; backupAll = false; databases = [ "forgejo" "nextcloud" ]; location = "/var/backups/postgresql"; startAt = "*-*-* 02:30:00";`
   - `services.mysqlBackup`: `enable = true; singleTransaction = true; databases = [ "bookstack" "passbolt" "kuma" ]; location = "/var/backups/mysql"; startAt = "*-*-* 02:45:00";`
   - `systemd.services.sqlite-backup` + timer (`02:50:00`): runs `sqlite3 <db> ".backup '/var/backups/sqlite/<app>.db'"` cleanly for `memos` and `gowa` (never raw-copies live WAL SQLite files; Uptime Kuma uses MariaDB `kuma` above).
-  - `services.restic.backups.nas`: runs at `03:15:00` (after all DB dumps finish!), backs up `/var/backups`, `/var/lib/{forgejo,nextcloud,bookstack,couchdb,uptime-kuma,memos,memogram,passbolt,gowa,hoodik,victoriametrics,technitium-dns-server}`, `/opt/tiktok-bot`, `/root/.hermes` to `sftp:moo@192.168.50.10:/mnt/data/backups/home-restic`, with `passwordFile = config.age.secrets.restic-password.path`, `extraOptions = [ "sftp.command='ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i ${config.age.secrets.restic-ssh-key.path} moo@192.168.50.10 -s sftp'" ]`, `initialize = true`, `pruneOpts = [ "--keep-daily 14" "--keep-weekly 8" "--keep-monthly 6" ]`, `checkOpts = [ "--read-data-subset=5%" ]`.
+  - `services.restic.backups.nas`: runs at `03:15:00` (after all DB dumps finish!), backs up `/var/backups`, `/var/lib/{forgejo,nextcloud,bookstack,couchdb,uptime-kuma,memos,memogram,passbolt,gowa,victoriametrics,technitium-dns-server}`, `/opt/tiktok-bot`, `/root/.hermes` to `sftp:moo@192.168.50.10:/mnt/data/backups/home-restic`, with `passwordFile = config.age.secrets.restic-password.path`, `extraOptions = [ "sftp.command='ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i ${config.age.secrets.restic-ssh-key.path} moo@192.168.50.10 -s sftp'" ]`, `initialize = true`, `pruneOpts = [ "--keep-daily 14" "--keep-weekly 8" "--keep-monthly 6" ]`, `checkOpts = [ "--read-data-subset=5%" ]`.
 
 ##### Task `W3-B`: Flake inputs (`quadlet-nix`, `copyparty`) + `hosts/home/databases.nix`
 
@@ -592,7 +592,7 @@ EOF
   # Example pattern (run on a host with recovery key or as root on home with /etc/ssh/ssh_host_ed25519_key):
   nix run github:ryantm/agenix -- -e secrets/restic-password.age -i /etc/ssh/ssh_host_ed25519_key
   ```
-  Secrets to create for Waves 3–6: `restic-password`, `vm-bot-env`, `memogram-env`, `couchdb-admin-ini`, `bookstack-env`, `passbolt-env`, `gowa-env`, `hoodik-env`, `forgejo-db-pass`, `nextcloud-db-pass`, `immich-env`, `alertmanager-env`, `pve-exporter-yml`, `snmp-exporter-yml`.
+  Secrets to create for Waves 3–6: `restic-password`, `restic-ssh-key`, `vm-bot-env`, `memogram-env`, `couchdb-admin-ini`, `bookstack-env`, `passbolt-env`, `gowa-env`, `cekping-env`, `forgejo-db-pass`, `nextcloud-db-pass`, `immich-env`, `alertmanager-env`, `pve-exporter-yml`, `snmp-exporter-yml`.
 
 #### Coordinator Apply & Verify (Phase 3)
 
@@ -669,27 +669,26 @@ ssh moo@home 'sudo nixos-rebuild switch --flake github:txtsamu/home-nixos#home -
    - **Agent V4A-2 (Bots & Logs):** `journalctl -u vm-bot -u memogram --since "5 min ago"` shows zero `409 Conflict` and `Memogram started` / `vm-bot` connected; test `/monitors` in Telegram.
    - **Agent V4A-3 (Data & Resources):** Confirm Uptime Kuma monitor count matches pre-migration; create & delete a test memo via `note.lan`; verify `copyparty.lan` lists `/mnt/photos`; check `systemctl --failed` = 0.
 
-#### Wave 4B: `bookstack`, `passbolt`, `gowa`, `hoodik`, `cekping-agent` (+ retire `route-manager`)
+#### Wave 4B: `bookstack`, `passbolt`, `gowa`, `cekping-agent` (+ retire `route-manager`)
 
-1. **Parallel Authoring (5 git worktrees):**
+1. **Parallel Authoring (already drafted in `WC-4B5`):**
    - `hosts/home/apps/bookstack.nix`: `services.bookstack` with `services.mysql` DB `bookstack`, `hostname = "bookstack.lan"`, Nginx vhost bound strictly to `127.0.0.1:8082` with `serverAliases = [ "book.ssamu.id" ]`, `APP_KEY_FILE` & `DB_PASSWORD_FILE` from agenix (preserve live `APP_URL` value from k8s secret/env!).
    - `hosts/home/apps/passbolt.nix`: `quadlet-nix` container pinned to `passbolt/passbolt:5.17.0-1-ce@sha256:...` bound to `127.0.0.1:8084`, talking to host MariaDB `11.8` (`services.mysql` DB `passbolt`) or dedicated Quadlet MariaDB container, bind-mounting `/var/lib/passbolt/{gpg,jwt}`.
    - `hosts/home/apps/gowa.nix`: `quadlet-nix` container pinned to `go-whatsapp-web-multidevice:v9.8.0@sha256:...` on `127.0.0.1:3002`, bind-mounting `/var/lib/gowa/{data,statics}`.
-   - `hosts/home/apps/hoodik.nix`: `quadlet-nix` container pinned to `hudik/hoodik:v2.6.1@sha256:...` on `127.0.0.1:5443`, bind-mounting `/var/lib/hoodik`.
    - `hosts/home/apps/cekping-agent.nix`: `quadlet-nix` container pinned to live digest `sha256:7384...` with `Network=host`, `AddCapability=NET_RAW` (required for ICMP ping checks!), and `EnvironmentFile = config.age.secrets.cekping-env.path`.
    - Remove `route.lan`, `import /var/lib/route-manager/*.caddy`, and `caddy-routes-reload.{path,service}` from `proxy.nix` once `cka.lan`, `gowa.lan`, `note.lan` are all static in `proxy.nix`.
 
 2. **Serial Coordinator Cutover (Wave 4B):**
-   - Scale k3s `bookstack-app`, `passbolt`, `gowa`, `hoodik`, `cekping-agent`, `route-manager` to `0` (`kubectl wait --for=delete`).
-   - Copy files from paused PVCs (via single read-only helper pod or temporary iSCSI mount) into `/var/lib/{bookstack,passbolt,gowa,hoodik}`.
+   - Scale k3s `bookstack-app`, `passbolt`, `gowa`, `cekping-agent`, `route-manager` to `0` (`kubectl wait --for=delete`).
+   - Copy files from paused PVCs (via single read-only helper pod or temporary iSCSI mount) into `/var/lib/{bookstack,passbolt,gowa}`.
    - Restore `bookstack.mariadb.sql.gz` and `passbolt.mariadb.sql.gz` into host MariaDB (`zcat ... | sudo mariadb bookstack`).
    - Deploy via `nixos-rebuild test` -> verify -> `nixos-rebuild switch`.
-   - **Update external callers & Cloudflare Tunnel `83033670`:** update `/root/.hermes/scripts/gowa_chat_digest.sh` and `gowa_archive.sh` from `192.168.50.240:3000` -> `http://127.0.0.1:3002`, and update tunnel `83033670` origins: `book.ssamu.id -> 127.0.0.1:8082`, `vault.ssamu.id -> 127.0.0.1:8084`, `cloud.ssamu.id -> 127.0.0.1:5443`.
+   - **Update external callers & Cloudflare Tunnel `83033670`:** update `/root/.hermes/scripts/gowa_chat_digest.sh` and `gowa_archive.sh` from `192.168.50.240:3000` -> `http://127.0.0.1:3002`, and update tunnel `83033670` origins: `book.ssamu.id -> 127.0.0.1:8082`, `vault.ssamu.id -> 127.0.0.1:8084`.
 
 3. **Parallel Verification (Wave 4B — 3 read-only subagents):**
-   - **Agent V4B-1:** `curl -skI https://{bookstack,gowa,passbolt,hoodik}.lan/`; Passbolt `curl -fsS http://127.0.0.1:8084/healthcheck.json` all green.
+   - **Agent V4B-1:** `curl -skI https://{bookstack,gowa,passbolt}.lan/`; Passbolt `curl -fsS http://127.0.0.1:8084/healthcheck.json` all green.
    - **Agent V4B-2:** Confirm Gowa WhatsApp device session stays logged in (no QR re-pair needed) + dry-run `gowa_chat_digest.sh`; confirm `cekping-agent` logs healthy heartbeats.
-   - **Agent V4B-3:** Confirm BookStack uploads/images load and login works; confirm Hoodik encrypted vault loads; confirm `route-manager` unit/glob removed cleanly and `caddy validate` succeeds.
+   - **Agent V4B-3:** Confirm BookStack uploads/images load and login works; confirm `route-manager` unit/glob removed cleanly and `caddy validate` succeeds.
 
 ---
 
@@ -899,7 +898,7 @@ EOF
      systemctl --failed
      iscsiadm -m session
      df -h / /mnt/photos /mnt/immich-upload /mnt/nextcloud /root/evomem-kb
-     for h in nextcloud.lan immich.lan uptime.lan bookstack.lan copyparty.lan perses.lan dns.lan note.lan cka.lan gowa.lan forgejo.lan couchdb.lan hoodik.lan passbolt.lan; do
+     for h in nextcloud.lan immich.lan uptime.lan bookstack.lan copyparty.lan perses.lan dns.lan note.lan cka.lan gowa.lan forgejo.lan couchdb.lan passbolt.lan; do
        printf "%-18s %s\n" "$h" "$(curl -sk -o /dev/null -w "%{http_code}" https://$h/)"
      done
    '
@@ -938,8 +937,8 @@ EOF
 
 ## Confirmed decisions (2026-12-24)
 
-1. **`deepseek-harness`: RETIRE in Phase 2** (delete k3s deploy/svc and Cloudflare Tunnel rule `ai.ssamu.id`; reclaims 1.5G `dsh-state` + VIP `.245`).
-2. **`*.ssamu.id` Cloudflare Tunnel topology: VERIFIED via SSH across all 9 hosts + Cloudflare API** — all 10 live app hostnames (`note`, `git`, `book`, `up`, `photos`, `cloud`, `copy`, `obsidian`, `vault`, `nc`) plus 2 dead ones (`ai`, `mihon`) run on **`home`'s own local `cloudflared` (`83033670`)**, so binding migrated apps to `127.0.0.1:<port>` serves both Caddy `.lan` and `*.ssamu.id` cleanly. The 5-node `armbian` HA tunnel (`px1`, `arm1`–`arm4`) only handles `ssh`/`arm1`/`winx` and has zero k3s workloads.
+1. **`deepseek-harness` & `hoodik`: RETIRE in Phase 2** (delete k3s deploy/svc and Cloudflare Tunnel rules `ai.ssamu.id` + `cloud.ssamu.id`; reclaims 1.5G `dsh-state` + 35M `hoodik` PVC + VIPs `.245` and `.248`).
+2. **`*.ssamu.id` Cloudflare Tunnel topology: VERIFIED via SSH across all 9 hosts + Cloudflare API** — all 9 live app hostnames to migrate (`note`, `git`, `book`, `up`, `photos`, `copy`, `obsidian`, `vault`, `nc`) plus 3 dead/retired ones (`ai`, `cloud`, `mihon`) run on **`home`'s own local `cloudflared` (`83033670`)**, so binding migrated apps to `127.0.0.1:<port>` serves both Caddy `.lan` and `*.ssamu.id` cleanly. The 5-node `armbian` HA tunnel (`px1`, `arm1`–`arm4`) only handles `ssh`/`arm1`/`winx` and has zero k3s workloads.
 3. **`restic` backup target: SFTP (`sftp:moo@192.168.50.10:/mnt/data/backups/home-restic`)** into a dedicated TrueNAS ZFS dataset with scheduled ZFS snapshots (recommended over permanent RW NFS mount for blast-radius/ransomware isolation and zero boot/automount fragility).
 4. **`/root/age-recovery-key.txt`: MOVE to `moo@fedora`** (`/home/moo/.config/agenix/home-recovery-key.txt`, mode `0600`) and `shred -u` on `home` in Phase 2.
 

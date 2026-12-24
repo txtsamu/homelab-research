@@ -185,7 +185,7 @@ for svc in \
   forgejo phpfpm-nextcloud phpfpm-bookstack couchdb uptime-kuma memos memogram \
   vm-bot perses victoriametrics vmagent vmalert-home alertmanager \
   technitium-dns-server tiktok-bot hermes-gateway hermes-mcp \
-  immich-server immich-valkey immich-postgres passbolt gowa hoodik copyparty; do
+  immich-server immich-valkey immich-postgres passbolt gowa copyparty; do
   systemctl stop "${svc}.service" 2>/dev/null || true
 done
 
@@ -226,7 +226,6 @@ for dir in \
   /var/lib/memogram \
   /var/lib/passbolt \
   /var/lib/gowa \
-  /var/lib/hoodik \
   /var/lib/perses \
   /var/lib/victoriametrics \
   /var/lib/technitium-dns-server \
@@ -303,7 +302,7 @@ ssh moo@192.168.50.200 '
   iscsiadm -m session
   df -h / /mnt/photos /mnt/immich-upload /mnt/nextcloud /root/evomem-kb
   dig +short @127.0.0.1 immich.lan
-  for h in nextcloud.lan immich.lan uptime.lan bookstack.lan copyparty.lan perses.lan dns.lan note.lan cka.lan gowa.lan forgejo.lan couchdb.lan hoodik.lan passbolt.lan; do
+  for h in nextcloud.lan immich.lan uptime.lan bookstack.lan copyparty.lan perses.lan dns.lan note.lan cka.lan gowa.lan forgejo.lan couchdb.lan passbolt.lan; do
     printf "%-18s %s\n" "$h" "$(curl -sk -o /dev/null -w "%{http_code}" https://$h/)"
   done
 '

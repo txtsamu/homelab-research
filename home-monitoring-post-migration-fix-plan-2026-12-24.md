@@ -42,13 +42,13 @@ All durations below are **estimates** (based on the measured 30-min parallel 4-s
 
 ```mermaid
 flowchart TD
-    subgraph M1["Wave M1: Parallel Config & Exporter Authoring (3 Agents)"]
-        M1A["Agent M1-A: vmagent 19-job scrape rewrite + 9 blackbox-http VIP fixes"]
-        M1B["Agent M1-B: Native exporters (node/blackbox/snmp/pve) + cgroup-exporter Quadlet"]
-        M1C["Agent M1-C: vmalert rules (-metallb, -OpenObserve, +4 NixOS/backup/NFS/HTTP) + Alertmanager"]
+    subgraph M1["Wave M1: Parallel Config & Exporter Authoring (3 Agents — Disjoint Files)"]
+        M1A["Agent M1-A: monitoring-scrape.nix (19-job rewrite + 9 blackbox-http VIP fixes)"]
+        M1B["Agent M1-B: monitoring-exporters.nix (node/blackbox/snmp/pve + cgroup-exporter)"]
+        M1C["Agent M1-C: monitoring-tsdb.nix (victoriametrics + vmalert +4 rules + Alertmanager)"]
     end
 
-    G1["Coordinator: Merge monitoring.nix -> nixos-rebuild test -> switch -> verify all targets UP"]
+    G1["Coordinator: Wire imports -> nixos-rebuild test -> switch -> verify all targets UP"]
 
     subgraph M2["Wave M2: Parallel Perses Dashboard Fix & Verification (4 Agents)"]
         M2A["Agent M2-A: Update datasource -> 127.0.0.1:8428 + fix 01 Overview & 02 Services"]

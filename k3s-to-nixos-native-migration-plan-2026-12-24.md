@@ -80,9 +80,11 @@ The initial draft had eight real failure modes that would have caused outages, p
 
 ## Master parallel subagent execution architecture
 
+**Pipelined concurrency model (capped at max 4 parallel workers):** Once `W1-D` locks the NixOS 26.11 package versions and container digests, **Nix module authoring for Phases 4–6 runs in parallel in 4 balanced batches** (each owning strictly disjoint leaf files under `hosts/home/apps/*.nix`) *at the same time* as Phase 2 cleanup, Phase 3 plumbing, Podman image pre-pulls, and live pre-sync `rsync` passes. Live cutovers remain strictly wave-by-wave under a single **Coordinator** (`4A -> 4B -> 5A -> 5B -> 5C -> 6 -> 7`), giving maximum speed with zero merge conflicts and minimal per-app downtime (~10–20s delta syncs).
+
 ```mermaid
 flowchart TD
-    subgraph P0["Phase 0: Prep & NixOS 26.11 (Serial Gate)"]
+    subgraph P0["Phase 0: Prep & NixOS 26.11 (Serial Coordinator)"]
         P0A["Fix k3s-shutdown-cleanup -> kube-shutdown-cleanup"]
         P0B["Bump flake to nixos-26.11 + nix flake check + dry-build"]
         P0C["nixos-rebuild boot + reboot + verify gen"]
@@ -91,58 +93,37 @@ flowchart TD
 
     subgraph P1A["Wave 1A: Parallel Audit, Guards & Exports (4 Agents)"]
         A1["Agent 1A: Patch all 22 PVs Retain + k3s/Helm YAML export"]
-        A2["Agent 1B: External ref audit (Hermes, Cloudflare, DNS, Kuma)"]
-        A3["Agent 1C: Parallel DB dumps (PG + MariaDB + SQLite)"]
-        A4["Agent 1D: Inspect 26.11 pkg versions + capture image digests"]
+        A2["Agent 1B: External ref audit (Hermes, DNS, Kuma)"]
+        A3["Agent 1C: Parallel DB dumps (PG + MariaDB + Kuma + Memos)"]
+        A4["Agent 1D: Lock 26.11 pkg versions + capture image digests"]
     end
 
-    B1{"Sync Gate 1: All DB Dumps Verified"}
+    B1{"Sync Gate 1: All DB Dumps Verified & Digests Locked"}
     P1B["Wave 1B (Serial): TrueNAS ZFS Snapshots AFTER DB Dumps"]
 
-    subgraph P2["Wave 2: Dead Workloads, OpenObserve Removal & Disk Reclaim"]
-        A2A["Agent 2A: Delete dead k3s apps + stale DNS + cert-manager"]
-        A2B["Agent 2B: Remove observability.nix + scheduled-jobs.nix + GC/caches"]
+    subgraph PIPELINE["Pipelined Parallel Track (Max 4 Workers — Zero Shared-File Overlap)"]
+        direction LR
+        subgraph P2["Wave 2: Cleanup & Reclaim (2 Agents)"]
+            A2A["Agent 2A: Delete dead k3s + deepseek-harness + stale DNS/CF"]
+            A2B["Agent 2B: Move age key to fedora + drop observability/scheduled-jobs + GC"]
+        end
+        subgraph P34["Parallel Authoring & Pre-Staging (4 Workers, Disjoint Leaf Files)"]
+            B3A["Worker A: storage.nix + backups.nix + databases.nix"]
+            B3B["Worker B: Wave 4A apps (cka, kuma, vm-bot, copyparty, couchdb, memos+memogram)"]
+            B3C["Worker C: Wave 4B+5 apps (bookstack, passbolt, gowa, hoodik, cekping, forgejo, perses, nextcloud, immich)"]
+            B3D["Worker D: monitoring-{tsdb,exporters,scrape}.nix + background Podman image pre-pulls"]
+        end
     end
 
-    subgraph P3["Wave 3: Host Plumbing (Parallel Authoring -> Single Rebuild)"]
-        A3A["Agent 3A: storage.nix (NFS) + backups.nix (PG/MySQL/Restic)"]
-        A3B["Agent 3B: flake inputs (quadlet-nix, copyparty) + shared PG/MariaDB"]
-        A3C["Agent 3C: proxy.nix (Caddy log rotation + static routes) + agenix secrets"]
-        G3["Coordinator: Merge -> nix flake check -> nixos-rebuild test -> switch"]
-        A3A --> G3
-        A3B --> G3
-        A3C --> G3
-    end
+    G3["Phase 3 Coordinator: Wire flake/proxy/secrets -> nixos-rebuild test -> switch"]
 
-    subgraph P4["Wave 4: Simple Apps (12 Apps in 2 Batched Waves)"]
-        W4A["Wave 4A Authoring (Parallel): cka-visual, uptime-kuma, vm-bot, copyparty, couchdb, memos+memogram"]
-        G4A["Coordinator: Stop bots -> Copy data -> nixos-rebuild test/switch -> Cutover Caddy"]
-        V4A["Wave 4A Verify (Parallel 3 Agents)"]
-        W4B["Wave 4B Authoring (Parallel): bookstack, passbolt, gowa, hoodik, cekping-agent, dsh decision"]
-        G4B["Coordinator: Copy/restore data -> nixos-rebuild test/switch -> Cutover Caddy/CF/Hermes"]
-        V4B["Wave 4B Verify (Parallel 3 Agents)"]
-        W4A --> G4A --> V4A --> W4B --> G4B --> V4B
-    end
-
-    subgraph P5["Wave 5: DB-Coupled Apps (Parallel Authoring, Serial Cutovers)"]
-        W5A["Wave 5A: Forgejo (16->17 + SSH 2223) & Perses (file DB)"]
-        W5B["Wave 5B: Nextcloud (34/35 + Nginx :8081 + Redis)"]
-        W5C["Wave 5C: Immich v4 Quadlet Stack (PG19 + Valkey + NFS) + update trash cron"]
-        V5["Wave 5 Verify (Parallel: API, DB counts, write tests, backups, cron dry-runs)"]
-        W5A --> W5B --> W5C --> V5
-    end
-
-    subgraph P6["Wave 6: Observability Stack (1 Wave Rebuild)"]
-        W6A["Parallel Authoring: victoriametrics, vmagent, vmalert, alertmanager, node/blackbox/snmp/pve exporters"]
-        G6["Coordinator: Copy 3.1G vmsingle -> nixos-rebuild test/switch -> Scale down k3s obs"]
-        V6["Wave 6 Verify (Parallel: 26 targets UP, Perses charts, Telegram test alert)"]
-        W6A --> G6 --> V6
-    end
-
-    subgraph P7["Wave 7: Final Audit & k3s Teardown (Serial Coordinator)"]
-        P7A["Zero-pod + zero-caller audit -> k3s-killall + iSCSI logout -> remove k3s.nix"]
-        P7B["nixos-rebuild boot + clean reboot test + verify all services & backups"]
-        P7A --> P7B
+    subgraph CUTOVERS["Serial Wave Cutovers (Coordinator) + Parallel 3-Agent Verification"]
+        G4A["Wave 4A Cutover -> Parallel 3-Agent Verify"]
+        G4B["Wave 4B Cutover (+ retire route-manager) -> Parallel 3-Agent Verify"]
+        G5["Wave 5A (Forgejo+Perses) -> 5B (Nextcloud) -> 5C (Immich v4) -> Parallel 3-Agent Verify"]
+        G6["Wave 6 Monitoring Cutover -> Parallel 4-Agent Perses Fix & Verify"]
+        G7["Phase 7 Final Sweep -> k3s Teardown -> Cold Reboot Verify"]
+        G4A --> G4B --> G5 --> G6 --> G7
     end
 
     P0C --> P1A
@@ -150,13 +131,28 @@ flowchart TD
     A2 --> B1
     A3 --> B1
     A4 --> B1
-    B1 --> P1B --> P2 --> P3 --> P4 --> P5 --> P6 --> P7
+    B1 --> P1B --> PIPELINE --> G3 --> G4A
 ```
+
+### Subagent dispatch protocol (`opencode_run` / `deepseek-v4.1-flash`)
+
+1. **Max 4 concurrent subagents per wave:** Prevents saturating SSH ControlMaster, TrueNAS I/O, or `home`'s 8 vCPUs / 15.5 GiB RAM (prior Perses runs proved >4 heavy concurrent agents can OOM small services).
+2. **Strict file-ownership separation (zero merge conflicts):**
+   - **Coordinator ONLY** edits shared files (`flake.nix`, `hosts/home/configuration.nix`, `hosts/home/proxy.nix`, `hosts/home/secrets.nix`, `secrets/secrets.nix`) and runs `nixos-rebuild`, `kubectl scale/delete`, and Cloudflare Tunnel API updates.
+   - **Worker subagents ONLY** create/edit their assigned disjoint leaf files (e.g., `hosts/home/apps/<app>.nix`, `hosts/home/apps/monitoring-{tsdb,exporters,scrape}.nix`) or execute read-only recon/dumps/verifications.
+3. **Mandatory structured handoff from every authoring subagent:** Every `opencode_run` worker MUST return a compact handoff block so the Coordinator can wire shared files mechanically without re-reading every module:
+   - `files_written`: list of leaf `.nix` paths formatted with `nixfmt`
+   - `imports`: lines to add to `hosts/home/configuration.nix`
+   - `proxy_upstreams`: exact `<site>.lan = "127.0.0.1:<port>"` entries matching the Port Registry
+   - `agenix_secrets`: secret names + expected file format (`KEY=VALUE` env file vs raw file)
+   - `firewall_ports`: any non-loopback ports (e.g., Forgejo TCP `2223`)
+   - `cf_tunnel_updates`: `<host>.ssamu.id -> http://127.0.0.1:<port>` entries for tunnel `83033670`
+4. **Two-pass `rsync` + background image pre-pulls:** Before stopping large stateful pods (`forgejo-data` 1.3G, `gowa-statics` 1.6G, `nextcloud-app-data` 894M, `vmsingle` 3.1G), a background worker runs a live pre-sync `rsync` while the pod is still serving, and pre-pulls all pinned `quadlet-nix` container images into `podman` on `home`. At cutover time, the Coordinator stops the pod and runs a 5–15 second delta `rsync --delete`, cutting downtime to seconds.
 
 ### Hard rules for parallel subagents (DO NOT VIOLATE)
 
-1. **One writer for host state & shared Nix files:** Only the **Coordinator** runs `nixos-rebuild`, `systemctl` mutations, `kubectl delete/scale`, or edits shared files (`flake.nix`, `hosts/home/configuration.nix`, `hosts/home/proxy.nix`, `hosts/home/secrets.nix`, `secrets/secrets.nix`). Parallel subagents author standalone files (`hosts/home/apps/<app>.nix`) in separate git worktrees or run read-only recon/verification/exports.
-2. **DB dumps ALWAYS finish BEFORE TrueNAS ZFS snapshots:** Never run `pg_dump`/`mysqldump` in parallel with `zfs snapshot` — snapshots must be taken *after* logical dumps complete so filesystem state is never older than DB state.
+1. **One writer for host state & shared Nix files:** Never run two `nixos-rebuild` calls, two mutations on the same k3s Deployment, or two subagents writing the same `.nix` file.
+2. **DB dumps ALWAYS finish BEFORE TrueNAS ZFS snapshots:** Never run `pg_dump`/`mariadb-dump` in parallel with `zfs snapshot` — snapshots must be taken *after* logical dumps complete so filesystem state is never older than DB state.
 3. **Patch ALL PVs to `Retain` before touching any Deployment/PVC:** 9 `truenas-iscsi` PVs default to `reclaimPolicy: Delete`. Never delete a PVC or tear down k3s until every PV is verified `Retain`.
 4. **Never overlap RWO iSCSI mounts or Telegram bot consumers:** Before mounting an iSCSI volume elsewhere or starting native `vm-bot` / `memogram`, scale the k3s Deployment to `0` and run `kubectl -n homelab wait --for=delete pod -l app=<name> --timeout=120s`.
 5. **Never downgrade a database:** Verify target NixOS package version `>=` live version (Forgejo `>= 16.0.7`, Nextcloud `>= 34.0.5`, Memos `>= 26.11.0`, CouchDB `>= 3.5.3`, Immich `>= 4.0.0`, MariaDB `>= 11.8`). If nixpkgs lags, use `quadlet-nix` with pinned `@sha256:` digest or `nixpkgs-unstable`.
@@ -165,33 +161,30 @@ flowchart TD
 
 ### Subagent wave task cards
 
-| Wave | Task ID | Mode | Parallel with | Owns | Pass criteria |
+| Wave | Task ID | Mode | Parallel with | Owns (strictly disjoint) | Pass criteria |
 |---|---|---|---|---|---|
-| **0** | `W0-Upgrade` | Serial (coord) | None | Rename `k3s-shutdown-cleanup` -> `kube-shutdown-cleanup`, bump `nixpkgs` to `nixos-26.11`, `nixos-rebuild boot` + reboot | Clean reboot (no 240s hang), `nixos-version` shows `26.11`, `systemctl --failed` = 0, all 33 pods Running |
+| **0** | `W0-Upgrade` | Serial (coord) | None | Rename `k3s-shutdown-cleanup` -> `kube-shutdown-cleanup`, bump `nixpkgs` to `nixos-26.11`, `nixos-rebuild boot` + reboot | Clean reboot (no 240s hang), `nixos-version` shows `26.11`, `systemctl --failed` = 0, all active pods Running |
 | **1A** | `W1-A` | Write (backup + PV patch) | `W1-B`, `W1-C`, `W1-D` | Patch all 22 iSCSI PVs to `Retain`; export k3s YAML, CRDs, Helm values, PV->IQN map, `/root/k8s-manifests` | 0 PVs with `reclaimPolicy: Delete`; `/var/backups/k3s-export-20261224.yaml` mode `0600` non-empty |
-| **1A** | `W1-B` | Read-only | `W1-A`, `W1-C`, `W1-D` | Cross-reference audit: grep `/root/.hermes`, `/opt/*`, Cloudflare Tunnel rules, Technitium DNS, Uptime Kuma monitors for `192.168.50.23-25`, `10.43.`, `.svc.cluster.local`, `kubectl` | Complete caller map written to `/var/backups/external-refs-audit.txt` |
-| **1A** | `W1-C` | Write (backups) | `W1-A`, `W1-B`, `W1-D` | Parallel logical dumps of all DBs (`forgejo`, `nextcloud`, `immich`, `bookstack`, `passbolt`, `perses`, SQLite DBs) + `gzip -t` / `pg_restore -l` / `sha256sum` | All dumps verified non-empty, valid integrity checks, `SHA256SUMS` recorded |
-| **1A** | `W1-D` | Read-only | `W1-A`, `W1-B`, `W1-C` | Query exact `nixos-26.11` package versions (`forgejo`, `nextcloud34/35`, `immich`, `memos`, `memogram`, `couchdb`, `bookstack`, `perses`, `uptime-kuma`, `victoriametrics`) + record live container digests | Version compatibility matrix locked; zero surprise downgrades |
+| **1A** | `W1-B` | Read-only | `W1-A`, `W1-C`, `W1-D` | Cross-reference audit: grep `/root/.hermes`, `/opt/*`, `/srv/*`, Technitium DNS for `192.168.50.23-25`, `10.43.`, `.svc.cluster.local`, `kubectl` | Complete caller map written to `/var/backups/external-refs-audit.txt` |
+| **1A** | `W1-C` | Write (backups) | `W1-A`, `W1-B`, `W1-D` | Parallel logical dumps of all DBs (`forgejo`, `nextcloud`, `immich`, `bookstack`, `passbolt`, `perses`, Uptime Kuma embedded MariaDB `kuma`, Memos SQLite) + `gzip -t` + `sha256sum` | All dumps verified non-empty, valid integrity checks, `SHA256SUMS` recorded |
+| **1A** | `W1-D` | Read-only | `W1-A`, `W1-B`, `W1-C` | Query exact `nixos-26.11` package versions + record live container `@sha256:` digests for all Quadlet apps | Version compatibility matrix & digest lock table returned to Coordinator |
 | **1B** | `W1-ZFS` | Serial (after `W1-C`) | None | Create TrueNAS ZFS snapshots of `data/photos`, `data/immich-upload`, `data/nextcloud`, `data/k8s-warp-iscsi` | All snapshots present in `zfs list -t snapshot` |
-| **2** | `W2-A` | Write (k3s/DNS) | `W2-B` | Delete `crawl4ai`, `searxng`, `suwayomi`, `kuma-tool`, `ghcr-pull-secret`, `cert-manager` (if approved), stale DNS records | Dead objects removed; zero impact on active apps |
-| **2** | `W2-B` | Write (host/flake) | `W2-A` | Remove `observability.nix` (`otelcol-o2`), `scheduled-jobs.nix` + `tg-notify.py`, `mihon.lan`, stale GC roots & caches; run `nix-collect-garbage` | `otelcol-o2` gone; ~3.5+ GiB freed on `/` (`df -h /` >= 27G free) |
-| **3** | `W3-A` | Code (worktree) | `W3-B`, `W3-C` | Write `hosts/home/storage.nix` (NFS mounts) and `hosts/home/backups.nix` (`postgresqlBackup`, `mysqlBackup`, SQLite timer, `restic` to TrueNAS) | `nixfmt --check` clean |
-| **3** | `W3-B` | Code (worktree) | `W3-A`, `W3-C` | Wire `quadlet-nix` + `copyparty` flake inputs; write `hosts/home/databases.nix` (shared PG + MariaDB + Nginx localhost defaults) | `nix flake check` passes |
-| **3** | `W3-C` | Code (worktree) | `W3-A`, `W3-B` | Add Caddy log rotation to `proxy.nix`; prepare agenix `secrets/*.age` definitions for Wave 4–6 apps | `caddy validate` clean; all `.age` files decryptable |
-| **3** | `W3-Apply` | Serial (coord) | None | Merge `W3-A/B/C`, run `nixos-rebuild test` -> verify -> `nixos-rebuild switch` | NFS mounted, PG/MariaDB active, restic repo initialized, existing k3s apps unaffected |
-| **4A** | `W4A-Code` | Parallel (6 worktrees) | Each other | Author `apps/{cka-visual,uptime-kuma,vm-bot,copyparty,couchdb,memos}.nix` (incl. `memogram`) | `nix flake check` passes after coord merges imports |
-| **4A** | `W4A-Cut` | Serial (coord) | None | Stop k3s `vm-bot` & `memogram` first; copy state for 6 apps; `nixos-rebuild test` -> `switch`; cutover Caddy & Cloudflare/Hermes refs; scale k3s apps to 0 | All 6 native units active; old k3s apps at 0 replicas |
-| **4A** | `W4A-Ver` | Parallel (3 read-only) | Each other | Verify HTTP/TLS (`cka.lan`, `uptime.lan`, `copyparty.lan`, `note.lan`), CouchDB `_up`/docs, `vm-bot` `/monitors`, `memogram` `/start` log, Uptime Kuma DB | All functional checks & write tests pass |
-| **4B** | `W4B-Code` | Parallel (5 worktrees) | Each other | Author `apps/{bookstack,passbolt,gowa,hoodik,cekping-agent}.nix` (+ `deepseek-harness` if kept) | `nix flake check` passes |
-| **4B** | `W4B-Cut` | Serial (coord) | None | Restore BookStack & Passbolt MariaDB dumps + files; copy Gowa/Hoodik data; `nixos-rebuild test` -> `switch`; update `gowa_chat_digest.sh`/`gowa_archive.sh` & CF Tunnel; retire `route-manager`; scale k3s to 0 | All 5 native/Quadlet units active; `route-manager` retired |
-| **4B** | `W4B-Ver` | Parallel (3 read-only) | Each other | Verify BookStack UI/login, Passbolt `/healthcheck.json`, Gowa session + Hermes cron dry-run, Hoodik login, `cekping-agent` outbound logs | All functional checks pass; 0 `route-manager` snippets left |
-| **5** | `W5-Code` | Parallel (4 worktrees) | Each other | Author `apps/{forgejo,perses,nextcloud,immich}.nix` (Immich via `quadlet-nix` PG19+Valkey; Perses file DB) | `nix flake check` passes |
-| **5A–C** | `W5-Cut` | Serial (coord, 3 sub-waves) | None | Cut over **5A** (Forgejo + Perses) -> verify -> **5B** (Nextcloud) -> verify -> **5C** (Immich v4 + update `immich_trash_cleanup.py`) -> verify | Each DB app passes row-count equality + write test + `*.ssamu.id`/`.lan` check before next sub-wave |
-| **5** | `W5-Ver` | Parallel (3 read-only) | Each other | Verify Forgejo git clone over `:2223` & HTTPS, Perses 8 dashboards, Nextcloud `occ status` + WebDAV, Immich `/api/server/version` + 432K asset count + trash script dry-run + manual `restic` backup run | Zero data drift; `restic snapshots` shows fresh backup |
-| **6** | `W6-Code` | Parallel (3 worktrees) | Each other | Author `apps/monitoring.nix` (`victoriametrics`, `vmagent` static scrape rewrite, `vmalert` 5 rule groups minus OpenObserve, `alertmanager` Telegram, native `node`/`blackbox`/`snmp`/`pve` exporters) | `nix flake check` passes |
-| **6** | `W6-Cut` | Serial (coord) | None | Stop k3s `vmsingle`, `rsync -aHAX` 3.1G data to `/var/lib/victoriametrics`, `nixos-rebuild test` -> `switch`, scale down k3s obs + drop `kube-state-metrics`/`kubewall`/`cgroup-exporter` | All native monitoring units active |
-| **6** | `W6-Ver` | Parallel (3 read-only) | Each other | Verify `vmagent` `/targets` all UP, `vmsingle` historical series retained (62d), Perses dashboards rendering, `alertmanager` test Telegram alert, backup-failure alert rule loaded | 0 down targets; Telegram alert delivered |
-| **7** | `W7-Tear` | Serial (coord) | None | Confirm 0 active pods & 0 external callers; run `kube-shutdown-cleanup` / `k3s-killall.sh` + CSI iSCSI logout; remove `k3s.nix`; `nixos-rebuild boot` + clean reboot; archive then reclaim `/var/lib/rancher` | Clean reboot; `systemctl --failed` = 0; `df -h /` shows ~35–40G free; all `.lan` + `*.ssamu.id` + backups healthy |
+| **2** | `W2-A` | Write (k3s/DNS/CF) | `W2-B` | Delete `crawl4ai`, `searxng`, `suwayomi`, retired `deepseek-harness`, `kuma-tool`, `ghcr-pull-secret`, `cert-manager`, stale DNS & CF rules (`ai.ssamu.id`, `mihon.ssamu.id`) | Dead objects removed; zero impact on active apps |
+| **2** | `W2-B` | Write (host/fedora) | `W2-A` | Move `/root/age-recovery-key.txt` to `moo@fedora` (`0600`) + `shred -u` on `home`; remove `observability.nix`, `scheduled-jobs.nix`, `mihon.lan`, stale GC roots & caches; run `nix-collect-garbage` | Key verified on `fedora`; `otelcol-o2` gone; `df -h /` >= 27G free |
+| **3–6 Auth** | `WA-Plumb` | Code (leaf files) | `WB-4A`, `WC-4B5`, `WD-MonPre` | Author disjoint leaf files: `hosts/home/storage.nix`, `hosts/home/backups.nix` (SFTP `restic`), `hosts/home/databases.nix` (PG16 + MariaDB + Nginx `:8081/:8082`) | `nixfmt --check` clean; structured handoff returned |
+| **3–6 Auth** | `WB-4A` | Code (leaf files) | `WA-Plumb`, `WC-4B5`, `WD-MonPre` | Author disjoint Wave 4A leaf files: `apps/{cka-visual,uptime-kuma,vm-bot,copyparty,couchdb,memos}.nix` (incl. `memogram`) | `nixfmt --check` clean; structured handoff returned |
+| **3–6 Auth** | `WC-4B5` | Code (leaf files) | `WA-Plumb`, `WB-4A`, `WD-MonPre` | Author disjoint Wave 4B & 5 leaf files: `apps/{bookstack,passbolt,gowa,hoodik,cekping-agent,forgejo,perses,nextcloud,immich}.nix` | `nixfmt --check` clean; structured handoff returned |
+| **3–6 Auth** | `WD-MonPre` | Code + Pre-Pull | `WA-Plumb`, `WB-4A`, `WC-4B5` | Author 3 disjoint monitoring files `apps/monitoring-{tsdb,exporters,scrape}.nix` (keeping `cgroup_exporter`) AND pre-pull all pinned Quadlet images into `podman` on `home` | `nixfmt --check` clean; `podman images` shows all pinned Quadlet digests cached |
+| **3** | `W3-Apply` | Serial (coord) | None | Wire `flake.nix` (`quadlet-nix`, `copyparty`), `proxy.nix` log rotation, `secrets.nix` + agenix `.age` files, import `storage`/`backups`/`databases`; `nixos-rebuild test` -> `switch` | NFS mounted, PG/MariaDB active, TrueNAS `restic` dataset ready, existing k3s apps unaffected |
+| **4A** | `W4A-Cut` | Serial (coord) | None | Stop k3s bots (`vm-bot`, `memogram`) & Wave 4A pods; restore Kuma MariaDB + Memos/CouchDB/cka state; import Wave 4A in `configuration.nix` + `proxy.nix`; `nixos-rebuild test` -> `switch`; update CF tunnel `up`/`copy`/`note`/`obsidian` | All 6 native units active; old k3s apps at 0 replicas |
+| **4A** | `W4A-Ver` | Parallel (3 read-only) | Each other | Verify `.lan` + `*.ssamu.id` HTTP/TLS, CouchDB `_up`, `vm-bot` `/monitors`, `memogram` log (0 `409 Conflict`), Uptime Kuma 14 monitors on MariaDB | All functional checks & write tests pass |
+| **4B** | `W4B-Cut` | Serial (coord) | None | Pre-sync `gowa-statics` (1.6G); stop Wave 4B pods + `route-manager`; delta sync + restore BookStack/Passbolt MariaDB; import Wave 4B & remove `route-manager` glob; `nixos-rebuild test` -> `switch`; update `gowa_*.sh` & CF tunnel `book`/`vault`/`cloud` | All 5 native/Quadlet units active; `route-manager` retired |
+| **4B** | `W4B-Ver` | Parallel (3 read-only) | Each other | Verify BookStack, Passbolt `/healthcheck.json`, Gowa session + `gowa_chat_digest.sh` dry-run, Hoodik login, `cekping-agent` (`NET_RAW`) logs, `caddy validate` | All functional checks pass; 0 `route-manager` snippets left |
+| **5A–C** | `W5-Cut` | Serial (coord, 3 sub-waves) | Background pre-sync `rsync` | Pre-sync `forgejo-data` (1.3G) & `nextcloud-app` (894M) before stop; cut over **5A** (Forgejo 16->17 + SSH `:2223` + `git.ssamu.id`, Perses file DB) -> **5B** (Nextcloud 34 + `nc.ssamu.id`) -> **5C** (Immich v4 Quadlet + `photos.ssamu.id` + update `immich_trash_cleanup.py`) | Each DB app passes row-count equality + write test + `.lan`/`*.ssamu.id` check before next sub-wave |
+| **5** | `W5-Ver` | Parallel (3 read-only) | Each other | Verify Forgejo SSH `:2223` & HTTPS, Perses 8 dashboards, Nextcloud `occ status` + WebDAV, Immich 432K assets + trash script dry-run, and trigger full `postgresqlBackup`/`mysqlBackup`/`restic-backups-nas` run | Zero data drift; `restic snapshots` shows fresh backup on TrueNAS |
+| **6** | `W6-Cut` | Serial (coord) | Pre-sync 3.1G `vmsingle` | Live pre-sync + stopped delta `rsync` 3.1G `vmsingle` -> `/var/lib/victoriametrics`; import `monitoring-{tsdb,exporters,scrape}.nix`; `nixos-rebuild test` -> `switch`; scale down k3s obs (keeping native `cgroup_exporter`) | All native monitoring units active; 19 scrape jobs UP |
+| **6** | `W6-Perses` | Parallel (4 agents) | Each other | Execute [[home-monitoring-post-migration-fix-plan-2026-12-24]] Wave M2+M3: fix Perses `01`/`02`/`08`, replace `04` k8s with `04 · NixOS Services, Quadlets & Backups`, verify `03`/`05`/`06`/`07`, fire Alertmanager -> Telegram test alert | 0 `EMPTY` / 0 `ERR` across all 8 Perses dashboards; Telegram test alert received |
+| **7** | `W7-Tear` | Serial (coord) | None | Zero-pod + zero-caller sweep -> `k3s-killall.sh` + `:csi-` iSCSI logout -> remove `k3s.nix` + `kwall.lan` -> `nixos-rebuild boot` + cold reboot -> verify all services & backups -> reclaim `/var/lib/rancher` after 48–72h soak | Clean reboot; `systemctl --failed` = 0; `df -h /` ~35–40G free; all `.lan` + `*.ssamu.id` + backups green |
 
 ---
 
@@ -777,19 +770,19 @@ EOF
 > [!IMPORTANT]
 > Full per-job scrape rewrite (`26 -> 19` jobs, **9 `blackbox-http` VIP->localhost rewrites**), exact `vmalert` rules, `cgroup_exporter` retention for per-systemd-unit CPU/RAM, and parallel **8-dashboard Perses fix plan** (including replacing dead 143-panel k8s Dashboard `04` with `04 · NixOS Services, Quadlets & Backups` + automated proxy verification harness) live in [[home-monitoring-post-migration-fix-plan-2026-12-24]]. Follow that runbook for Phase 6 execution!
 
-#### Parallel Authoring (3 worktrees -> `hosts/home/apps/monitoring.nix`)
+#### Parallel Authoring (3 disjoint files -> `hosts/home/apps/monitoring-{tsdb,exporters,scrape}.nix`)
 
-1. **Agent W6-A (TSDB + Alerting):**
+1. **Agent W6-A (`hosts/home/apps/monitoring-tsdb.nix` — TSDB + Alerting):**
    - `services.victoriametrics`: `enable = true; listenAddress = "127.0.0.1:8428"; stateDir = "victoriametrics"; retentionPeriod = "62d";`
    - `services.vmalert.instances.home`: copy the 20 surviving rules (drop `metallb`) + add the 4 new `home-nixos` rules (`SystemdUnitFailed`, `BackupServiceFailed`, `HomeServiceHttpDown`, `NfsMountMissing`). Point `datasource.url = "http://127.0.0.1:8428"`, `notifier.url = "http://127.0.0.1:9093"`. **DROP** the broken OpenObserve remote-write flag and credentials!
    - `services.prometheus.alertmanager`: `listenAddress = "127.0.0.1"; port = 9093; environmentFile = config.age.secrets.alertmanager-env.path;` preserving the Telegram receiver (remember to escape literal `$` as `$$` because NixOS runs `envsubst` on alertmanager config!).
-2. **Agent W6-B (Exporters — native NixOS modules + `cgroup_exporter` Quadlet):**
+2. **Agent W6-B (`hosts/home/apps/monitoring-exporters.nix` — Exporters):**
    - `services.prometheus.exporters.node`: `enable = true; listenAddress = "127.0.0.1"; port = 9100; enabledCollectors = [ "systemd" ];`
    - `services.prometheus.exporters.blackbox`: `enable = true; listenAddress = "127.0.0.1"; port = 9115; configFile = ./blackbox.yml;`
    - `services.prometheus.exporters.snmp`: `enable = true; listenAddress = "127.0.0.1"; port = 9116; configurationPath = config.age.secrets.snmp-exporter-yml.path;`
    - `services.prometheus.exporters.pve`: `enable = true; listenAddress = "127.0.0.1"; port = 9221; configFile = config.age.secrets.pve-exporter-yml.path;` (**single instance** with `px1` and `px2` module blocks replacing both k3s `pve-exporter` and `pve-exporter-px2`!).
    - **`cgroup_exporter` (`quadlet-nix`, `127.0.0.1:9306`):** Keep `treydock/cgroup_exporter:v1.3.1` (pinned digest, `/sys/fs/cgroup:ro`) so Perses retains per-systemd-unit CPU/RAM metrics after cAdvisor is dropped!
-3. **Agent W6-C (`vmagent` static scrape rewrite):**
+3. **Agent W6-C (`hosts/home/apps/monitoring-scrape.nix` — `vmagent` static scrape rewrite):**
    - `services.vmagent`: `enable = true; remoteWrite.url = "http://127.0.0.1:8428/api/v1/write";`
    - Rewrite 26 live jobs -> 19 native jobs per [[home-monitoring-post-migration-fix-plan-2026-12-24]]: repoint the **9 `blackbox-http` VIP/ClusterIP targets** to `127.0.0.1:<port>` (preserving `name` labels), drop the 7 k3s-only jobs (`cadvisor`, `kubernetes-nodes`, `kube-state-metrics`, `coredns`, `cert-manager`, `metallb`, `metallb-controller`), keep `cgroup` + all fleet `node`/`smartctl`/`cloudflared` targets.
 

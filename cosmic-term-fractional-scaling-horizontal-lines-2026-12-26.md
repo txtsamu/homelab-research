@@ -12,13 +12,13 @@ At 114% display scale, `cosmic-term` rendered coloured/styled TUI rows (opencode
 
 ## Time estimate
 
-Total wall-clock: **about 20 minutes**, of which the actual RPM build was **~9.5 minutes** (measured `05:53:21` to `06:02:45` for the binary RPM; packaging debuginfo continued afterwards).
+Total wall-clock: **about 20 minutes**, of which the `rpmbuild -ba` run was **12:29.85** measured wall clock (`05:53:21` to `06:02:45` for the binary RPM; packaging debuginfo continued until the full run finished, with `/usr/bin/time -v` reporting `Elapsed (wall clock) time: 12:29.85`, `Exit status: 0`).
 
 | Step | Time | Kind |
 |---|---|---|
 | Research upstream issue/PR and confirm installed version predates fix | ~5 min | estimate |
 | Download SRPM, install build deps, edit spec | ~2 min | measured (`05:51` to `05:53`) |
-| `rpmbuild -ba` (vendored Rust release build, 32 cores) | ~9.5 min to binary RPM, >10.5 min with debuginfo packaging | measured (build.log birth `05:53:21`, binary RPM `06:02:45`) |
+| `rpmbuild -ba` (vendored Rust release build, 32 cores) | 12:30 total; ~9.5 min to binary RPM, rest debuginfo packaging | measured (build.log birth `05:53:21`, binary RPM `06:02:45`, `time -v` elapsed `12:29.85`) |
 | Install RPM and verify | < 1 min | measured |
 
 ## Environment

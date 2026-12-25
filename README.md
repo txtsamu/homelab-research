@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-12-26 | [cosmic-term-fractional-scaling-horizontal-lines-2026-12-26.md](cosmic-term-fractional-scaling-horizontal-lines-2026-12-26.md) | troubleshooting |
 | 2026-12-25 | [hermes-agent-update-v1-1-1-cua-driver-nixld-2026-12-25.md](hermes-agent-update-v1-1-1-cua-driver-nixld-2026-12-25.md) | how-to |
 | 2026-12-25 | [home-moo-directory-organization-2026-12-25.md](home-moo-directory-organization-2026-12-25.md) | how-to |
 | 2026-12-25 | [fedora-github-actions-nix-runner-home-nixos-2026-12-25.md](fedora-github-actions-nix-runner-home-nixos-2026-12-25.md) | how-to |
@@ -399,6 +400,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [cosmic-term-fractional-scaling-horizontal-lines-2026-12-26.md](cosmic-term-fractional-scaling-horizontal-lines-2026-12-26.md) | cosmic-desktop, cosmic-term, fractional-scaling, opencode, tui, fedora, wayland, rpm, rendering | 2026-12-26 |
 | [gaming-pc-aaa-capability-2026-12-18.md](gaming-pc-aaa-capability-2026-12-18.md) | gaming, hardware, radeon, rx-7800-xt, ryzen-7950x, fedora, steam, proton, aaa | 2026-12-18 |
 | [cosmic-xwayland-dead-steam-x11-apps-2026-12-12.md](cosmic-xwayland-dead-steam-x11-apps-2026-12-12.md) | cosmic-desktop, cosmic-comp, xwayland, steam, gamescope, fedora, wayland, x11, gaming | 2026-12-12 |
 | [mikrotik-pppoe-back-isp-restored-healthcheck-2026-12-11.md](mikrotik-pppoe-back-isp-restored-healthcheck-2026-12-11.md) | mikrotik, routeros, pppoe, wan, isp, failover, ssh, ssh-key, rest-api, dns, latency, throughput, cgnat | 2026-12-11 |

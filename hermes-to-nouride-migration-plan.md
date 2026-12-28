@@ -3,7 +3,7 @@ type: investigation
 tags: [hermes, nouride, migration, memory, sessions, skills, cron, telegram, home, plan]
 created: 2026-12-28
 last_verified: 2026-12-28
-status: draft plan, nothing executed yet
+status: draft plan, nothing executed yet; D1 decided 2026-12-28 (one combined profile)
 ---
 
 # Migrate Hermes Agent data to Nouride
@@ -25,8 +25,10 @@ jobs. Five data classes carry the value:
 
 1. **Memories** (`MEMORY.md`, `USER.md`, per-profile copies) -> Nouride person notes and
    facts, agent `MEMORY.md`, and knowledge base.
-2. **Conversation history** (3,354 sessions, 143,416 messages, 1,458 JSONL files) ->
-   Nouride memory episodes (Markdown, one per session), then `nouride memory reindex`.
+2. **Conversation history** (3,395 sessions, 143,935 messages across the root database
+   and the 11 profile databases, plus 1,458 JSONL files) -> Nouride memory episodes
+   (Markdown, one per session), then `nouride memory reindex`. All profiles merge into
+   the single `default` profile (D1 decided).
 3. **Skills** (302 root + 1,520 profile copies) -> Nouride skill pool, deduplicated.
 4. **Cron jobs** (12 in `cron/jobs.json`) -> `nouride cron add` jobs with the scripts
    copied alongside.
@@ -81,8 +83,9 @@ total, mostly copies of the root pool.
 |---|---|---|
 | `memories/USER.md` (user prefs, caveman mode, rules) | moo's person notes and facts (`person` tool, `people/admin.toml`, `memory/people/admin.md`) | split on `§`, classify each line as note or fact, write via `person` |
 | `memories/MEMORY.md` (agent working notes) | `nourider`'s `MEMORY.md` (its persona pack) and/or knowledge collection `hermes-memory` | split on `§`, keep durable conventions in `MEMORY.md`, rest as knowledge docs |
-| profile `memories/*.md` | one Nouride agent per profile, or knowledge docs | decision D1 below |
-| profile `SOUL.md`, `profile.yaml` | new Nouride agent `SOUL.md` and `IDENTITY.md` | one agent per profile if D1 says yes |
+| profile `memories/*.md` | folded into the single combined profile: knowledge collection `hermes-memory` | D1 decided: one combined profile, no per-profile agents |
+| profile `SOUL.md`, `profile.yaml` | merged into `nourider`'s `IDENTITY.md` and `SOUL.md` as role notes; no separate agents | D1 decided: one combined profile |
+| profile `state.db` `sessions` + `messages` | merged into the same episode set as `default`; profile name kept as a tag | 11 profile DBs, 41 sessions, 519 messages |
 | `state.db` `sessions` + `messages` | memory episodes `episodes/YYYY/MM/<id>.md` (status `summarized`, transcript included) | Python converter, then `nouride memory reindex` |
 | `sessions/*.jsonl` | same episodes, only where a session is missing from `state.db` | dedupe by session id |
 | `skills/**/SKILL.md` | skill pool `agents/skills/<name>/SKILL.md` | convert frontmatter, dedupe, skip `.archive`, review via `nouride skills` |
@@ -131,6 +134,9 @@ total, mostly copies of the root pool.
      and a transcript body of `HH:MM · role` lines. Use the session `title` as the
      summary seed; where empty, first user message truncated.
    - Map `source`/`profile_name` to agent and chat fields. Map `user_id` to people keys.
+   - Read each of the 11 `/root/.hermes/profiles/*/state.db` files too and merge their
+     sessions into the same episode set, tagged with the profile name. D1 decided: one
+     combined profile, everything lands under `default`.
    - Skip or mark private: `cron` sessions can go to a separate collection or low
      importance. `subagent` sessions can be skipped or grouped under their parent.
 2. Run the converter into a staging dir first, count files, spot check 5 episodes
@@ -139,7 +145,7 @@ total, mostly copies of the root pool.
    `nouride memory reindex` and `nouride memory embed` (if semantic search is turned on).
 4. Verify: `nouride memory episodes --limit 5` shows imported ids; `memory` search for
    a known phrase returns the Hermes episode; total episode count matches sessions with
-   messages (1,358) plus existing ones.
+   messages (1,358 root + profile sessions with messages) plus existing ones.
 5. Rollback: delete the imported episode files, reindex.
 
 Open question for Phase 2: Nouride's episode schema is normally produced by the daemon
@@ -201,11 +207,13 @@ is one knowledge document per session in collection `hermes-history` via
 
 ## Decisions needed before execution
 
-- **D1: profiles.** Hermes has 11 specialist profiles (audio, critic, dev, device,
-  diskos, finance, net, ops, orvix, research, uiux). Options: (a) one Nouride agent per
-  profile with its `SOUL.md` and memories, (b) keep one `nourider` agent and put profile
-  docs in knowledge base. Recommendation: (a) for profiles moo actually uses, (b) for
-  the rest.
+- **D1: profiles. DECIDED 2026-12-28: one combined profile.** Hermes has 11 specialist
+  profiles (audio, critic, dev, device, diskos, finance, net, ops, orvix, research,
+  uiux), but moo wants a single profile combining all of them. Every profile's sessions
+  and messages merge into `default` (41 sessions, 519 messages across the 11 profile
+  databases; 3,395 sessions and 143,935 messages in total including root). Profile
+  `SOUL.md` and `memories` fold into the one `nourider` agent and knowledge base, no
+  per-profile Nouride agents.
 - **D2: history depth.** Import all 3,354 sessions or only the 1,358 with messages and
   skip `cron`/`subagent` noise. Recommendation: import 1,358 with messages; keep cron
   runs as low-importance episodes or skip.
@@ -233,4 +241,5 @@ remains installed and untouched until cutover.
 - [ ] `nouride mcp` lists Hermes MCP servers
 - [ ] `nouride gateway list` shows telegram connected, test DM answered
 - [ ] `person` shows moo's notes and facts from `USER.md`
+- [ ] all 11 profile sessions and messages present in the combined `default` set
 - [ ] Hermes service still stopped, files retained for rollback

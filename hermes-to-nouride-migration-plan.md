@@ -6,7 +6,7 @@ reviewed: 2026-12-28
 decided: 2026-12-29
 target_nouride_version: "v0.8.73"
 docs_baseline: "/tmp/nouride-docs/*.md (downloaded 2026-12-28; max documented version 0.8.73)"
-status: reviewed and decided plan, nothing executed yet; D1, D2, D3, D4, D4b decided
+status: reviewed and decided plan, nothing executed yet; D1, D2, D3, D4, D4b decided; NAS backup layer added 2026-12-29
 ---
 
 # Migrate Hermes Agent Data to Nouride (Reviewed Plan)
@@ -75,6 +75,73 @@ This plan revises `/tmp/hermes-plan.md` against the official Nouride documentati
 4. **No destructive commands without explicit confirmation:** Stopping/disabling `hermes-gateway`, deleting old Hermes data (held ≥30 days), or deleting Nouride files requires explicit operator confirmation at the gate marked `[CONFIRM REQUIRED]`.
 5. **Concurrency limit = 3 processes max:** Tasks in the same **Parallel Group** (e.g., `P0-A`) have no mutual dependencies and may run concurrently up to **3 processes at once** (`xargs -P 3` or max 3 parallel shells). Tasks marked **Sequential** must wait for their listed prerequisites.
 6. **File ownership hygiene:** Capture Nouride's runtime user/group and canonical `VAULT_OWNER` in `T0.2` and `T0.2b` (normalizing mismatched `root:root` vault dirs such as `memory/groups/` to `nouride:nouride` when applicable, leaving `/etc/nouride/nouride.env` untouched), and apply `chown` using the saved `VAULT_OWNER` on every file written into `/srv/nouride/.nouride/`.
+7. **Every backup goes to the NAS too:** Local backups under `/srv/migrate/hermes-20261228/nouride-backup/` are the fast rollback copy. Each one is also pushed to TrueNAS at `/mnt/data/backups/nouride-migration-20261228/` (reachable over SSH as `moo@192.168.50.10`, verified 2026-12-29) so a dead `home` disk does not take the rollback with it.
+
+---
+
+## 3b. Backup, NAS Offload & Rollback
+
+**Verified on 2026-12-29 (read-only checks plus one probe file, since removed):**
+
+- `ssh moo@192.168.50.10` works from `home` with the existing key, `sudo -n` works on the NAS, and `/usr/bin/rsync` exists on both sides.
+- `/mnt/data/backups/nouride-migration-20261228` was created on the NAS, owned `moo:moo`, mode `0700`. A probe file pushed with `rsync` and removed cleanly.
+- `/mnt/data/backups` is NOT an NFS mount on `home` (only `photos`, `nextcloud`, `immich-upload` are), so the NAS copy uses `rsync` over SSH, not a mount.
+- The nightly `restic-backups-nas` timer (03:15 WIB) already backs up `/root/.hermes` and `/srv/nouride` to `/mnt/data/backups/home-restic` over SFTP. That is an independent second copy of both sides; the migration backups below are the point-in-time, named, easy-restore copy.
+
+**Three layers of backup:**
+
+| Layer | Where | What it covers | How to restore |
+|---|---|---|---|
+| 1. Local scoped tarballs | `/srv/migrate/hermes-20261228/nouride-backup/` | One archive per phase, taken just before that phase writes | `tar -xzf <file> -C /srv/nouride/.nouride` |
+| 2. NAS copy | `moo@192.168.50.10:/mnt/data/backups/nouride-migration-20261228/` | Same archives, checksum-verified, survives `home` disk loss | `nas-pull.sh <file> <dest>` then `tar -xzf` |
+| 3. Nightly restic | `/mnt/data/backups/home-restic` | Full `/root/.hermes` and `/srv/nouride` snapshots | `restic restore latest` (see disaster recovery runbook) |
+
+**Helper scripts (written by T0.11, kept in `/srv/migrate/hermes-20261228/bin/`):**
+
+```bash
+# nas-push.sh <local-file>  : copy one backup archive to the NAS and verify its checksum
+#!/usr/bin/env bash
+set -euo pipefail
+NAS="moo@192.168.50.10"
+NAS_DIR="/mnt/data/backups/nouride-migration-20261228"
+src="$1"
+name="$(basename "$src")"
+sha="$(sha256sum "$src" | awk '{print $1}')"
+rsync -a --partial --timeout=120 -e 'ssh -o BatchMode=yes' "$src" "$NAS:$NAS_DIR/"
+ssh -o BatchMode=yes "$NAS" "cd $NAS_DIR && echo '$sha  $name' | sha256sum -c -"
+printf '%s  %s\n' "$sha" "$name" >> /srv/migrate/hermes-20261228/logs/nas-backup-manifest.txt
+echo "OK nas-push $name $sha"
+```
+
+```bash
+# nas-pull.sh <remote-name> <local-dest> : fetch one backup from the NAS and verify its checksum
+#!/usr/bin/env bash
+set -euo pipefail
+NAS="moo@192.168.50.10"
+NAS_DIR="/mnt/data/backups/nouride-migration-20261228"
+name="$1"
+dest="$2"
+mkdir -p "$dest"
+rsync -a --partial --timeout=120 -e 'ssh -o BatchMode=yes' "$NAS:$NAS_DIR/$name" "$dest/"
+want="$(grep "  $name\$" /srv/migrate/hermes-20261228/logs/nas-backup-manifest.txt | tail -1 | awk '{print $1}')"
+[ -n "$want" ] && echo "$want  $dest/$name" | sha256sum -c -
+echo "OK nas-pull $name"
+```
+
+**Rule:** every backup task below ends with `nas-push.sh <archive>` and its Verify line includes the NAS checksum passing. Every rollback block accepts either the local archive or `nas-pull.sh` first when the local copy is gone.
+
+**Quick rollback index:**
+
+| Phase | Backup archive | Restore command |
+|---|---|---|
+| 0 | `nouride-files-pre.tar.gz`, `nouride-<stamp>.db`, `hermes-snapshot/` | `tar -xzf nouride-files-pre.tar.gz -C /srv/nouride/.nouride`; `nouride db restore <db>` with daemon stopped |
+| 1 | `pre-phase1.tar.gz` | `tar -xzf pre-phase1.tar.gz -C /srv/nouride/.nouride && nouride agent reload nourider && nouride memory reindex && nouride knowledge reindex` |
+| 2 | `pre-phase2-memory.tar.gz` + `nouride db backup` | delete `*-hermes-*.md` episodes and `nouride memory reindex`, or restore the tarball and reindex |
+| 3 | `pre-phase3-skills.tar.gz` | `rm -rf agents/skills` then `tar -xzf pre-phase3-skills.tar.gz -C /srv/nouride/.nouride && nouride agent reload nourider` |
+| 4 | `pre-phase4-gateway.tar.gz` | `nouride gateway rm telegram:nourider`, restore tarball, `nouride config check && nouride restart --wait` |
+| 5 | `nouride db backup` + `t5.7-cron-created.txt` | `nouride cron rm <id>` for each created id |
+| 6 | `pre-phase6-mcp.tar.gz` | `nouride mcp rm <server>` then restore tarball, `nouride agent reload nourider` |
+| 7 | `nouride-pre-cutover-20261228.tar.gz` | disable cron, remove gateway, `systemctl enable --now hermes-gateway` |
 
 ---
 
@@ -378,8 +445,66 @@ This plan revises `/tmp/hermes-plan.md` against the official Nouride documentati
   ```
 - **Verify:** Report generated with zero secret values printed; `TOTAL_HIT_LINES` recorded to feed mandatory D3(a) scrubbing gates in `T1.4`, `T2.5`/`T2.7`, `T3.3`/`T3.4`, and `T5.4`.
 
+### T0.11: Create NAS backup directory, helper scripts, and verify push/pull round trip
+- **Mode:** Sequential | **Depends on:** `T0.1`
+- **Safety:** Creates one directory on the NAS under `/mnt/data/backups/` (already created 2026-12-29, `moo:moo 0700`), writes two small helper scripts locally, and pushes/pulls one tiny probe file to prove the path works. No Nouride or Hermes data is touched.
+- **Command:**
+  ```bash
+  umask 077
+  MIG_ROOT="/srv/migrate/hermes-20261228"
+  mkdir -p "$MIG_ROOT/bin"
+  ssh -o BatchMode=yes moo@192.168.50.10 'mkdir -p /mnt/data/backups/nouride-migration-20261228 && chmod 0700 /mnt/data/backups/nouride-migration-20261228 && ls -ld /mnt/data/backups/nouride-migration-20261228'
+  cat > "$MIG_ROOT/bin/nas-push.sh" <<'SH'
+  #!/usr/bin/env bash
+  set -euo pipefail
+  NAS="moo@192.168.50.10"
+  NAS_DIR="/mnt/data/backups/nouride-migration-20261228"
+  src="$1"
+  name="$(basename "$src")"
+  sha="$(sha256sum "$src" | awk '{print $1}')"
+  rsync -a --partial --timeout=120 -e 'ssh -o BatchMode=yes' "$src" "$NAS:$NAS_DIR/"
+  ssh -o BatchMode=yes "$NAS" "cd $NAS_DIR && echo '$sha  $name' | sha256sum -c -"
+  printf '%s  %s\n' "$sha" "$name" >> /srv/migrate/hermes-20261228/logs/nas-backup-manifest.txt
+  echo "OK nas-push $name $sha"
+  SH
+  cat > "$MIG_ROOT/bin/nas-pull.sh" <<'SH'
+  #!/usr/bin/env bash
+  set -euo pipefail
+  NAS="moo@192.168.50.10"
+  NAS_DIR="/mnt/data/backups/nouride-migration-20261228"
+  name="$1"
+  dest="$2"
+  mkdir -p "$dest"
+  rsync -a --partial --timeout=120 -e 'ssh -o BatchMode=yes' "$NAS:$NAS_DIR/$name" "$dest/"
+  want="$(grep "  $name\$" /srv/migrate/hermes-20261228/logs/nas-backup-manifest.txt | tail -1 | awk '{print $1}')"
+  [ -n "$want" ] && echo "$want  $dest/$name" | sha256sum -c -
+  echo "OK nas-pull $name"
+  SH
+  chmod 0755 "$MIG_ROOT/bin/nas-push.sh" "$MIG_ROOT/bin/nas-pull.sh"
+  echo probe-$(date +%s) > "$MIG_ROOT/nas-probe.txt"
+  "$MIG_ROOT/bin/nas-push.sh" "$MIG_ROOT/nas-probe.txt"
+  "$MIG_ROOT/bin/nas-pull.sh" nas-probe.txt "$MIG_ROOT/nas-probe-back"
+  diff "$MIG_ROOT/nas-probe.txt" "$MIG_ROOT/nas-probe-back/nas-probe.txt" && echo "OK round trip"
+  rm -f "$MIG_ROOT/nas-probe.txt" "$MIG_ROOT/nas-probe-back/nas-probe.txt"
+  ```
+- **Verify:** `nas-push.sh` and `nas-pull.sh` print `OK`, the round trip `diff` is clean, and `logs/nas-backup-manifest.txt` has the probe line.
+
+### T0.12: Offload Phase 0 snapshot to the NAS and verify checksums
+- **Mode:** Sequential | **Depends on:** `T0.5`, `T0.6`, `T0.7`, `T0.8`, `T0.11`
+- **Safety:** Read-only on the local snapshot; copies the Phase 0 backup archives and the Hermes snapshot tree to the NAS. The Hermes snapshot excludes `.env` and `auth.json` (already enforced in `T0.8`).
+- **Command:**
+  ```bash
+  MIG_ROOT="/srv/migrate/hermes-20261228"
+  for f in "$MIG_ROOT"/nouride-backup/*.tar.gz; do "$MIG_ROOT/bin/nas-push.sh" "$f"; done
+  tar -czf "$MIG_ROOT/nouride-backup/hermes-snapshot.tar.gz" -C "$MIG_ROOT" hermes-snapshot
+  chmod 0600 "$MIG_ROOT/nouride-backup/hermes-snapshot.tar.gz"
+  "$MIG_ROOT/bin/nas-push.sh" "$MIG_ROOT/nouride-backup/hermes-snapshot.tar.gz"
+  ssh -o BatchMode=yes moo@192.168.50.10 'ls -lh /mnt/data/backups/nouride-migration-20261228/'
+  ```
+- **Verify:** Every archive prints `OK nas-push` with its checksum, and the NAS listing shows the same files and sizes.
+
 ### Phase 0 Rollback
-Nothing in Nouride or Hermes was altered (except ownership normalization in `T0.2b` to canonical `VAULT_OWNER`). To clean up staging only (after confirmation): `rm -rf /srv/migrate/hermes-20261228` (after verifying no needed backups reside there).
+Nothing in Nouride or Hermes was altered (except ownership normalization in `T0.2b` to canonical `VAULT_OWNER`). To clean up staging only (after confirmation): `rm -rf /srv/migrate/hermes-20261228` (after verifying no needed backups reside there). The NAS copy at `/mnt/data/backups/nouride-migration-20261228/` stays until the 30-day decommission hold ends.
 
 ### Phase 0 Verification Checklist
 - [ ] `T0.2` & `T0.2b`: Nouride `v0.8.73`, `/health` is `ok`, `nouride config check` passes, canonical `VAULT_OWNER` saved in `logs/t0.2-vault-owner.env`, mismatched vault dirs (`memory/groups/`) normalized, and `nouride doctor` + `nouride memory reindex` write canary passed.
@@ -536,8 +661,9 @@ Nothing in Nouride or Hermes was altered (except ownership normalization in `T0.
     -C /srv/nouride/.nouride agents/nourider people memory/people knowledge
   chmod 0600 /srv/migrate/hermes-20261228/nouride-backup/pre-phase1.tar.gz
   ls -lh /srv/migrate/hermes-20261228/nouride-backup/pre-phase1.tar.gz
+  /srv/migrate/hermes-20261228/bin/nas-push.sh /srv/migrate/hermes-20261228/nouride-backup/pre-phase1.tar.gz
   ```
-- **Verify:** `pre-phase1.tar.gz` created and non-empty.
+- **Verify:** `pre-phase1.tar.gz` created and non-empty, and `nas-push.sh` prints `OK` with its checksum.
 
 ### T1.6: Deploy `nourider` persona pack files (`IDENTITY.md`, `SOUL.md`, `MEMORY.md`) and reload agent
 - **Mode:** Parallel Group `P1-B` (with `T1.7`, `T1.8`; max 3 concurrent) | **Depends on:** `T1.5`
@@ -642,6 +768,8 @@ Nothing in Nouride or Hermes was altered (except ownership normalization in `T0.
 ### Phase 1 Rollback
 ```bash
 # [CONFIRM REQUIRED] Restore Phase 1 targets to pre-Phase-1 backup
+# If the local archive is gone, pull it from the NAS first:
+# /srv/migrate/hermes-20261228/bin/nas-pull.sh pre-phase1.tar.gz /srv/migrate/hermes-20261228/nouride-backup
 tar -xzf /srv/migrate/hermes-20261228/nouride-backup/pre-phase1.tar.gz -C /srv/nouride/.nouride
 nouride agent reload nourider
 nouride memory reindex
@@ -1050,8 +1178,9 @@ nouride knowledge reindex
     -C /srv/nouride/.nouride memory
   chmod 0600 /srv/migrate/hermes-20261228/nouride-backup/pre-phase2-memory.tar.gz
   ls -lh /srv/migrate/hermes-20261228/nouride-backup/pre-phase2-memory.tar.gz
+  /srv/migrate/hermes-20261228/bin/nas-push.sh /srv/migrate/hermes-20261228/nouride-backup/pre-phase2-memory.tar.gz
   ```
-- **Verify:** `pre-phase2-memory.tar.gz` created (`0600`) and new DB backup listed.
+- **Verify:** `pre-phase2-memory.tar.gz` created (`0600`), new DB backup listed, and `nas-push.sh` prints `OK` with its checksum.
 
 ### T2.9: Copy staged episodes into Nouride vault and run `nouride memory reindex`
 - **Mode:** Sequential | **Depends on:** `T2.4`, `T2.8`
@@ -1093,7 +1222,8 @@ nouride knowledge reindex
 # [CONFIRM REQUIRED] Remove imported Hermes episodes and rebuild SQLite memory index
 find /srv/nouride/.nouride/memory/episodes -type f -name '*-hermes-*.md' -delete
 nouride memory reindex
-# Or full vault restore:
+# Or full vault restore (pull from NAS first if the local archive is gone):
+# /srv/migrate/hermes-20261228/bin/nas-pull.sh pre-phase2-memory.tar.gz /srv/migrate/hermes-20261228/nouride-backup
 # rm -rf /srv/nouride/.nouride/memory && tar -xzf /srv/migrate/hermes-20261228/nouride-backup/pre-phase2-memory.tar.gz -C /srv/nouride/.nouride && nouride memory reindex
 ```
 
@@ -1303,8 +1433,9 @@ nouride memory reindex
     -C /srv/nouride/.nouride agents/skills
   chmod 0600 /srv/migrate/hermes-20261228/nouride-backup/pre-phase3-skills.tar.gz
   ls -lh /srv/migrate/hermes-20261228/nouride-backup/pre-phase3-skills.tar.gz
+  /srv/migrate/hermes-20261228/bin/nas-push.sh /srv/migrate/hermes-20261228/nouride-backup/pre-phase3-skills.tar.gz
   ```
-- **Verify:** `pre-phase3-skills.tar.gz` exists (`0600`).
+- **Verify:** `pre-phase3-skills.tar.gz` exists (`0600`) and `nas-push.sh` prints `OK` with its checksum.
 
 ### T3.6: Copy staged skills into Nouride skill pool
 - **Mode:** Sequential | **Depends on:** `T3.5`
@@ -1372,6 +1503,8 @@ nouride memory reindex
 ### Phase 3 Rollback
 ```bash
 # [CONFIRM REQUIRED] Restore skill pool and nourider/skills.toml
+# If the local archive is gone, pull it from the NAS first:
+# /srv/migrate/hermes-20261228/bin/nas-pull.sh pre-phase3-skills.tar.gz /srv/migrate/hermes-20261228/nouride-backup
 rm -rf /srv/nouride/.nouride/agents/skills
 tar -xzf /srv/migrate/hermes-20261228/nouride-backup/pre-phase3-skills.tar.gz -C /srv/nouride/.nouride
 nouride agent reload nourider
@@ -1440,8 +1573,9 @@ nouride agent reload nourider
     -C /srv/nouride/.nouride config.toml people agents/nourider/config.toml
   chmod 0600 /srv/migrate/hermes-20261228/nouride-backup/pre-phase4-gateway.tar.gz
   ls -lh /srv/migrate/hermes-20261228/nouride-backup/pre-phase4-gateway.tar.gz
+  /srv/migrate/hermes-20261228/bin/nas-push.sh /srv/migrate/hermes-20261228/nouride-backup/pre-phase4-gateway.tar.gz
   ```
-- **Verify:** Backup created (`0600`); `hermes-gateway` state recorded (remains running until `T7.2`).
+- **Verify:** Backup created (`0600`), `nas-push.sh` prints `OK` with its checksum, and `hermes-gateway` state recorded (remains running until `T7.2`).
 
 ### T4.3: Store production Hermes Telegram bot token in Nouride secret store via `--stdin` (Path B)
 - **Mode:** Sequential | **Depends on:** `T4.2`
@@ -1655,6 +1789,8 @@ nouride agent reload nourider
 ### Phase 4 Rollback
 ```bash
 # [CONFIRM REQUIRED] Remove staged Telegram gateway & restore pre-Phase-4 config/people
+# If the local archive is gone, pull it from the NAS first:
+# /srv/migrate/hermes-20261228/bin/nas-pull.sh pre-phase4-gateway.tar.gz /srv/migrate/hermes-20261228/nouride-backup
 nouride gateway rm telegram:nourider || true
 tar -xzf /srv/migrate/hermes-20261228/nouride-backup/pre-phase4-gateway.tar.gz -C /srv/nouride/.nouride
 nouride config check
@@ -1952,8 +2088,9 @@ rm -rf /srv/nouride/.nouride/workspace/shared/scripts
   tar -czf /srv/migrate/hermes-20261228/nouride-backup/pre-phase6-mcp.tar.gz \
     -C /srv/nouride/.nouride config.toml
   chmod 0600 /srv/migrate/hermes-20261228/nouride-backup/pre-phase6-mcp.tar.gz
+  /srv/migrate/hermes-20261228/bin/nas-push.sh /srv/migrate/hermes-20261228/nouride-backup/pre-phase6-mcp.tar.gz
   ```
-- **Verify:** Backup archive created (`0600`).
+- **Verify:** Backup archive created (`0600`) and `nas-push.sh` prints `OK` with its checksum.
 
 ### T6.5: Import required secrets selectively from Hermes `.env` via `--stdin` (DECIDED D3 option a)
 - **Mode:** Sequential | **Depends on:** `T6.4`
@@ -2060,6 +2197,8 @@ rm -rf /srv/nouride/.nouride/workspace/shared/scripts
 ### Phase 6 Rollback
 ```bash
 # [CONFIRM REQUIRED] Remove added MCP servers and restore pre-Phase-6 config/mcp.toml
+# If the local archive is gone, pull it from the NAS first:
+# /srv/migrate/hermes-20261228/bin/nas-pull.sh pre-phase6-mcp.tar.gz /srv/migrate/hermes-20261228/nouride-backup
 # nouride mcp rm <server_name>
 tar -xzf /srv/migrate/hermes-20261228/nouride-backup/pre-phase6-mcp.tar.gz -C /srv/nouride/.nouride
 nouride agent reload nourider
@@ -2089,9 +2228,10 @@ nouride config check
   nouride export --out /var/tmp/nouride-pre-cutover-20261228.tar.gz --no-secrets
   mv /var/tmp/nouride-pre-cutover-20261228.tar.gz /srv/migrate/hermes-20261228/nouride-backup/
   chmod 0600 /srv/migrate/hermes-20261228/nouride-backup/nouride-pre-cutover-20261228.tar.gz
+  /srv/migrate/hermes-20261228/bin/nas-push.sh /srv/migrate/hermes-20261228/nouride-backup/nouride-pre-cutover-20261228.tar.gz
   nouride db verify
   ```
-- **Verify:** `nouride db verify` exits `0` and pre-cutover export archive is `0600`.
+- **Verify:** `nouride db verify` exits `0`, pre-cutover export archive is `0600`, and `nas-push.sh` prints `OK` with its checksum.
 
 ### T7.2: Stop and disable `hermes-gateway` service (keep all files/units intact)
 - **Mode:** Sequential | **Depends on:** `T7.1`
@@ -2219,9 +2359,12 @@ grep -oE 'id=[^ )]+' /srv/migrate/hermes-20261228/logs/t5.7-cron-created.txt | c
 done
 nouride gateway rm telegram:nourider
 nouride restart --wait
-# 2. Bring Hermes back up
+# 2. Bring Hermes back up (files at /root/.hermes are untouched; restic copy is on the NAS too)
 systemctl enable --now hermes-gateway
 systemctl is-active hermes-gateway
+# 3. If /root/.hermes itself were lost, restore from the NAS snapshot or restic:
+# /srv/migrate/hermes-20261228/bin/nas-pull.sh hermes-snapshot.tar.gz /srv/migrate/hermes-20261228/nouride-backup
+# tar -xzf /srv/migrate/hermes-20261228/nouride-backup/hermes-snapshot.tar.gz -C /root
 ```
 
 ### Phase 7 Verification Checklist

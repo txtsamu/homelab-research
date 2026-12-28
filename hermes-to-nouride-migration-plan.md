@@ -3,16 +3,17 @@ type: migration-plan
 tags: [hermes, nouride, migration, memory, sessions, skills, cron, telegram, home, plan, reviewed]
 created: 2026-12-28
 reviewed: 2026-12-28
+decided: 2026-12-29
 target_nouride_version: "v0.8.73"
 docs_baseline: "/tmp/nouride-docs/*.md (downloaded 2026-12-28; max documented version 0.8.73)"
-status: reviewed plan, nothing executed yet; D1 decided (one combined profile), D2-D4 open
+status: reviewed and decided plan, nothing executed yet; D1, D2, D3, D4, D4b decided
 ---
 
 # Migrate Hermes Agent Data to Nouride (Reviewed Plan)
 
 This plan revises `/tmp/hermes-plan.md` against the official Nouride documentation in `/tmp/nouride-docs/*.md` (downloaded 2026-12-28) for the local **`v0.8.73`** installation on `home`.
 
-- **Version parity note:** Every documented feature in `/tmp/nouride-docs/*.md` targets `<= v0.8.73` (no `0.8.74+` or `0.9.x` features appear in the snapshot). However, features introduced right on the `0.8.73` boundary (e.g., `nouride config get|set|reset`, Dashboard Telegram Profile sync) and details not formally specified in the docs (e.g., exact episode YAML frontmatter schema, `gateway add --token-secret`/`--disabled` combinations, `knowledge add --to` auto-creation) are explicitly marked **`confirm on this install first`**.
+- **Version parity note:** Every documented feature in `/tmp/nouride-docs/*.md` targets `<= v0.8.73` (no `0.8.74+` or `0.9.x` features appear in the snapshot). All policy decisions (`D1`, `D2`, `D3`, `D4`, `D4b`) are now **DECIDED**. Features documented on the `0.8.73` boundary (`nouride config get|set|reset`, `gateway add --token-secret`/`--disabled`, pre-created admin-only knowledge folders) include direct `config.toml` fallbacks so execution never blocks. Only three genuinely install-specific details remain marked **`confirm on this install first`**, each paired with an executable canary test and failure fallback: (1) vault/CLI ownership normalization (`T0.2b`), (2) hand-written facts in `memory/people/admin.md` without an episode link (`T1.9`), and (3) exact episode YAML frontmatter and transcript line format (`T2.1`, `T2.3`).
 - **Nothing has been modified** on `home`, in Nouride, or in Hermes.
 
 ---
@@ -24,12 +25,12 @@ This plan revises `/tmp/hermes-plan.md` against the official Nouride documentati
 | 1 | `nouride knowledge list` (verification checklist) | **Invalid subcommand.** `manual_knowledge.md` defines bare `nouride knowledge` (no `list` verb). Since `0.7.11` (`cli_reference.md`), unrecognized words exit `2`. | **Error.** Replaced with `nouride knowledge` and `nouride knowledge search`. |
 | 2 | `nouride cron add --name ... --cron "<expr>" --tz Asia/Jakarta` + `--command`/`--message` | **Missing required CLI flags.** `cli_cron.md` & `manual_schedule.md`: from a terminal, `--gateway <id>`, `--chat <id>`, and `--agent <id>` are **required**. Also `nouride cron update` does **not** document `--gateway`/`--chat`. | **Error / Ordering bug.** Moved Telegram gateway migration (Phase 4) **before** Cron (Phase 5) and added required `--gateway`, `--chat`, `--agent` flags (plus optional `--script <file> --about <words>` from `0.8.44`). |
 | 3 | Phase 4 claims "12 jobs, 8 `no_agent` scripts and 4 agent jobs" | The draft's own bullet list names **9** script jobs and **3** agent jobs (9 + 3 = 12). | **Inconsistency.** Added read-only audit (`T5.1`) to derive exact counts and types directly from `cron/jobs.json`. |
-| 4 | Phase 5 connects Telegram & tests DM while `hermes-gateway` is still running until Phase 6 | **Critical concurrency bug.** `gateways_telegram.md` uses long polling; `cli_reference.md` & `manual_maintenance.md` warn: *"Two daemons must not run against the same bot token: two Telegram bots polling one token get half the messages each."* | **Critical.** Enforced Single-Poller Rule in Phase 4 with two safe paths: **Path A** (staging BotFather token during Phases 4–6, swap secret at Phase 7 cutover) or **Path B** (stage `--disabled`, stop `hermes-gateway` before enabling). |
+| 4 | Phase 5 connects Telegram & tests DM while `hermes-gateway` is still running until Phase 6 | **Critical concurrency bug.** `gateways_telegram.md` uses long polling; `cli_reference.md` & `manual_maintenance.md` warn: *"Two daemons must not run against the same bot token: two Telegram bots polling one token get half the messages each."* | **Critical.** Enforced Single-Poller Rule via **DECIDED D4b (Path B)**: store production token and register `telegram:nourider` as `--disabled` in Phase 4, keep `hermes-gateway` live through Phases 4–6, then stop `hermes-gateway` and enable `telegram:nourider` at Phase 7 cutover. |
 | 5 | `nouride gateway add --platform telegram --name telegram-nourider --agent nourider --stdin` + `secret set --stdin` | 1) `[gateways.<platform>.<name>]` builds ID `<platform>:<name>`, so `--name telegram-nourider` creates **`telegram:telegram-nourider`**. 2) `gateway add` does **not** connect until daemon restart (`start_connect-chat.md`, `gateways_overview.md`). 3) Passing `--stdin` on `gateway add` AND separately running `secret set` duplicates token handling (`--token-secret` references an existing secret; confirm exact flags with `--help`). | **Error.** Renamed gateway to `--name nourider` (ID `telegram:nourider`), store token once via `secret set telegram-nourider --stdin`, bind with `--token-secret` (or `config.toml`), and explicitly restart + check `/health`. |
 | 6 | No `[alerts]` config mentioned | `gateways_overview.md`, `gateways_telegram.md`, `manual_maintenance.md`, `reference_config.md`: boot and `nouride doctor` warn when `[alerts]` is empty; dead gateways/alerts are silent without it. | **Omission.** Added `[alerts] gateway = "telegram:nourider"` and `chat_id` in Phase 4. |
 | 7 | Phase 1 uses `person` ("write via `person`", "Verify: `person` output") and `memory_write` as if CLI commands | `person` and `memory_write` are **agent tools**, not CLI commands (`architecture_memory.md`, `architecture_agents.md`). `person` in chat can only edit the speaking user's own entry one line at a time. CLI uses `nouride people` / `nouride people set` and direct pack file edits + `nouride agent reload`. | **Error.** Replaced with real CLI commands (`nouride people`, `nouride people set`, `nouride agent reload`) and safe staged file edits. |
-| 8 | Phase 1 adds 3 Telegram IDs to People including `8291635011 (primary bot undeliverable)` | 1) `people/<key>.toml` `ids` MUST be `platform:account` (e.g. `telegram:599604156`); bare numbers and `telegram:<conn>:<id>` are refused (`manual_access.md`, `reference_config.md`). 2) `8291635011` is described as a **bot** ID, never add a bot ID to a human's `people/admin.toml` or `access allow`. | **Security/Format bug.** Added `T4.1` audit of `gateway_routing` to verify human user IDs only, using `telegram:<uid>` in `people/admin.toml` and `telegram:nourider:<uid>` in `nouride access allow`. |
-| 9 | Phase 2 writes episode frontmatter (`id`, `type`, `status`, `kind`, `chat`, `started`, `ended`, `day`, `agents`, `people`, `tags`, `importance`, `summary`) & `HH:MM · role` body | Exact YAML keys and transcript line format are **not specified** in `/tmp/nouride-docs/*.md`. Also: 1) default `[memory] transcript_days = 180` will **compact** May–June 2026 Hermes episodes on the first nightly pass (`architecture_memory.md`); 2) DM recall filters by `people`, episodes without `admin` in `people` are invisible in moo's DMs; 3) tags are capped at 4 and weekly auto-tidied (`tidy_tags = true`). | **Unverifiable + Data-loss/Visibility risk.** Added `T2.1`–`T2.3` canary episode verification (**confirm on this install first**), `transcript_days = 0` check, `people: [admin]` mapping, and `hermes-history` knowledge fallback. |
+| 8 | Phase 1 adds 3 Telegram IDs to People including `8291635011 (primary bot undeliverable)` | 1) `people/<key>.toml` `ids` MUST be `platform:account` (e.g. `telegram:599604156`); bare numbers and `telegram:<conn>:<id>` are refused (`manual_access.md`, `reference_config.md`). 2) `8291635011` is described as a **bot** ID, so never add a bot ID to a human's `people/admin.toml` or `access allow`. | **Security/Format bug.** Added `T4.1` audit of `gateway_routing` to verify human user IDs only, using `telegram:<uid>` in `people/admin.toml` and `telegram:nourider:<uid>` in `nouride access allow`. |
+| 9 | Phase 2 writes episode frontmatter (`id`, `type`, `status`, `kind`, `chat`, `started`, `ended`, `day`, `agents`, `people`, `tags`, `importance`, `summary`) & `HH:MM · role` body | Exact YAML keys and transcript line format are **not specified** in `/tmp/nouride-docs/*.md`. Also: 1) default `[memory] transcript_days = 180` will **compact** May–June 2026 Hermes episodes on the first nightly pass (`architecture_memory.md`); 2) DM recall filters by `people`, so episodes without `admin` in `people` are invisible in moo's DMs; 3) tags are capped at 4 and weekly auto-tidied (`tidy_tags = true`). | **Unverifiable + Data-loss/Visibility risk.** Added `T2.1`–`T2.3` canary episode verification (**confirm on this install first**) with `hermes-history` knowledge fallback, mandatory `transcript_days = 0` (`T2.4`), and `people: [admin]` mapping. |
 | 10 | Phase 2 verifies with "`memory` search" | `memory` is an **agent tool**. CLI search is `nouride memory episodes "<words>"` (`cli_reference.md`). | **Error.** Replaced with `nouride memory episodes "<phrase>"` and `nouride memory show <id>`. |
 | 11 | Phase 3 suggests `nouride skills install` for local Hermes skills & `author:` frontmatter & enabling all 302 skills | 1) `nouride skills install <source>` only accepts remote hubs/URLs (`owner/repo`, `skills.sh:`, `clawhub:`, `well-known:`), not local paths (`manual_skills.md`). 2) Setting `author:` causes weekly review to treat skills as agent-written and propose tightening/archiving after 45 days unread! 3) Pool skills are **default-on** and **every enabled skill costs a line in every prompt** (`manual_skills.md`); 302 enabled skills will bloat every turn. 4) Pool skills with the same name **shadow built-ins**. | **Major design bugs.** Install directly to `agents/skills/` after staging; **omit `author:`**; check collisions against built-ins; keep non-core skills disabled in `agents/nourider/skills.toml`. |
 | 12 | Phase 0 snapshots Hermes `state.db` via `cp -a`, omits `profiles/*/state.db`, `sessions/`, `scripts/`, and omits Nouride encryption key note | 1) Copying live WAL-mode SQLite via `cp -a` risks silent inconsistency (`manual_maintenance.md`). Use SQLite `.backup` API. 2) Draft Phase 0 omitted `profiles/*/state.db`, `profiles/*/profile.yaml`, `profiles/*/skills/`, `sessions/`, `scripts/`. 3) Nouride's `secrets.enc` key lives outside `.nouride/` at `/etc/nouride/nouride.env` (`architecture_storage.md`). | **Safety gap.** Use SQLite `.backup` for all 12 Hermes DBs, include all needed Hermes trees, add `nouride export --no-secrets`, and verify `/etc/nouride/nouride.env` + `nouride secret seal`. |
@@ -39,22 +40,30 @@ This plan revises `/tmp/hermes-plan.md` against the official Nouride documentati
 
 ---
 
-## 2. Decisions (D1 Decided; D2–D4 Open)
+## 2. Decisions (All Decided: D1, D2, D3, D4, D4b)
 
-- **D1, Profiles: DECIDED (2026-12-28): One combined profile.**
-  All 11 Hermes specialist profiles (`audio`, `critic`, `dev`, `device`, `diskos`, `finance`, `net`, `ops`, `orvix`, `research`, `uiux`) fold into Nouride's single `nourider` agent and `default` memory set. All profile `state.db` sessions/messages (41 sessions, 519 messages) merge into the same episode set as root `state.db` (3,354 sessions, 143,416 messages; combined 3,395 sessions, 143,935 messages), preserving the originating profile name as a tag. No per-profile Nouride agents are created.
-- **D2, History depth: OPEN.**
-  - *Options:* (a) Import all 3,395 combined sessions (including empty/zero-message shells); (b) Import only sessions with `>= 1` message (1,358 root + non-empty profile sessions), keeping `cron` as low-importance (`importance: 1`) and skipping/excluding `subagent` noise; (c) Import only interactive human sessions (skip both `cron` and `subagent`).
-  - **Recommended default:** **(b)** Import all sessions with `>= 1` message (root + 11 profiles), mark `cron` sessions `importance: 1` (tagged `cron`), and exclude `subagent` fragments unless parent-linked.
-- **D3, Credentials in memories, skills, and transcripts: OPEN.**
-  - *Options:* (a) Scrub all credential-looking strings/tokens from staged memories, knowledge docs, skills, and episode transcripts before writing to Nouride, moving real credentials solely to `nouride secret set --stdin`; (b) Leave transcripts untouched and scrub only skills/knowledge.
-  - **Recommended default:** **(a)** Scrub **everything** before it enters Nouride (Nouride's built-in redactor only runs on live daemon turns, not hand-imported files).
-- **D4, Legacy `sessions/*.jsonl` (1,458 files) vs `state.db`: OPEN.**
-  - *Options:* (a) Use `state.db` (root + 11 profiles) as primary source and ingest `sessions/*.jsonl` **only** for session IDs absent from all SQLite DBs (skipping record 0 tool-schema dumps); (b) Ignore `sessions/*.jsonl` completely.
-  - **Recommended default:** **(a)** `state.db` primary, JSONL strictly for missing session IDs after deduplication.
-- **D4b, Telegram Token Cutover Strategy (Operational choice for Phase 4):**
-  - **Path A (Recommended, zero Hermes downtime during testing):** Test Phase 4–5 using a temporary BotFather staging bot token; at Phase 7 cutover, stop `hermes-gateway`, replace `telegram-nourider` secret value with the production Hermes bot token via `--stdin`, and restart Nouride.
-  - **Path B (Single-bot direct cutover):** Configure `telegram:nourider` as `--disabled` in Phase 4, then stop `hermes-gateway` before enabling and testing (Hermes Telegram is offline from that moment until Phase 7 completes).
+- **D1 (Profiles): DECIDED (2026-12-28): One combined profile.**
+  - *Rationale:* Folding all 11 Hermes specialist profiles (`audio`, `critic`, `dev`, `device`, `diskos`, `finance`, `net`, `ops`, `orvix`, `research`, `uiux`) into `nourider` and the `default` memory set avoids 11 redundant Telegram bots and splits, while preserving each originating profile name as an episode tag (41 profile sessions + 3,354 root sessions = 3,395 combined; 143,935 messages).
+  - *Tasks affected:* `T0.7`, `T0.8`, `T0.9`, `T1.2`, `T1.3`, `T1.4`, `T2.5`, `T2.6`, `T2.10`, `T3.2`, `T3.3`.
+- **D2 (History depth): DECIDED (2026-12-29): Option (b), import non-empty sessions (`>= 1` message), keep `cron` at `importance: 1` (tagged `cron`), exclude `subagent` noise and zero-message shells.**
+  - *Rationale:* Nouride requires at least one agent turn per episode, scores recall by `relevance 0.5 + importance 0.3 + recency 0.2`, and caps the memory graph at 300 episodes (`architecture_memory.md`), so skipping ~2,000 empty shells and `subagent` fragments prevents noise while `importance: 1` keeps operational cron history searchable without outranking interactive chats (`importance: 3`).
+  - *Tasks affected:* `T2.5`, `T2.6`, `T2.7`, `T2.10`.
+- **D3 (Credential scrubbing scope): DECIDED (2026-12-29): Option (a), mandatory scrub of ALL staged artifacts (memories, persona packs, knowledge docs, skills, scripts, and episode transcripts) before any write to Nouride.**
+  - *Rationale:* Nouride's live redactor runs only during the nightly pass (`architecture_memory.md`), whereas vault Markdown files are plaintext, FTS5-indexed, and exported unencrypted by `nouride export --no-secrets` (`architecture_storage.md`), so every secret must be scrubbed before import and real credentials placed solely in `data/secrets.enc` via `nouride secret set --stdin`.
+  - *Tasks affected:* `T0.10`, `T1.4`, `T2.5`, `T2.7`, `T3.3`, `T3.4`, `T5.4`, `T6.5`.
+- **D4 (Legacy `sessions/*.jsonl` vs `state.db`): DECIDED (2026-12-29): Option (a), `state.db` (root + 11 profiles) primary, ingest `sessions/*.jsonl` strictly as gap-fill for missing session IDs (skipping record 0 tool-schema dumps).**
+  - *Rationale:* SQLite `state.db` carries structured metadata and roles, while deduplicated JSONL gap-fill (with record 0 stripped, D2 non-empty filter, and D3 scrub applied) recovers any crash-orphaned sessions without creating duplicates or poisoning Nouride's FTS5 index with tool schemas.
+  - *Tasks affected:* `T0.8`, `T0.9`, `T2.2`, `T2.5`, `T2.6`, `T2.7`.
+- **D4b (Telegram token cutover strategy): DECIDED (2026-12-29): Path B, stage `telegram:nourider` as `--disabled` with the production Hermes bot token, then swap at Phase 7 cutover.**
+  - *Rationale:* Path B requires zero external `@BotFather` staging-bot setup, respects the Single-Poller Rule (`cli_reference.md`, `manual_maintenance.md`) using documented `gateway add --disabled` (`cli_reference.md`), keeps `hermes-gateway` online throughout Phases 0–6, and limits cutover downtime to under one minute while Telegram queues incoming messages for up to 15 minutes (`gateways_telegram.md`, `gateways_overview.md`).
+  - *Tasks affected:* `T4.2`, `T4.3`, `T4.4`, `T4.9`, `T4.10`, `T4.11`, `T4.12`, `T4.13`, `T5.6`, `T5.7`, `T5.8`, `T5.9`, `T7.2`, `T7.3`, `T7.4`.
+
+### 2b. Resolution Procedures for Previously Unverified Items
+
+1. **Episode YAML frontmatter & transcript format (`T2.1`, `T2.3`, remains `confirm on this install first`):** Inspect a real episode from `/srv/nouride/.nouride/memory/episodes/` (or generate one via one short turn in `nouride chat nourider` + `/new`), run a 1-file canary (`2026-05-07-0000-hermes-canary.md`) through `nouride memory reindex`, and verify `nouride memory episodes` (`--person admin`) and `nouride memory show`. *If canary fails:* diff keys/wikilinks/timestamps against the real `v0.8.73` episode and retry once; if still rejected or invisible to `admin`, abort direct episode import and ingest monthly Markdown digests into admin-only `knowledge/hermes-history/` via `nouride knowledge add` (shared FTS5 index, `manual_knowledge.md`).
+2. **Hand-written facts in `memory/people/admin.md` without episode link (`T1.9`, remains `confirm on this install first`):** Run a 2-line canary in `memory/people/admin.md` (one line with `{admin}` alone, one with `([[2026-12-28-0000-hermes-import]]) {admin}`), run `nouride memory reindex`, and check `nouride logs --level warn` plus read-only SQLite facts table inspection. *If canary fails:* restore pre-Phase-1 `admin.md`, keep permanent rules in `people/admin.toml` (`nouride people set`), and place mutable preferences in admin-only `knowledge/hermes-memory/user-profile.md` (or record them via `nouride chat` using the native `person` tool).
+3. **`[memory] transcript_days = 180` data-loss risk (`T2.4`, resolved by docs, mandatory pre-copy config change):** Hermes history starts `2026-05-07` (~235 days old), so Nouride's default `180` will compact May–June 2026 transcripts into agent-unreadable `archive/` on the first nightly pass (`architecture_memory.md`, `reference_config.md`). Set `memory.transcript_days = 0` (and keep `memory.archive = true`) BEFORE `T2.9`. *If `nouride config set` fails:* edit `[memory] transcript_days = 0` directly in `/srv/nouride/.nouride/config.toml`, validate with `nouride config check`, restart via `nouride restart --wait`, and refuse to run `T2.9` until `0` is confirmed.
+4. **Vault ownership mismatch (`T0.2`, `T0.2b`, remains `confirm on this install first`):** When the daemon runs as `root` while the vault is mostly `nouride:nouride` and `memory/groups/` is `root:root`, normalize the vault to canonical `VAULT_OWNER` (`nouride:nouride` whenever the `nouride` account owns the install or the CLI wrapper drops privileges to `nouride`, because a `root` daemon can always read/write `nouride:nouride` files while a `nouride` CLI cannot write `root:root` dirs), leaving `/etc/nouride/nouride.env` (`root:root 0600`) untouched. Save `VAULT_OWNER` in `logs/t0.2-vault-owner.env` for all subsequent phases and run a `nouride doctor` + `nouride memory reindex` write canary. *If canary fails:* run `nouride doctor --fix`, check `data/.control-token` (`0640`), do NOT alter the systemd unit `User=` during migration, and halt before Phase 1 writes if `EACCES` persists.
 
 ---
 
@@ -65,7 +74,7 @@ This plan revises `/tmp/hermes-plan.md` against the official Nouride documentati
 3. **No secrets on command lines, in git, or in logs:** Always run `umask 077`, use `read -rs` + `printf '%s' "$VAL" | nouride secret set <name> --stdin` + `unset VAL` (never `--value`, `--token`, `--key`), never copy `/root/.hermes/.env` or `auth.json` into staging repos or git.
 4. **No destructive commands without explicit confirmation:** Stopping/disabling `hermes-gateway`, deleting old Hermes data (held ≥30 days), or deleting Nouride files requires explicit operator confirmation at the gate marked `[CONFIRM REQUIRED]`.
 5. **Concurrency limit = 3 processes max:** Tasks in the same **Parallel Group** (e.g., `P0-A`) have no mutual dependencies and may run concurrently up to **3 processes at once** (`xargs -P 3` or max 3 parallel shells). Tasks marked **Sequential** must wait for their listed prerequisites.
-6. **File ownership hygiene:** Capture Nouride's runtime user/group (`NOURIDE_USER:NOURIDE_GROUP`) in `T0.2` and restore ownership (`chown -R`) on every file copied into `/srv/nouride/.nouride/`.
+6. **File ownership hygiene:** Capture Nouride's runtime user/group and canonical `VAULT_OWNER` in `T0.2` and `T0.2b` (normalizing mismatched `root:root` vault dirs such as `memory/groups/` to `nouride:nouride` when applicable, leaving `/etc/nouride/nouride.env` untouched), and apply `chown` using the saved `VAULT_OWNER` on every file written into `/srv/nouride/.nouride/`.
 
 ---
 
@@ -77,10 +86,10 @@ This plan revises `/tmp/hermes-plan.md` against the official Nouride documentati
 | `memories/MEMORY.md` | `agents/nourider/MEMORY.md` + `knowledge/hermes-memory/` | Split on `§`. Durable working conventions -> `agents/nourider/MEMORY.md` (English, `<32,000` chars). Host/infra facts (k3s, TrueNAS, MikroTik, Immich) -> knowledge collection `hermes-memory`. |
 | `profiles/*/memories/*.md` | `knowledge/hermes-memory/` (deduplicated) | D1 combined profile: diff against root `MEMORY.md`/`USER.md`, keep only unique profile-specific knowledge in `hermes-memory`. |
 | `profiles/*/SOUL.md`, `profile.yaml` | `agents/nourider/SOUL.md` (+ `IDENTITY.md` headline ≤150 chars) | D1 combined profile: synthesize concise specialist rules into `SOUL.md`; keep `IDENTITY.md` headline ≤150 chars. |
-| `state.db` + `profiles/*/state.db` | `memory/episodes/YYYY/MM/<id>.md` (fallback: `knowledge/hermes-history/`) | D1 merged into `default`; profile name as tag (≤4 tags total); `people: [admin]` so DM recall sees them; scrub secrets (D3); set `transcript_days = 0` before nightly pass; `nouride memory reindex`. |
-| `sessions/*.jsonl` | `memory/episodes/YYYY/MM/<id>.md` | D4: only session IDs absent from all 12 SQLite DBs; skip first record (tool-schema dump). |
-| `skills/**/SKILL.md` + `profiles/*/skills/` | `agents/skills/<name>/SKILL.md` + `agents/nourider/skills.toml` | Hash-dedupe, skip `.archive`, skip/rename built-in collisions, scrub secrets (D3), **omit `author:`**, disable non-core skills in `skills.toml` to avoid 302-line prompt bloat. |
-| Telegram bot + `gateway_routing` | `[gateways.telegram.nourider]`, `people/admin.toml`, `[security.access]`, `[alerts]` | Token via `nouride secret set telegram-nourider --stdin`; human IDs in `people/admin.toml` as `telegram:<uid>`; allowlist via `nouride access allow telegram:nourider:<uid>`; enforce Single-Poller Rule. |
+| `state.db` + `profiles/*/state.db` | `memory/episodes/YYYY/MM/<id>.md` (fallback: `knowledge/hermes-history/`) | D1 merged into `default`; D2(b) non-empty only (`cron` at `importance: 1`, skip `subagent`); profile name as tag (≤4 tags total); `people: [admin]` so DM recall sees them; mandatory D3(a) secret scrub; mandatory `transcript_days = 0` before `T2.9`; `nouride memory reindex`. |
+| `sessions/*.jsonl` | `memory/episodes/YYYY/MM/<id>.md` | D4(a): only session IDs absent from all 12 SQLite DBs; skip record 0 (tool-schema dump); apply D2(b) non-empty filter and D3(a) secret scrub. |
+| `skills/**/SKILL.md` + `profiles/*/skills/` | `agents/skills/<name>/SKILL.md` + `agents/nourider/skills.toml` | Hash-dedupe, skip `.archive`, skip/rename built-in collisions, mandatory D3(a) secret scrub, **omit `author:`**, disable non-core skills in `skills.toml` to avoid 302-line prompt bloat. |
+| Telegram bot + `gateway_routing` | `[gateways.telegram.nourider]`, `people/admin.toml`, `[security.access]`, `[alerts]` | D4b (Path B): store production token via `nouride secret set telegram-nourider --stdin` and register `--disabled` in Phase 4; human IDs in `people/admin.toml` as `telegram:<uid>`; allowlist via `nouride access allow telegram:nourider:<uid>` + `access mode allowlist`; enable at Phase 7 only after stopping `hermes-gateway`. |
 | `cron/jobs.json` + `scripts/` | `nouride cron add` + `workspace/shared/scripts/` (or `--script`) | Requires `--gateway`, `--chat`, `--agent`, `--tz Asia/Jakarta`. Create disabled first; test manually; enable at cutover. |
 | `config.yaml` (`mcp_servers`) | `agents/mcp.toml` + `agents/nourider/mcp.toml` | `nouride mcp add --agent nourider` with `--env-secret VAR=<secret_name>` (secrets pre-stored via `--stdin`). |
 | `.env`, `auth.json` | `data/secrets.enc` | Selective `nouride secret set <name> --stdin --field ...`. Never copy `auth.json` or `.env` into git/staging. |
@@ -91,9 +100,9 @@ This plan revises `/tmp/hermes-plan.md` against the official Nouride documentati
 ## Phase 0: Safety Net, Environment Verification & Read-Only Inventory
 
 **Phase Execution Plan (max 3 concurrent):**
-`T0.1` -> `[P0-A: T0.2, T0.3, T0.4]` -> `[P0-B: T0.5, T0.6, T0.7]` -> `T0.8` -> `[P0-C: T0.9, T0.10]`
+`T0.1` -> `[P0-A: T0.2, T0.3, T0.4]` -> `T0.2b` -> `[P0-B: T0.5, T0.6, T0.7]` -> `T0.8` -> `[P0-C: T0.9, T0.10]`
 
-### T0.1, Create isolated migration workspace and staging directories
+### T0.1: Create isolated migration workspace and staging directories
 - **Mode:** Sequential (first step)
 - **Safety:** Creates root-only `0700` directories outside git and outside `/srv/nouride/.nouride`.
 - **Command:**
@@ -106,9 +115,9 @@ This plan revises `/tmp/hermes-plan.md` against the official Nouride documentati
   ```
 - **Verify:** `ls -ld /srv/migrate/hermes-20261228` shows `drwx------` (`0700`) and all subdirectories exist.
 
-### T0.2, Verify Nouride version, health, service user, and directory ownership
+### T0.2: Verify Nouride version, health, service user, CLI wrapper, and directory ownership
 - **Mode:** Parallel Group `P0-A` (with `T0.3`, `T0.4`; max 3 concurrent) | **Depends on:** `T0.1`
-- **Safety:** Read-only. Resolves whether Nouride runs as `root` or a dedicated service user (`nouride`) and checks encryption key location.
+- **Safety:** Read-only. Captures daemon runtime user (`ps` + systemd), CLI wrapper behavior (whether `nouride` drops privileges to `nouride`), encryption key location, and any mixed ownership inside `/srv/nouride/.nouride/` (such as `root`-owned `memory/groups/` beside `nouride:nouride` vault files).
 - **Command:**
   ```bash
   {
@@ -116,18 +125,48 @@ This plan revises `/tmp/hermes-plan.md` against the official Nouride documentati
     echo "=== health ==="; curl -fsS http://127.0.0.1:18254/health; echo
     echo "=== status ==="; nouride status
     echo "=== service ==="; nouride service status
+    echo "=== running daemon ==="; ps -eo user,group,pid,args | grep -E '[n]ouride' || true
     echo "=== systemd user ==="; systemctl show -p User,Group,ExecStart nouride 2>/dev/null || true
-    echo "=== dir owners ==="; ls -ld /srv/nouride /srv/nouride/.nouride /srv/nouride/.nouride/{data,memory,agents,people,knowledge} 2>/dev/null || true
-    echo "=== key file ==="; ls -l /etc/nouride/nouride.env /srv/nouride/.env 2>/dev/null || true
+    echo "=== cli launcher ==="; ls -l "$(command -v nouride)"; head -n 30 "$(command -v nouride)" 2>/dev/null || true
+    echo "=== dir owners (depth 2) ==="; find /srv/nouride/.nouride -maxdepth 2 -printf '%u:%g %m %p\n' 2>/dev/null | sort || true
+    echo "=== memory owners ==="; find /srv/nouride/.nouride/memory -maxdepth 2 -printf '%u:%g %m %p\n' 2>/dev/null | sort || true
+    echo "=== key file ==="; ls -l /etc/nouride/nouride.env /srv/nouride/.env /srv/nouride/.nouride/data/.control-token 2>/dev/null || true
     echo "=== doctor ==="; nouride doctor || true
     echo "=== config check ==="; nouride config check
   } | tee /srv/migrate/hermes-20261228/logs/t0.2-nouride-env.txt
   ```
-- **Verify:** Version reports `0.8.73`, `/health` returns `"status":"ok"`, `nouride config check` exits `0`, and `NOURIDE_USER:NOURIDE_GROUP` is recorded for all subsequent phases.
+- **Verify:** Version reports `0.8.73`, `/health` returns `"status":"ok"`, `nouride config check` exits `0`, and runtime daemon user, CLI wrapper user, and vault ownership map are recorded.
 
-### T0.3, Confirm v0.8.73 CLI flags and subcommands on this install
+### T0.2b: Normalize vault ownership mismatch and run CLI/daemon write canary
+- **Mode:** Sequential | **Depends on:** `T0.2`
+- **Safety:** **`confirm on this install first`** (resolves mixed ownership when the daemon runs as `root` while `/srv/nouride/.nouride` is mostly `nouride:nouride` and subdirectories like `memory/groups/` are `root:root`).
+  - **Canonical owner rule:** If the `nouride` system account exists and owns `/srv/nouride/.nouride/memory` (or the CLI launcher drops to `nouride`), set `VAULT_OWNER="nouride:nouride"` and normalize mismatched `root:root` subdirectories under `/srv/nouride/.nouride/memory/` (including `memory/groups/`) back to `nouride:nouride`. A `root` daemon can always read/write `nouride:nouride` files, while a `nouride` CLI or future non-root service unit cannot write to `root:root` dirs. Never alter `/etc/nouride/nouride.env` (`root:root 0600`) or the systemd unit's `User=` during migration. If no `nouride` user exists on this host (pure `--privileged` root install), set `VAULT_OWNER="root:root"`.
+  - **If the canary fails (`EACCES` or `nouride doctor` permission error):** Run `nouride doctor --fix` (tightens/fixes secret and state modes), verify `data/.control-token` is `0640` and group-readable by `nouride`, and re-run `nouride doctor` + `nouride memory reindex`. If permission errors persist, **stop before Phase 1 writes** and inspect `logs/t0.2-nouride-env.txt` and `ls -la /srv/nouride/.nouride/data`.
+- **Command:**
+  ```bash
+  if id -u nouride >/dev/null 2>&1; then
+    VAULT_OWNER="nouride:nouride"
+    # Normalize mixed ownership in vault/knowledge/skills/people (e.g., root-owned memory/groups/)
+    for d in /srv/nouride/.nouride/memory /srv/nouride/.nouride/knowledge /srv/nouride/.nouride/people /srv/nouride/.nouride/agents/skills /srv/nouride/.nouride/agents/nourider; do
+      [ -e "$d" ] && chown -R "$VAULT_OWNER" "$d"
+    done
+  else
+    VAULT_OWNER="root:root"
+  fi
+  printf 'VAULT_OWNER=%s\n' "$VAULT_OWNER" > /srv/migrate/hermes-20261228/logs/t0.2-vault-owner.env
+  chmod 0600 /srv/migrate/hermes-20261228/logs/t0.2-vault-owner.env
+  echo "Recorded VAULT_OWNER=$VAULT_OWNER"
+
+  # Write-access canary (no new files added; confirms CLI + daemon can read/write vault & DB)
+  nouride doctor
+  nouride memory reindex
+  nouride logs -n 20 --level warn | grep -iE 'eacces|permission|denied' || echo "OK: no permission warnings"
+  ```
+- **Verify:** `logs/t0.2-vault-owner.env` records `VAULT_OWNER`, `memory/groups/` matches `VAULT_OWNER`, `nouride doctor` and `nouride memory reindex` exit `0` with zero permission warnings.
+
+### T0.3: Pre-flight capture of v0.8.73 CLI flags and subcommands
 - **Mode:** Parallel Group `P0-A` (with `T0.2`, `T0.4`; max 3 concurrent) | **Depends on:** `T0.1`
-- **Safety:** Read-only (`--help` only). **`confirm on this install first`** for all commands on the `0.8.73` boundary or with implicit subcommand flags.
+- **Safety:** Read-only (`--help` only). Captures exact local CLI syntax for `gateway add` (`--token-secret`, `--disabled`), `config get|set|reset`, `knowledge add`, `cron add`, and `memory set`. Direct `config.toml` fallbacks are embedded in `T2.4`, `T4.4`, `T4.5`, and `T5.3` so no CLI flag mismatch can block execution.
 - **Command:**
   ```bash
   {
@@ -138,9 +177,9 @@ This plan revises `/tmp/hermes-plan.md` against the official Nouride documentati
   } > /srv/migrate/hermes-20261228/logs/t0.3-cli-help.txt
   grep -E '^(===|  --)' /srv/migrate/hermes-20261228/logs/t0.3-cli-help.txt | head -n 120
   ```
-- **Verify:** `t0.3-cli-help.txt` confirms availability of `--token-secret` / `--disabled` on `gateway add`, `knowledge` subcommands, `config get|set|reset`, `cron add --script --about`, and `memory set` keys. Flag any mismatch before proceeding.
+- **Verify:** `t0.3-cli-help.txt` is saved cleanly and confirms available flags (or signals which tasks should use their built-in `config.toml` fallback).
 
-### T0.4, Capture current Nouride state inventory (read-only)
+### T0.4: Capture current Nouride state inventory (read-only)
 - **Mode:** Parallel Group `P0-A` (with `T0.2`, `T0.3`; max 3 concurrent) | **Depends on:** `T0.1`
 - **Safety:** Read-only. Never prints secret values (`nouride secret` prints names/fields only).
 - **Command:**
@@ -163,8 +202,8 @@ This plan revises `/tmp/hermes-plan.md` against the official Nouride documentati
   ```
 - **Verify:** Command exits `0` and `t0.4-nouride-baseline.txt` captures pre-migration counts for every subsystem.
 
-### T0.5, Take Nouride SQLite online backup and verify integrity
-- **Mode:** Parallel Group `P0-B` (with `T0.6`, `T0.7`; max 3 concurrent) | **Depends on:** `T0.2`
+### T0.5: Take Nouride SQLite online backup and verify integrity
+- **Mode:** Parallel Group `P0-B` (with `T0.6`, `T0.7`; max 3 concurrent) | **Depends on:** `T0.2b`
 - **Safety:** Uses `nouride db backup` (`VACUUM INTO`, safe while daemon is running).
 - **Command:**
   ```bash
@@ -175,8 +214,8 @@ This plan revises `/tmp/hermes-plan.md` against the official Nouride documentati
   ```
 - **Verify:** `nouride db list` shows today's new snapshot and `nouride db verify` exits `0`.
 
-### T0.6, Archive Nouride vault, packs, people, knowledge, config, and portable export
-- **Mode:** Parallel Group `P0-B` (with `T0.5`, `T0.7`; max 3 concurrent) | **Depends on:** `T0.2`
+### T0.6: Archive Nouride vault, packs, people, knowledge, config, and portable export
+- **Mode:** Parallel Group `P0-B` (with `T0.5`, `T0.7`; max 3 concurrent) | **Depends on:** `T0.2b`
 - **Safety:** Read-only archive of `.nouride/` text/state directories plus `nouride export --no-secrets` (safe while running). Does **not** expose secrets. Remember `/etc/nouride/nouride.env` holds `NOURIDE_ENCRYPTION_KEY` separately; optionally run `nouride secret seal --stdin` (interactive passphrase kept off-box) if not yet sealed.
 - **Command:**
   ```bash
@@ -191,7 +230,7 @@ This plan revises `/tmp/hermes-plan.md` against the official Nouride documentati
   ```
 - **Verify:** Both tarballs exist (`0600`), non-empty, and `tar -tzf` lists files without error.
 
-### T0.7, Snapshot Hermes SQLite databases using online SQLite backup API (read-only)
+### T0.7: Snapshot Hermes SQLite databases using online SQLite backup API (read-only)
 - **Mode:** Parallel Group `P0-B` (with `T0.5`, `T0.6`; max 3 concurrent) | **Depends on:** `T0.1`
 - **Safety:** Uses Python `sqlite3.Connection.backup()` against read-only URIs (`mode=ro`) instead of `cp -a` so live WAL transactions from `hermes-gateway` cannot corrupt the snapshot. Batched max 3 concurrent workers.
 - **Command:**
@@ -225,7 +264,7 @@ This plan revises `/tmp/hermes-plan.md` against the official Nouride documentati
   ```
 - **Verify:** All 12 SQLite snapshots (root `state.db` + 11 profile DBs) print `ok` on `PRAGMA integrity_check`.
 
-### T0.8, Snapshot Hermes non-secret files (memories, skills, profiles, cron, scripts, sessions, config.yaml)
+### T0.8: Snapshot Hermes non-secret files (memories, skills, profiles, cron, scripts, sessions, config.yaml)
 - **Mode:** Sequential | **Depends on:** `T0.7` (runs after `P0-B` completes, before `P0-C`)
 - **Safety:** Read-only copy into `0700` snapshot dir. Explicitly **excludes** `.env` and `auth.json`.
 - **Command:**
@@ -249,7 +288,7 @@ This plan revises `/tmp/hermes-plan.md` against the official Nouride documentati
   ```
 - **Verify:** Prints `OK: no .env or auth.json in snapshot`; `du -sh "$SNAP"` completes with exit `0`.
 
-### T0.9, Record Hermes baseline counts across root DB, 11 profile DBs, JSONL, skills, and cron
+### T0.9: Record Hermes baseline counts across root DB, 11 profile DBs, JSONL, skills, and cron
 - **Mode:** Parallel Group `P0-C` (with `T0.10`; max 3 concurrent) | **Depends on:** `T0.7`, `T0.8`
 - **Safety:** Read-only against snapshot files.
 - **Command:**
@@ -295,9 +334,9 @@ This plan revises `/tmp/hermes-plan.md` against the official Nouride documentati
   ```
 - **Verify:** Valid JSON printed with root sessions (~3,354), messages (~143,416), 11 profiles, JSONL delta count, skill counts, and exact cron job count (12).
 
-### T0.10, Run read-only secret/credential scan on Hermes snapshot (for D3)
+### T0.10: Run mandatory read-only secret/credential scan on Hermes snapshot (DECIDED D3 option a)
 - **Mode:** Parallel Group `P0-C` (with `T0.9`; max 3 concurrent) | **Depends on:** `T0.8`
-- **Safety:** Read-only. Prints **file path + line number + pattern type only** (never prints matched secret values!).
+- **Safety:** Read-only. Mandatory pre-migration audit for D3(a). Prints **file path + line number + pattern type only** (never prints matched secret values!). Covers `memories`, `skills`, `profiles`, `scripts`, and `cron`.
 - **Command:**
   ```bash
   python3 - <<'PY' > /srv/migrate/hermes-20261228/logs/t0.10-secret-scan.txt
@@ -314,7 +353,7 @@ This plan revises `/tmp/hermes-plan.md` against the official Nouride documentati
       ("generic_assignment", re.compile(r"(?i)\b(api[_-]?key|secret|token|password)\s*[:=]\s*['\"]?[A-Za-z0-9._:/-]{16,}")),
   ]
   hits = 0
-  for sub in ("memories", "skills", "profiles", "scripts"):
+  for sub in ("memories", "skills", "profiles", "scripts", "cron"):
       base = os.path.join(snap, sub)
       if not os.path.isdir(base):
           continue
@@ -337,17 +376,17 @@ This plan revises `/tmp/hermes-plan.md` against the official Nouride documentati
   PY
   tail -n 20 /srv/migrate/hermes-20261228/logs/t0.10-secret-scan.txt
   ```
-- **Verify:** Report generated with zero secret values printed; `TOTAL_HIT_LINES` recorded to feed D3 scrubbing rules.
+- **Verify:** Report generated with zero secret values printed; `TOTAL_HIT_LINES` recorded to feed mandatory D3(a) scrubbing gates in `T1.4`, `T2.5`/`T2.7`, `T3.3`/`T3.4`, and `T5.4`.
 
 ### Phase 0 Rollback
-Nothing in Nouride or Hermes was altered. To clean up staging only (after confirmation): `rm -rf /srv/migrate/hermes-20261228` (after verifying no needed backups reside there).
+Nothing in Nouride or Hermes was altered (except ownership normalization in `T0.2b` to canonical `VAULT_OWNER`). To clean up staging only (after confirmation): `rm -rf /srv/migrate/hermes-20261228` (after verifying no needed backups reside there).
 
 ### Phase 0 Verification Checklist
-- [ ] `T0.2`: Nouride `v0.8.73`, `/health` is `ok`, `nouride config check` passes, runtime `User:Group` documented.
-- [ ] `T0.3`: All `confirm on this install first` CLI `--help` outputs inspected and saved.
+- [ ] `T0.2` & `T0.2b`: Nouride `v0.8.73`, `/health` is `ok`, `nouride config check` passes, canonical `VAULT_OWNER` saved in `logs/t0.2-vault-owner.env`, mismatched vault dirs (`memory/groups/`) normalized, and `nouride doctor` + `nouride memory reindex` write canary passed.
+- [ ] `T0.3`: Local v0.8.73 CLI `--help` outputs inspected and saved.
 - [ ] `T0.5`–`T0.6`: Nouride DB snapshot verified + `.nouride/` file backup + portable `--no-secrets` export exist (`0600`).
 - [ ] `T0.7`–`T0.8`: All 12 Hermes SQLite snapshots pass `PRAGMA integrity_check`; `.env` and `auth.json` are absent from snapshot.
-- [ ] `T0.9`–`T0.10`: Baseline counts JSON and redacted D3 secret scan saved; Decisions D2–D4 confirmed before Phase 1 writes.
+- [ ] `T0.9`–`T0.10`: Baseline counts JSON and redacted mandatory D3(a) secret scan saved (all decisions D1–D4b are already DECIDED).
 
 ---
 
@@ -356,7 +395,7 @@ Nothing in Nouride or Hermes was altered. To clean up staging only (after confir
 **Phase Execution Plan (max 3 concurrent):**
 `[P1-A: T1.1, T1.2, T1.3]` -> `T1.4` -> `T1.5` -> `[P1-B: T1.6, T1.7, T1.8]` -> `T1.9` -> `T1.10`
 
-### T1.1, Stage-parse Hermes `memories/USER.md` on `§` (read-only)
+### T1.1: Stage-parse Hermes `memories/USER.md` on `§` (read-only)
 - **Mode:** Parallel Group `P1-A` (with `T1.2`, `T1.3`; max 3 concurrent) | **Depends on:** Phase 0
 - **Safety:** Read-only; writes only to staging. Scrubs secret-shaped strings per D3.
 - **Command:**
@@ -374,7 +413,7 @@ Nothing in Nouride or Hermes was altered. To clean up staging only (after confir
   ```
 - **Verify:** `stage/p1/user_items.json` exists with non-zero items; operator classifies each line as `note` (permanent preferences/rules for `people/admin.toml`) or `fact` (mutable profile facts for `memory/people/admin.md`) and ensures English wording.
 
-### T1.2, Stage-parse Hermes `memories/MEMORY.md` and unique profile memory diffs (read-only)
+### T1.2: Stage-parse Hermes `memories/MEMORY.md` and unique profile memory diffs (read-only)
 - **Mode:** Parallel Group `P1-A` (with `T1.1`, `T1.3`; max 3 concurrent) | **Depends on:** Phase 0
 - **Safety:** Read-only; writes to staging. Deduplicates identical lines across the 11 profile `MEMORY.md`/`USER.md` copies (D1).
 - **Command:**
@@ -405,7 +444,7 @@ Nothing in Nouride or Hermes was altered. To clean up staging only (after confir
   ```
 - **Verify:** `stage/p1/memory_items.json` lists root memory lines and only truly unique profile memory entries.
 
-### T1.3, Stage-collect 11 profile `SOUL.md` and `profile.yaml` files for D1 synthesis (read-only)
+### T1.3: Stage-collect 11 profile `SOUL.md` and `profile.yaml` files for D1 synthesis (read-only)
 - **Mode:** Parallel Group `P1-A` (with `T1.1`, `T1.2`; max 3 concurrent) | **Depends on:** Phase 0
 - **Safety:** Read-only; writes combined review draft to staging.
 - **Command:**
@@ -428,9 +467,9 @@ Nothing in Nouride or Hermes was altered. To clean up staging only (after confir
   ```
 - **Verify:** `stage/p1/profile_souls_review.md` contains all non-empty profile `SOUL.md`/`profile.yaml` files.
 
-### T1.4, Build staged Nouride files (`IDENTITY.md`, `SOUL.md`, `MEMORY.md`, `hermes-memory` docs, `admin.md` facts) & scrub D3 secrets
+### T1.4: Build staged Nouride files (`IDENTITY.md`, `SOUL.md`, `MEMORY.md`, `hermes-memory` docs, `admin.md` facts) and enforce mandatory D3(a) secret scrub
 - **Mode:** Sequential | **Depends on:** `T1.1`, `T1.2`, `T1.3`
-- **Safety:** Writes to staging only. Enforces Nouride constraints: `IDENTITY.md` headline ≤150 chars (`architecture_agents.md`), `MEMORY.md` English-only & `<32,000` chars (`architecture_agents.md`), `memory/people/admin.md` English-only with `{admin}` audience (`architecture_memory.md`), zero secret hits (D3).
+- **Safety:** Writes to staging only. **Mandatory D3(a) gate before any Phase 1 write (`T1.6`, `T1.7`, `T1.9`).** Enforces Nouride constraints: `IDENTITY.md` headline ≤150 chars (`architecture_agents.md`), `MEMORY.md` English-only & `<32,000` chars (`architecture_agents.md`), `memory/people/admin.md` English-only with `{admin}` audience (`architecture_memory.md`), and zero secret hits across all 7 D3 patterns (exits non-zero if any secret survives).
 - **Command:**
   ```bash
   STAGE="/srv/migrate/hermes-20261228/stage/p1/out"
@@ -447,7 +486,7 @@ Nothing in Nouride or Hermes was altered. To clean up staging only (after confir
   # 5. $STAGE/people/admin_notes.txt          -> stable USER.md rules (for people/admin.toml notes)
   # 6. $STAGE/people/admin.md                 -> mutable USER.md facts in English with {admin} audience
 
-  # Validate staged character limits & zero leaked secrets
+  # Mandatory D3(a) scrub + character-limit gate (blocks T1.5-T1.9 on any hit)
   python3 - <<'PY'
   import glob, os, re
   stage = "/srv/migrate/hermes-20261228/stage/p1/out"
@@ -463,17 +502,31 @@ Nothing in Nouride or Hermes was altered. To clean up staging only (after confir
               hl = line.split("Headline:", 1)[1].strip().strip("*")
               assert len(hl) <= 150, f"Headline too long ({len(hl)} > 150)"
               print(f"Headline len: {len(hl)}/150 OK")
-  rx = re.compile(r"(\b\d{8,11}:[A-Za-z0-9_-]{35}\b|\bsk-[A-Za-z0-9_-]{20,}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----)")
+  patterns = [
+      ("telegram_bot_token", re.compile(r"\b\d{8,11}:[A-Za-z0-9_-]{35}\b")),
+      ("openai_like_key",    re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b")),
+      ("github_token",       re.compile(r"\b(?:ghp|gho|ghu|ghs|github_pat)_[A-Za-z0-9_]{20,}\b")),
+      ("aws_access_key",     re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+      ("private_key_block",  re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+      ("bearer_token",       re.compile(r"Bearer\s+[A-Za-z0-9._-]{20,}")),
+      ("generic_assignment", re.compile(r"(?i)\b(api[_-]?key|secret|token|password)\s*[:=]\s*['\"]?[A-Za-z0-9._:/-]{16,}")),
+  ]
+  hits = []
   for fp in glob.glob(f"{stage}/**/*", recursive=True):
       if os.path.isfile(fp):
-          txt = open(fp, encoding="utf-8", errors="ignore").read()
-          assert not rx.search(txt), f"Secret pattern found in {fp}!"
-  print("Secret scrub check: PASS")
+          with open(fp, encoding="utf-8", errors="ignore") as f:
+              for lineno, line in enumerate(f, 1):
+                  for pname, rx in patterns:
+                      if rx.search(line):
+                          hits.append(f"{pname} at {fp}:{lineno}")
+                          break
+  assert not hits, "D3(a) secret scrub FAILED:\n  " + "\n  ".join(hits)
+  print("Mandatory D3(a) secret scrub check: PASS")
   PY
   ```
-- **Verify:** Script prints `OK` for `MEMORY.md` size, `Headline` length, and `Secret scrub check: PASS`.
+- **Verify:** Script prints `OK` for `MEMORY.md` size, `Headline` length, and `Mandatory D3(a) secret scrub check: PASS`. Do not proceed to `T1.6`–`T1.9` if this fails.
 
-### T1.5, Backup target Nouride files before Phase 1 writes
+### T1.5: Backup target Nouride files before Phase 1 writes
 - **Mode:** Sequential | **Depends on:** `T1.4`
 - **Safety:** Scoped pre-Phase-1 backup for instant rollback.
 - **Command:**
@@ -486,31 +539,31 @@ Nothing in Nouride or Hermes was altered. To clean up staging only (after confir
   ```
 - **Verify:** `pre-phase1.tar.gz` created and non-empty.
 
-### T1.6, Deploy `nourider` persona pack files (`IDENTITY.md`, `SOUL.md`, `MEMORY.md`) and reload agent
+### T1.6: Deploy `nourider` persona pack files (`IDENTITY.md`, `SOUL.md`, `MEMORY.md`) and reload agent
 - **Mode:** Parallel Group `P1-B` (with `T1.7`, `T1.8`; max 3 concurrent) | **Depends on:** `T1.5`
-- **Safety:** Preserves ownership (`--reference`), reloads single agent without daemon restart.
+- **Safety:** Applies canonical `VAULT_OWNER` from `T0.2b`, reloads single agent without daemon restart.
 - **Command:**
   ```bash
+  source /srv/migrate/hermes-20261228/logs/t0.2-vault-owner.env
   STAGE="/srv/migrate/hermes-20261228/stage/p1/out/pack"
   DEST="/srv/nouride/.nouride/agents/nourider"
-  REF_OWNER=$(stat -c '%u:%g' "$DEST")
-  install -m 0644 -o "${REF_OWNER%:*}" -g "${REF_OWNER#*:}" "$STAGE/IDENTITY.md" "$DEST/IDENTITY.md"
-  install -m 0644 -o "${REF_OWNER%:*}" -g "${REF_OWNER#*:}" "$STAGE/SOUL.md" "$DEST/SOUL.md"
-  install -m 0644 -o "${REF_OWNER%:*}" -g "${REF_OWNER#*:}" "$STAGE/MEMORY.md" "$DEST/MEMORY.md"
+  install -m 0644 -o "${VAULT_OWNER%:*}" -g "${VAULT_OWNER#*:}" "$STAGE/IDENTITY.md" "$DEST/IDENTITY.md"
+  install -m 0644 -o "${VAULT_OWNER%:*}" -g "${VAULT_OWNER#*:}" "$STAGE/SOUL.md" "$DEST/SOUL.md"
+  install -m 0644 -o "${VAULT_OWNER%:*}" -g "${VAULT_OWNER#*:}" "$STAGE/MEMORY.md" "$DEST/MEMORY.md"
   nouride agent reload nourider
   nouride config check
   ```
 - **Verify:** `nouride agent reload nourider` and `nouride config check` both exit `0`.
 
-### T1.7, Create and populate knowledge collection `hermes-memory`
+### T1.7: Create and populate knowledge collection `hermes-memory`
 - **Mode:** Parallel Group `P1-B` (with `T1.6`, `T1.8`; max 3 concurrent) | **Depends on:** `T1.5`
-- **Safety:** Uses stdin redirection (`< file`) per `manual_knowledge.md` so it works even if `nouride` drops privileges to a service user. **`confirm on this install first`**: check whether `nouride knowledge add - --to hermes-memory` auto-creates the collection or requires pre-creating `/srv/nouride/.nouride/knowledge/hermes-memory/` first. (A folder created by hand defaults to **admins only**, matching moo's admin account.)
+- **Safety:** Pre-creates `/srv/nouride/.nouride/knowledge/hermes-memory/` owned by `VAULT_OWNER` (per `manual_knowledge.md`, a hand-created folder with no settings defaults to **admins only**, matching moo's admin account) and uses stdin redirection (`< file`) so it works even if `nouride` drops privileges to a service user.
 - **Command:**
   ```bash
+  source /srv/migrate/hermes-20261228/logs/t0.2-vault-owner.env
   KNOW_DIR="/srv/nouride/.nouride/knowledge/hermes-memory"
-  REF_OWNER=$(stat -c '%u:%g' /srv/nouride/.nouride/knowledge)
   mkdir -p "$KNOW_DIR"
-  chown "$REF_OWNER" "$KNOW_DIR"
+  chown "$VAULT_OWNER" "$KNOW_DIR"
   for doc in /srv/migrate/hermes-20261228/stage/p1/out/knowledge/*.md; do
     bn=$(basename "$doc")
     nouride knowledge add - --name "$bn" --to hermes-memory < "$doc"
@@ -520,7 +573,7 @@ Nothing in Nouride or Hermes was altered. To clean up staging only (after confir
   ```
 - **Verify:** `nouride knowledge` lists `hermes-memory` with the added document(s), readable by admins.
 
-### T1.8, Update `moo`'s permanent notes in People (`people/admin.toml`)
+### T1.8: Update `moo`'s permanent notes in People (`people/admin.toml`)
 - **Mode:** Parallel Group `P1-B` (with `T1.6`, `T1.7`; max 3 concurrent) | **Depends on:** `T1.5`
 - **Safety:** Uses `nouride people set` (which automatically keeps `<key>.toml.bak.N` backups per `reference_config.md`). Does **not** add Telegram IDs yet (done in Phase 4 after `gateway_routing` verification).
 - **Command:**
@@ -531,21 +584,51 @@ Nothing in Nouride or Hermes was altered. To clean up staging only (after confir
   ```
 - **Verify:** `nouride people` shows `admin` (`moo`) with the migrated notes; `/srv/nouride/.nouride/people/admin.toml` is valid TOML.
 
-### T1.9, Write `moo`'s curated facts to `memory/people/admin.md` and verify reindex
+### T1.9: Canary-test and write `moo`'s curated facts to `memory/people/admin.md`
 - **Mode:** Sequential | **Depends on:** `T1.6`, `T1.7`, `T1.8`
-- **Safety:** **`confirm on this install first`** how `nouride memory reindex` indexes manually authored facts in `memory/people/admin.md` (specifically whether `{admin}` without a `([[episode-id]])` link is accepted, or if a synthetic source episode is needed). Test with 1–2 lines first if unsure.
+- **Safety:** **`confirm on this install first`** whether `nouride memory reindex` indexes hand-written facts in `memory/people/admin.md` with `{admin}` alone (without a `([[episode-id]])` link).
+  - **Canary procedure:** Append a temporary 2-line test section (one line with `{admin}` only, one with `([[2026-12-28-0000-hermes-import]]) {admin}`), run `nouride memory reindex`, and check both `nouride logs -n 30 --level warn` and the read-only SQLite memory index in `data/nouride.db` to see which line(s) indexed cleanly.
+  - **If bare `{admin}` indexes cleanly:** Install staged `stage/p1/out/people/admin.md` directly and reindex.
+  - **If only the `([[episode-id]])` form indexes cleanly:** Append `([[2026-05-07-0000-hermes-user-import]])` before `{admin}` on each staged fact line (creating that tiny anchor episode in `T2.9`) and reindex.
+  - **If both hand-written formats are ignored or warn:** Restore `memory/people/admin.md` from `pre-phase1.tar.gz`, keep permanent rules in `people/admin.toml` (`T1.8`), and add the remaining mutable `USER.md` preferences as `user-profile.md` in admin-only `knowledge/hermes-memory/` (`nouride knowledge add - --name user-profile.md --to hermes-memory < ...`) so the `memory` tool still finds them (or record them natively via `nouride chat` using the `person` tool).
 - **Command:**
   ```bash
+  source /srv/migrate/hermes-20261228/logs/t0.2-vault-owner.env
   DEST="/srv/nouride/.nouride/memory/people/admin.md"
-  REF_OWNER=$(stat -c '%u:%g' /srv/nouride/.nouride/memory/people)
-  install -m 0644 -o "${REF_OWNER%:*}" -g "${REF_OWNER#*:}" \
+  cp -a "$DEST" /srv/migrate/hermes-20261228/stage/p1/admin.md.pre-canary 2>/dev/null || touch /srv/migrate/hermes-20261228/stage/p1/admin.md.pre-canary
+
+  # 1. Run 2-line canary test
+  cat >> "$DEST" <<'EOF'
+
+  ## Migration Canary
+  - HERMES_FACT_NO_EP_77101 prefers terse output {admin}
+  - HERMES_FACT_WITH_EP_77102 uses Asia/Jakarta ([[2026-12-28-0000-hermes-import]]) {admin}
+  EOF
+  chown "$VAULT_OWNER" "$DEST"
+  nouride memory reindex
+  nouride logs -n 30 --level warn | grep -iE 'admin\.md|fact|parse' || echo "No warn lines for admin.md"
+  python3 - <<'PY'
+  import sqlite3
+  c = sqlite3.connect("file:/srv/nouride/.nouride/data/nouride.db?mode=ro", uri=True)
+  tables = [r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE '%fact%'")]
+  print("Fact tables:", tables)
+  for t in tables:
+      for row in c.execute(f"SELECT * FROM {t}"):
+          s = str(row)
+          if "HERMES_FACT_" in s:
+              print(f"  [{t}] {s[:240]}")
+  c.close()
+  PY
+
+  # 2. Restore pre-canary file, then install staged admin.md using the verified format (or execute fallback above)
+  install -m 0644 -o "${VAULT_OWNER%:*}" -g "${VAULT_OWNER#*:}" \
     /srv/migrate/hermes-20261228/stage/p1/out/people/admin.md "$DEST"
   nouride memory reindex
   nouride memory changes --person admin || true
   ```
-- **Verify:** `nouride memory reindex` exits `0` with no parse warnings for `people/admin.md` (check `nouride logs -n 30 --level warn`).
+- **Verify:** Canary output confirms exact indexed fact syntax (or fallback to `knowledge/hermes-memory/user-profile.md` is executed), `nouride memory reindex` exits `0` with zero parse warnings in `nouride logs -n 30 --level warn`, and canary strings are gone from the final `admin.md`.
 
-### T1.10, Verify Phase 1 searchability in knowledge and memory
+### T1.10: Verify Phase 1 searchability in knowledge and memory
 - **Mode:** Sequential | **Depends on:** `T1.9`
 - **Safety:** Read-only.
 - **Command:**
@@ -579,9 +662,9 @@ nouride knowledge reindex
 **Phase Execution Plan (max 3 concurrent):**
 `[P2-A: T2.1, T2.2]` -> `T2.3` -> `T2.4` -> `T2.5` -> `T2.6` -> `T2.7` -> `T2.8` -> `T2.9` -> `T2.10`
 
-### T2.1, Inspect existing Nouride episode files and `memory` settings (read-only)
+### T2.1: Inspect existing Nouride episode files and `memory` settings (read-only)
 - **Mode:** Parallel Group `P2-A` (with `T2.2`; max 3 concurrent) | **Depends on:** Phase 1
-- **Safety:** Read-only. Establishes ground-truth episode YAML frontmatter and transcript format on **`v0.8.73`** (**`confirm on this install first`**).
+- **Safety:** Read-only. Establishes ground-truth episode YAML frontmatter and transcript line format on **`v0.8.73`** (**`confirm on this install first`**). If no episodes exist yet in the vault, generate one real episode immediately by sending one short message in `nouride chat nourider` followed by `/new` (which cuts a `raw` episode right away per `architecture_memory.md`), then inspect the file Nouride wrote.
 - **Command:**
   ```bash
   nouride memory | tee /srv/migrate/hermes-20261228/logs/t2.1-memory-settings.txt
@@ -590,12 +673,12 @@ nouride knowledge reindex
     echo "=== Sample existing episode: $SAMPLE_EP ==="
     head -n 60 "$SAMPLE_EP" | tee /srv/migrate/hermes-20261228/logs/t2.1-sample-episode.md
   else
-    echo "No existing episodes yet; create one short chat turn + /new in 'nouride chat' or web dashboard to capture exact schema."
+    echo "No existing episodes yet; run one short turn + /new in 'nouride chat nourider' (and optionally 'nouride memory pass' if pass is on), then re-run this check to capture exact v0.8.73 schema."
   fi
   ```
-- **Verify:** `t2.1-sample-episode.md` captures the exact frontmatter keys, wikilink syntax, and transcript formatting produced by Nouride `v0.8.73`.
+- **Verify:** `t2.1-sample-episode.md` captures the exact frontmatter keys, wikilink syntax, and transcript line format produced by Nouride `v0.8.73`.
 
-### T2.2, Inspect Hermes `state.db` and `sessions/*.jsonl` schemas (read-only)
+### T2.2: Inspect Hermes `state.db` and `sessions/*.jsonl` schemas (read-only)
 - **Mode:** Parallel Group `P2-A` (with `T2.1`; max 3 concurrent) | **Depends on:** Phase 0
 - **Safety:** Read-only against snapshot.
 - **Command:**
@@ -624,16 +707,19 @@ nouride knowledge reindex
   ```
 - **Verify:** Exact column names for `sessions` and `messages` (timestamps, roles, content, source, profile, title, user/chat IDs) and JSONL record structure are documented.
 
-### T2.3, Run 1-episode canary test to confirm direct-file indexing & DM recall visibility
+### T2.3: Run 1-episode canary test to confirm direct-file indexing and DM recall visibility
 - **Mode:** Sequential | **Depends on:** `T2.1`
-- **Safety:** Writes a single removable canary file (`2026-05-07-0000-hermes-canary.md`), runs `nouride memory reindex`, tests search + show, then cleans it up. **`confirm on this install first`**, if rejected or invisible to `admin`, switch Phase 2 target to the documented fallback: knowledge collection `hermes-history` via `nouride knowledge add`.
+- **Safety:** **`confirm on this install first`** for exact episode YAML frontmatter and transcript line grammar. Writes a single removable canary file (`2026-05-07-0000-hermes-canary.md`) owned by `VAULT_OWNER`, runs `nouride memory reindex`, tests search + show + warn logs, then removes the canary.
+  - **If the canary test fails (parse warnings, not returned by `--person admin`, or transcript missing in `nouride memory show`):**
+    1. Diff YAML keys, wikilink format (`[[admin]]` vs `admin`), timestamp format, `status` (`summarized` vs `raw`), and transcript line delimiter against `logs/t2.1-sample-episode.md`, update the canary template, and re-run `T2.3` once.
+    2. If `nouride memory reindex` still rejects direct episode files or hides them from `--person admin`, **abort bulk import into `memory/episodes/`** and switch Phase 2 to the documented fallback: group the staged D1+D2(b)+D3(a)+D4(a) conversations into monthly Markdown files (`hermes-2026-05.md` through `hermes-2026-12.md`) and import them into an admin-only knowledge collection `/srv/nouride/.nouride/knowledge/hermes-history/` via `nouride knowledge add - --name <file> --to hermes-history < <file>` + `nouride knowledge reindex hermes-history` (per `manual_knowledge.md` & `architecture_memory.md`, knowledge docs share the same FTS5 index and vectors as memory).
 - **Command:**
   ```bash
+  source /srv/migrate/hermes-20261228/logs/t0.2-vault-owner.env
   CANARY_DIR="/srv/nouride/.nouride/memory/episodes/2026/05"
   CANARY="$CANARY_DIR/2026-05-07-0000-hermes-canary.md"
-  REF_OWNER=$(stat -c '%u:%g' /srv/nouride/.nouride/memory)
-  mkdir -p "$CANARY_DIR" && chown -R "$REF_OWNER" /srv/nouride/.nouride/memory/episodes/2026
-  # Adjust frontmatter keys below to match t2.1-sample-episode.md verbatim!
+  mkdir -p "$CANARY_DIR" && chown -R "$VAULT_OWNER" /srv/nouride/.nouride/memory/episodes/2026
+  # Adjust frontmatter keys and transcript lines below to match t2.1-sample-episode.md verbatim!
   cat > "$CANARY" <<'EOF'
   ---
   id: 2026-05-07-0000-hermes-canary
@@ -662,36 +748,57 @@ nouride knowledge reindex
   00:00 · moo: Testing HERMES_CANARY_98231 migration visibility.
   00:01 · nourider: Confirmed canary indexed.
   EOF
-  chown "$REF_OWNER" "$CANARY"
+  chown "$VAULT_OWNER" "$CANARY"
   nouride memory reindex
+  nouride logs -n 30 --level warn | grep -iE 'canary|episode|parse' || echo "No canary parse warnings"
   nouride memory episodes "HERMES_CANARY_98231" --person admin --limit 5
   nouride memory show 2026-05-07-0000-hermes-canary
   # Clean up canary after confirming pass
   rm -f "$CANARY"
   nouride memory reindex
   ```
-- **Verify:** `nouride memory episodes "HERMES_CANARY_98231" --person admin` returns `2026-05-07-0000-hermes-canary` and `nouride memory show` displays both summary and transcript. (If not, fix frontmatter to match `t2.1-sample-episode.md` and re-test; if direct episode files are unsupported, pivot Phase 2 to `knowledge/hermes-history`.)
+- **Verify:** Zero parse warnings, `nouride memory episodes "HERMES_CANARY_98231" --person admin` returns `2026-05-07-0000-hermes-canary`, and `nouride memory show` displays both summary and transcript (otherwise apply the 2-step retry / `knowledge/hermes-history` fallback above).
 
-### T2.4, Preserve historical transcripts by checking/setting `[memory] transcript_days = 0`
+### T2.4: Mandatory pre-copy data-loss prevention: set `[memory] transcript_days = 0`
 - **Mode:** Sequential | **Depends on:** `T2.1`
-- **Safety:** Hermes history starts `2026-05-07` (~235 days old). Nouride's default `transcript_days = 180` will compact and strip May–June 2026 transcripts on the very first nightly pass! Setting `0` keeps transcripts forever (`reference_config.md`). **`confirm on this install first`** (`nouride config set` introduced in `0.8.73`).
+- **Safety:** **Mandatory before `T2.9`.** Hermes history starts `2026-05-07` (~235 days old as of `2026-12-28`). Per `architecture_memory.md` and `reference_config.md`, Nouride's default `transcript_days = 180` will compact May–June 2026 transcripts out of the episodes into agent-unreadable `archive/` on the very first nightly pass, whereas `transcript_days = 0` keeps every transcript forever. Keep `memory.archive = true` as extra protection.
+  - **If `nouride config set` fails:** Edit `[memory]` in `/srv/nouride/.nouride/config.toml` directly (`transcript_days = 0`, `archive = true`), run `nouride config check`, and run `nouride restart --wait` so the daemon reloads the setting. **Do not run `T2.9`** until `transcript_days = 0` is confirmed active.
 - **Command:**
   ```bash
+  nouride config get memory.transcript_days || true
+  if ! nouride config set memory.transcript_days 0; then
+    echo "Fallback: setting [memory] transcript_days = 0 directly in config.toml"
+    python3 - <<'PY'
+  import pathlib, re
+  p = pathlib.Path("/srv/nouride/.nouride/config.toml")
+  txt = p.read_text(encoding="utf-8")
+  if re.search(r"^\[memory\]", txt, re.M):
+      if re.search(r"^\s*transcript_days\s*=", txt, re.M):
+          txt = re.sub(r"^\s*transcript_days\s*=.*$", "transcript_days = 0", txt, count=1, flags=re.M)
+      else:
+          txt = re.sub(r"^(\[memory\]\s*\n)", r"\1transcript_days = 0\n", txt, count=1, flags=re.M)
+  else:
+      txt = txt.rstrip() + "\n\n[memory]\ntranscript_days = 0\narchive = true\n"
+  p.write_text(txt, encoding="utf-8")
+  PY
+    nouride config check
+    nouride restart --wait
+  fi
   nouride config get memory.transcript_days
-  nouride config set memory.transcript_days 0
-  nouride config get memory.transcript_days
+  nouride config get memory.archive
   nouride config check
   ```
-- **Verify:** `nouride config get memory.transcript_days` reports `0` and `nouride config check` exits `0`.
+- **Verify:** `nouride config get memory.transcript_days` (or `config.toml` `[memory]` after restart) confirms `0`, `memory.archive` is `true`, and `nouride config check` exits `0`.
 
-### T2.5, Write converter script `hermes_to_nouride_episodes.py` into staging
+### T2.5: Write converter script `hermes_to_nouride_episodes.py` into staging (D1, D2b, D3a, D4a)
 - **Mode:** Sequential | **Depends on:** `T2.2`, `T2.3`
-- **Safety:** Read-only on Hermes snapshots (`mode=ro`), writes strictly to `/srv/migrate/hermes-20261228/stage/p2/episodes/`. Implements D1 (merges root + 11 profile DBs into `default`, tagging profile name), D2 (default: skip 0-message sessions, `importance: 1` for `cron`, skip `subagent`), D3 (regex redaction of tokens/keys), D4 (JSONL gap-fill for missing session IDs, skipping record 0 tool-schema dump), ≤4 tags per episode, and `people: ["[[admin]]"]` so DM recall sees them.
+- **Safety:** Read-only on Hermes snapshots (`mode=ro`), writes strictly to `/srv/migrate/hermes-20261228/stage/p2/episodes/`. Implements all DECIDED policies: **D1** (merges root + 11 profile DBs into `default`, tagging profile name), **D2(b)** (skip 0-message sessions, `cron` at `importance: 1` tagged `cron`, skip `subagent`), **D3(a)** (mandatory scrub of all 7 credential pattern types across titles, summaries, and transcripts), **D4(a)** (JSONL gap-fill strictly for missing session IDs, skipping record 0 tool-schema dump), ≤4 tags per episode, and `people: ["[[admin]]"]` so DM recall sees them.
 - **Command:**
   ```bash
   cat > /srv/migrate/hermes-20261228/stage/p2/hermes_to_nouride_episodes.py <<'PY'
   #!/usr/bin/env python3
-  """Convert Hermes root + 11 profile state.db (+ missing JSONL) into Nouride episodes (staging)."""
+  """Convert Hermes root + 11 profile state.db (+ missing JSONL) into Nouride episodes (staging).
+  Implements DECIDED policies: D1 (combined), D2(b), D3(a) full scrub, D4(a) JSONL gap-fill."""
   import argparse, datetime as dt, glob, json, os, re, sqlite3
   from concurrent.futures import ThreadPoolExecutor
 
@@ -702,6 +809,7 @@ nouride knowledge reindex
       (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "[REDACTED_AWS_KEY]"),
       (re.compile(r"Bearer\s+[A-Za-z0-9._-]{20,}"), "Bearer [REDACTED]"),
       (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----"), "[REDACTED_PRIVATE_KEY]"),
+      (re.compile(r"(?i)\b(api[_-]?key|secret|token|password)(\s*[:=]\s*)(['\"]?)[A-Za-z0-9._:/-]{16,}\3"), r"\1\2[REDACTED]"),
   ]
 
   def redact(text: str) -> str:
@@ -880,20 +988,20 @@ nouride knowledge reindex
   ```
 - **Verify:** `py_compile` exits `0` with no syntax errors. (Adjust frontmatter keys inside script if `T2.3` revealed any schema difference.)
 
-### T2.6, Run episode converter into staging directory (max 3 workers)
+### T2.6: Run episode converter into staging directory (max 3 workers)
 - **Mode:** Sequential | **Depends on:** `T2.5`
-- **Safety:** Writes strictly to `/srv/migrate/hermes-20261228/stage/p2/episodes/`; touches nothing in Nouride.
+- **Safety:** Writes strictly to `/srv/migrate/hermes-20261228/stage/p2/episodes/`; touches nothing in Nouride. Runs with DECIDED defaults: D2(b) (non-empty only, `cron` at `importance: 1`, skip `subagent`), D3(a) full scrub, D4(a) JSONL gap-fill.
 - **Command:**
   ```bash
   rm -rf /srv/migrate/hermes-20261228/stage/p2/episodes
   python3 /srv/migrate/hermes-20261228/stage/p2/hermes_to_nouride_episodes.py \
     | tee /srv/migrate/hermes-20261228/logs/t2.6-convert-report.json
   ```
-- **Verify:** Exits `0`; total written episodes matches D2/D4 expectations (~1,358 root non-empty + non-empty profile sessions + JSONL gaps).
+- **Verify:** Exits `0`; total written episodes matches D2(b)/D4(a) expectations (~1,358 root non-empty + non-empty profile sessions + JSONL gaps; zero `subagent` episodes).
 
-### T2.7, Validate staged episodes (counts, YAML integrity, D3 secret scan, spot-check 5 types)
+### T2.7: Validate staged episodes (counts, YAML integrity, mandatory D3(a) secret gate, spot-check 5 types)
 - **Mode:** Sequential | **Depends on:** `T2.6`
-- **Safety:** Read-only check before any copy into Nouride.
+- **Safety:** **Mandatory D3(a) gate before `T2.9`.** Checks all 7 credential patterns across every staged episode and exits non-zero if any YAML error or secret hit survives.
 - **Command:**
   ```bash
   python3 - <<'PY'
@@ -901,16 +1009,26 @@ nouride knowledge reindex
   base = "/srv/migrate/hermes-20261228/stage/p2/episodes"
   files = sorted(glob.glob(f"{base}/**/*.md", recursive=True))
   assert files, "No staged episode files!"
-  rx = re.compile(r"(\b\d{8,11}:[A-Za-z0-9_-]{35}\b|\bsk-[A-Za-z0-9_-]{20,}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----)")
-  bad_yaml, bad_sec = 0, 0
+  patterns = [
+      ("telegram_bot_token", re.compile(r"\b\d{8,11}:[A-Za-z0-9_-]{35}\b")),
+      ("openai_like_key",    re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b")),
+      ("github_token",       re.compile(r"\b(?:ghp|gho|ghu|ghs|github_pat)_[A-Za-z0-9_]{20,}\b")),
+      ("aws_access_key",     re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+      ("private_key_block",  re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+      ("bearer_token",       re.compile(r"Bearer\s+[A-Za-z0-9._-]{20,}")),
+      ("generic_assignment", re.compile(r"(?i)\b(api[_-]?key|secret|token|password)\s*[:=]\s*['\"]?[A-Za-z0-9._:/-]{16,}")),
+  ]
+  bad_yaml, sec_hits = 0, []
   for fp in files:
       txt = open(fp, encoding="utf-8").read()
       if not txt.startswith("---\n") or "\n---\n" not in txt[4:]:
           bad_yaml += 1
-      if rx.search(txt):
-          bad_sec += 1
-  print(f"Staged episodes: {len(files)}, bad_frontmatter: {bad_yaml}, secret_hits: {bad_sec}")
-  assert bad_yaml == 0 and bad_sec == 0
+      for pname, rx in patterns:
+          if rx.search(txt):
+              sec_hits.append(f"{pname}:{fp}")
+              break
+  print(f"Staged episodes: {len(files)}, bad_frontmatter: {bad_yaml}, secret_hits: {len(sec_hits)}")
+  assert bad_yaml == 0 and not sec_hits, f"Validation FAILED (bad_yaml={bad_yaml}, first_sec_hits={sec_hits[:10]})"
   PY
   # Spot-check 5 diverse staged episodes (DM, cron, claude_code, group, profile)
   for tag in telegram cron claude-code group orvix; do
@@ -919,9 +1037,9 @@ nouride knowledge reindex
     [ -n "$f" ] && head -n 30 "$f"
   done
   ```
-- **Verify:** `bad_frontmatter: 0`, `secret_hits: 0`, and spot-checked episodes look clean and well-formed.
+- **Verify:** `bad_frontmatter: 0`, `secret_hits: 0`, and spot-checked episodes look clean and well-formed. Do not proceed to `T2.9` if any hit remains.
 
-### T2.8, Backup Nouride memory vault before bulk import
+### T2.8: Backup Nouride memory vault before bulk import
 - **Mode:** Sequential | **Depends on:** `T2.7`
 - **Safety:** Pre-Phase-2 snapshot of `memory/` and SQLite DB.
 - **Command:**
@@ -935,16 +1053,20 @@ nouride knowledge reindex
   ```
 - **Verify:** `pre-phase2-memory.tar.gz` created (`0600`) and new DB backup listed.
 
-### T2.9, Copy staged episodes into Nouride vault and run `nouride memory reindex`
+### T2.9: Copy staged episodes into Nouride vault and run `nouride memory reindex`
 - **Mode:** Sequential | **Depends on:** `T2.4`, `T2.8`
-- **Safety:** Preserves ownership (`chown`), never overwrites existing non-Hermes episodes (`cp -n` / `rsync --ignore-existing`).
+- **Safety:** Re-verifies `transcript_days = 0` before copying, applies canonical `VAULT_OWNER` from `T0.2b`, and never overwrites existing non-Hermes episodes (`rsync --ignore-existing`).
 - **Command:**
   ```bash
-  REF_OWNER=$(stat -c '%u:%g' /srv/nouride/.nouride/memory/episodes)
+  source /srv/migrate/hermes-20261228/logs/t0.2-vault-owner.env
+  # Guard: refuse bulk copy if transcript_days is not 0
+  TD=$(nouride config get memory.transcript_days 2>/dev/null | grep -oE '\b0\b' || grep -E '^\s*transcript_days\s*=\s*0\b' /srv/nouride/.nouride/config.toml || true)
+  test -n "$TD" || { echo "ABORT: transcript_days is not 0 (run T2.4 first!)"; exit 1; }
+
   rsync -a --ignore-existing \
     /srv/migrate/hermes-20261228/stage/p2/episodes/ \
     /srv/nouride/.nouride/memory/episodes/
-  chown -R "$REF_OWNER" /srv/nouride/.nouride/memory/episodes
+  chown -R "$VAULT_OWNER" /srv/nouride/.nouride/memory/episodes
   nouride memory reindex
   # Run embed ONLY if semantic search is enabled
   if nouride memory | grep -qi 'semantic.*on\|semantic.*true'; then
@@ -953,7 +1075,7 @@ nouride knowledge reindex
   ```
 - **Verify:** `nouride memory reindex` exits `0` with no errors in `nouride logs -n 50 --level warn`.
 
-### T2.10, Verify imported episodes, profile tags, and phrase search
+### T2.10: Verify imported episodes, profile tags, and phrase search
 - **Mode:** Sequential | **Depends on:** `T2.9`
 - **Safety:** Read-only.
 - **Command:**
@@ -988,7 +1110,7 @@ nouride memory reindex
 **Phase Execution Plan (max 3 concurrent):**
 `[P3-A: T3.1, T3.2]` -> `T3.3` -> `T3.4` -> `T3.5` -> `T3.6` -> `T3.7` -> `T3.8` -> `T3.9`
 
-### T3.1, Capture Nouride built-in skill names to prevent accidental shadowing (read-only)
+### T3.1: Capture Nouride built-in skill names to prevent accidental shadowing (read-only)
 - **Mode:** Parallel Group `P3-A` (with `T3.2`; max 3 concurrent) | **Depends on:** Phase 0
 - **Safety:** Read-only. Per `manual_skills.md`, a pool skill with the same name as a built-in **silently outranks** the built-in!
 - **Command:**
@@ -998,7 +1120,7 @@ nouride memory reindex
   ```
 - **Verify:** Built-in skill list saved (expect ~21 built-ins).
 
-### T3.2, Inventory and SHA-256 deduplicate Hermes root (302) and profile (1,520) skills (read-only)
+### T3.2: Inventory and SHA-256 deduplicate Hermes root (302) and profile (1,520) skills (read-only)
 - **Mode:** Parallel Group `P3-A` (with `T3.1`; max 3 concurrent) | **Depends on:** Phase 0
 - **Safety:** Read-only. Skips `.archive`, detects duplicate names across categories and profiles, compares hashes.
 - **Command:**
@@ -1035,12 +1157,12 @@ nouride memory reindex
   ```
 - **Verify:** Inventory JSON shows exact unique skill count and lists any same-name hash conflicts for manual resolution.
 
-### T3.3, Stage-convert Hermes skills to Nouride format (omit `author:`, scrub secrets, avoid built-in collisions)
+### T3.3: Stage-convert Hermes skills to Nouride format (omit `author:`, mandatory D3(a) scrub, avoid built-in collisions)
 - **Mode:** Sequential | **Depends on:** `T3.1`, `T3.2`
 - **Safety:** Writes strictly to `/srv/migrate/hermes-20261228/stage/p3/skills/`.
   - **CRITICAL (`manual_skills.md`)**: **Omit `author:`** in frontmatter so Nouride's weekly review treats them as human-written and does not auto-tighten or archive them after 45 days unread!
   - **Collision guard**: Any Hermes skill matching a Nouride built-in name is prefixed `hermes-<name>` instead of shadowing the built-in.
-  - **D3 scrub**: Redacts any token/key patterns before writing.
+  - **Mandatory D3(a) scrub**: Redacts all 7 credential pattern types across `SKILL.md` descriptions, bodies, and companion text files before staging.
 - **Command:**
   ```bash
   python3 - <<'PY'
@@ -1059,7 +1181,10 @@ nouride memory reindex
       (re.compile(r"\b\d{8,11}:[A-Za-z0-9_-]{35}\b"), "<TELEGRAM_BOT_TOKEN>"),
       (re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b"), "<API_KEY>"),
       (re.compile(r"\b(?:ghp|gho|ghu|ghs|github_pat)_[A-Za-z0-9_]{20,}\b"), "<GITHUB_TOKEN>"),
+      (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "<AWS_ACCESS_KEY>"),
+      (re.compile(r"Bearer\s+[A-Za-z0-9._-]{20,}"), "Bearer <REDACTED>"),
       (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----"), "<PRIVATE_KEY>"),
+      (re.compile(r"(?i)\b(api[_-]?key|secret|token|password)(\s*[:=]\s*)(['\"]?)[A-Za-z0-9._:/-]{16,}\3"), r"\1\2<REDACTED>"),
   ]
   def scrub(s):
       for rx, r in SECRET_RX: s = rx.sub(r, s)
@@ -1091,7 +1216,7 @@ nouride memory reindex
 
       dest_dir = os.path.join(out_root, final_name)
       os.makedirs(dest_dir, exist_ok=True)
-      # Copy companion scripts/files in same skill folder (excluding .git/.archive)
+      # Copy companion scripts/files in same skill folder (excluding .git/.archive) and scrub text files (D3a)
       src_dir = os.path.dirname(p)
       for entry in os.listdir(src_dir):
           if entry in ("SKILL.md", ".git", ".archive"): continue
@@ -1099,6 +1224,18 @@ nouride memory reindex
           dp = os.path.join(dest_dir, entry)
           if os.path.isfile(sp): shutil.copy2(sp, dp)
           elif os.path.isdir(sp): shutil.copytree(sp, dp, dirs_exist_ok=True)
+      for root_c, _, cfiles in os.walk(dest_dir):
+          for cf in cfiles:
+              cfp = os.path.join(root_c, cf)
+              try:
+                  raw_b = open(cfp, "rb").read()
+                  if b"\x00" in raw_b: continue  # skip binary files
+                  txt_c = raw_b.decode("utf-8")
+                  cleaned_c = scrub(txt_c)
+                  if cleaned_c != txt_c:
+                      open(cfp, "w", encoding="utf-8").write(cleaned_c)
+              except (OSError, UnicodeDecodeError):
+                  pass
 
       # Intentionally omit `author:` so weekly review never auto-archives human skills
       with open(os.path.join(dest_dir, "SKILL.md"), "w", encoding="utf-8") as w:
@@ -1114,32 +1251,47 @@ nouride memory reindex
   ```
 - **Verify:** Staged skill count matches unique non-archived skills; any built-in collisions were safely renamed `hermes-*`.
 
-### T3.4, Validate staged skills (zero secrets, valid frontmatter, prompt-bloat triage list)
+### T3.4: Validate staged skills (mandatory D3(a) secret gate, valid frontmatter, prompt-bloat triage list)
 - **Mode:** Sequential | **Depends on:** `T3.3`
-- **Safety:** Read-only. Per `manual_skills.md`, **every enabled skill adds a line to every system prompt**. Generates `stage/p3/active-skills.txt` (curated core skills to leave ON) so the remaining skills can be switched OFF by default in `agents/nourider/skills.toml` (still present in the pool, toggleable anytime via `nouride skills on <skill> nourider`).
+- **Safety:** **Mandatory D3(a) gate before `T3.6`.** Checks all 7 secret patterns across every `SKILL.md` AND companion file in `stage/p3/skills/` (exits non-zero on any hit). Per `manual_skills.md`, **every enabled skill adds a line to every system prompt**. Generates `stage/p3/active-skills.txt` (curated core skills to leave ON) so the remaining skills stay OFF by default in `agents/nourider/skills.toml` (still present in the pool, toggleable anytime via `nouride skills on <skill> nourider`).
 - **Command:**
   ```bash
   python3 - <<'PY'
   import glob, os, re
   base = "/srv/migrate/hermes-20261228/stage/p3/skills"
-  rx = re.compile(r"(\b\d{8,11}:[A-Za-z0-9_-]{35}\b|\bsk-[A-Za-z0-9_-]{20,}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----)")
-  all_names = []
+  patterns = [
+      ("telegram_bot_token", re.compile(r"\b\d{8,11}:[A-Za-z0-9_-]{35}\b")),
+      ("openai_like_key",    re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b")),
+      ("github_token",       re.compile(r"\b(?:ghp|gho|ghu|ghs|github_pat)_[A-Za-z0-9_]{20,}\b")),
+      ("aws_access_key",     re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+      ("private_key_block",  re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+      ("bearer_token",       re.compile(r"Bearer\s+[A-Za-z0-9._-]{20,}")),
+      ("generic_assignment", re.compile(r"(?i)\b(api[_-]?key|secret|token|password)\s*[:=]\s*['\"]?[A-Za-z0-9._:/-]{16,}")),
+  ]
+  all_names, hits = [], []
   for fp in sorted(glob.glob(f"{base}/*/SKILL.md")):
       txt = open(fp, encoding="utf-8").read()
       assert txt.startswith("---\nname: "), f"Bad frontmatter: {fp}"
       assert "\nauthor:" not in txt.split("---", 2)[1], f"Unexpected author: in {fp}"
-      assert not rx.search(txt), f"Secret hit in {fp}"
       all_names.append(os.path.basename(os.path.dirname(fp)))
+  for fp in sorted(glob.glob(f"{base}/**/*", recursive=True)):
+      if not os.path.isfile(fp): continue
+      txt = open(fp, encoding="utf-8", errors="ignore").read()
+      for pname, rx in patterns:
+          if rx.search(txt):
+              hits.append(f"{pname}:{fp}")
+              break
+  assert not hits, "D3(a) skill secret check FAILED: " + ", ".join(hits[:10])
   with open("/srv/migrate/hermes-20261228/stage/p3/all-staged-skills.txt", "w") as f:
       f.write("\n".join(all_names) + "\n")
-  print(f"Validated {len(all_names)} staged skills; zero secret hits, zero author: lines.")
+  print(f"Validated {len(all_names)} staged skills; mandatory D3(a) zero secret hits, zero author: lines.")
   PY
   # Operator creates /srv/migrate/hermes-20261228/stage/p3/active-skills.txt (recommended <= 30 core skills)
   touch /srv/migrate/hermes-20261228/stage/p3/active-skills.txt
   ```
-- **Verify:** Validation passes with zero secret hits and zero `author:` lines; operator populates `stage/p3/active-skills.txt` with core always-on skills.
+- **Verify:** Validation passes with zero secret hits and zero `author:` lines; operator populates `stage/p3/active-skills.txt` with core always-on skills. Do not proceed to `T3.6` if any secret hit remains.
 
-### T3.5, Backup Nouride skill pool and `nourider/skills.toml`
+### T3.5: Backup Nouride skill pool and `nourider/skills.toml`
 - **Mode:** Sequential | **Depends on:** `T3.4`
 - **Safety:** Pre-Phase-3 backup.
 - **Command:**
@@ -1154,25 +1306,26 @@ nouride memory reindex
   ```
 - **Verify:** `pre-phase3-skills.tar.gz` exists (`0600`).
 
-### T3.6, Copy staged skills into Nouride skill pool
+### T3.6: Copy staged skills into Nouride skill pool
 - **Mode:** Sequential | **Depends on:** `T3.5`
-- **Safety:** Preserves ownership; never overwrites pre-existing pool skills (`--ignore-existing`).
+- **Safety:** Applies canonical `VAULT_OWNER` from `T0.2b`; never overwrites pre-existing pool skills (`--ignore-existing`).
 - **Command:**
   ```bash
-  REF_OWNER=$(stat -c '%u:%g' /srv/nouride/.nouride/agents/skills)
+  source /srv/migrate/hermes-20261228/logs/t0.2-vault-owner.env
   rsync -a --ignore-existing \
     /srv/migrate/hermes-20261228/stage/p3/skills/ \
     /srv/nouride/.nouride/agents/skills/
-  chown -R "$REF_OWNER" /srv/nouride/.nouride/agents/skills
+  chown -R "$VAULT_OWNER" /srv/nouride/.nouride/agents/skills
   ls /srv/nouride/.nouride/agents/skills | wc -l
   ```
 - **Verify:** Directory count matches staged skill count (+ any pre-existing pool skills).
 
-### T3.7, Generate `agents/nourider/skills.toml` to disable non-core migrated skills by default
+### T3.7: Generate `agents/nourider/skills.toml` to disable non-core migrated skills by default
 - **Mode:** Sequential | **Depends on:** `T3.6`
-- **Safety:** Prevents 300+ migrated skills from bloating every LLM prompt (`manual_skills.md`). Preserves any existing `skills.toml` entries.
+- **Safety:** Prevents 300+ migrated skills from bloating every LLM prompt (`manual_skills.md`). Uses canonical `VAULT_OWNER`.
 - **Command:**
   ```bash
+  source /srv/migrate/hermes-20261228/logs/t0.2-vault-owner.env
   python3 - <<'PY'
   import os
   all_s = [l.strip() for l in open("/srv/migrate/hermes-20261228/stage/p3/all-staged-skills.txt") if l.strip()]
@@ -1185,15 +1338,14 @@ nouride memory reindex
           w.write(f'"{s}" = false\n')
   print(f"Prepared skills.toml: {len(active)} active, {len(off_list)} disabled by default")
   PY
-  REF_OWNER=$(stat -c '%u:%g' /srv/nouride/.nouride/agents/nourider)
-  install -m 0644 -o "${REF_OWNER%:*}" -g "${REF_OWNER#*:}" \
+  install -m 0644 -o "${VAULT_OWNER%:*}" -g "${VAULT_OWNER#*:}" \
     /srv/migrate/hermes-20261228/stage/p3/skills.toml \
     /srv/nouride/.nouride/agents/nourider/skills.toml
   nouride agent reload nourider
   ```
 - **Verify:** `nouride agent reload nourider` exits `0`.
 
-### T3.8, Audit loaded skills, missing software (`needs_tools`/`requires`), and `nouride doctor`
+### T3.8: Audit loaded skills, missing software (`needs_tools`/`requires`), and `nouride doctor`
 - **Mode:** Sequential | **Depends on:** `T3.7`
 - **Safety:** Read-only.
 - **Command:**
@@ -1204,7 +1356,7 @@ nouride memory reindex
   ```
 - **Verify:** Active skills appear under `nouride skills nourider -v`; built-ins are intact (not shadowed); any missing host binaries reported by `doctor` are noted.
 
-### T3.9, Spot-check 5 active skills load cleanly
+### T3.9: Spot-check 5 active skills load cleanly
 - **Mode:** Sequential | **Depends on:** `T3.8`
 - **Safety:** Read-only.
 - **Command:**
@@ -1247,12 +1399,12 @@ nouride agent reload nourider
 5. **Group Privacy (`gateways_telegram.md`):** By default Telegram delivers only commands and replies (not `@username` mentions) in groups. Fix via `@BotFather` → `/setprivacy` → **Disable** (then remove & re-add bot in each group), OR make the bot a group admin.
 6. **Alerts (`gateways_overview.md`, `manual_maintenance.md`):** Configure `[alerts] gateway = "telegram:nourider"` and `chat_id = "<moo's DM id>"` so dead gateways/disk alerts reach Telegram.
 
-**Phase Execution Plan (max 3 concurrent):**
-`[P4-A: T4.1, T4.2]` -> `T4.3` -> `T4.4` -> `T4.5` -> `[P4-B: T4.6, T4.7, T4.8]` -> `T4.9` -> `T4.10` -> `T4.11` -> `T4.12` -> `T4.13`
+**Phase Execution Plan (max 3 concurrent, DECIDED D4b Path B):**
+`[P4-A: T4.1, T4.2]` -> `T4.3` -> `T4.4` -> `T4.5` -> `[P4-B: T4.6, T4.7, T4.8]` -> `T4.13` -> `T4.9` *(staged disabled check; live connect and `T4.10`–`T4.12` execute in Phase 7 right after `T7.2` stops `hermes-gateway` and `T7.3` enables `telegram:nourider`)*
 
-### T4.1, Audit Hermes Telegram config and `gateway_routing` for real human IDs and group IDs (read-only)
+### T4.1: Audit Hermes Telegram config and `gateway_routing` for real human IDs and group IDs (read-only)
 - **Mode:** Parallel Group `P4-A` (with `T4.2`; max 3 concurrent) | **Depends on:** Phase 0
-- **Safety:** Read-only. Specifically audits `599604156`, `5030760003`, and **`8291635011`** (draft called it "primary bot undeliverable", **never** add a bot ID to human `people/admin.toml` or `access allow`!).
+- **Safety:** Read-only. Specifically audits `599604156`, `5030760003`, and **`8291635011`** (draft called it "primary bot undeliverable", so **never** add a bot ID to human `people/admin.toml` or `access allow`!).
 - **Command:**
   ```bash
   python3 - <<'PY' > /srv/migrate/hermes-20261228/logs/t4.1-telegram-audit.txt
@@ -1277,9 +1429,9 @@ nouride agent reload nourider
   ```
 - **Verify:** Confirms exact verified human Telegram user IDs (e.g., `599604156`, `5030760003`), confirms `8291635011` is excluded if it is a bot ID, and lists any Telegram group chat IDs (`-100...`) that need bindings or privacy adjustments.
 
-### T4.2, Confirm single-poller cutover path (Path A staging bot vs Path B direct) and backup config/people
+### T4.2: Verify `hermes-gateway` state and backup Nouride config/people (DECIDED D4b Path B)
 - **Mode:** Parallel Group `P4-A` (with `T4.1`; max 3 concurrent) | **Depends on:** Phase 0
-- **Safety:** Backups `config.toml` and `people/` before any Phase 4 change; checks `hermes-gateway` active state.
+- **Safety:** Backs up `config.toml` and `people/` before any Phase 4 change. Under DECIDED **D4b (Path B)**, `hermes-gateway` stays active throughout Phases 4–6 while `telegram:nourider` is staged with `enabled = false`, avoiding any external BotFather staging bot and eliminating dual-poller conflict.
 - **Command:**
   ```bash
   umask 077
@@ -1289,61 +1441,98 @@ nouride agent reload nourider
   chmod 0600 /srv/migrate/hermes-20261228/nouride-backup/pre-phase4-gateway.tar.gz
   ls -lh /srv/migrate/hermes-20261228/nouride-backup/pre-phase4-gateway.tar.gz
   ```
-- **Verify:** Backup created (`0600`). Operator confirms **Path A** (staging BotFather token while `hermes-gateway` remains up) OR **Path B** (`[CONFIRM REQUIRED]` stop `hermes-gateway` before `T4.9` restart).
+- **Verify:** Backup created (`0600`); `hermes-gateway` state recorded (remains running until `T7.2`).
 
-### T4.3, Store Telegram bot token in Nouride secret store via `--stdin`
+### T4.3: Store production Hermes Telegram bot token in Nouride secret store via `--stdin` (Path B)
 - **Mode:** Sequential | **Depends on:** `T4.2`
-- **Safety:** Token never enters shell history, command arguments, audit logs, or git (`architecture_storage.md`). Uses `--field` metadata (`0.8.19`) with non-secret labels only.
+- **Safety:** Reads the production Telegram bot token directly from `/root/.hermes/.env` into Python memory and pipes it to `nouride secret set telegram-nourider --stdin` (falling back to silent `read -rs` only if not found in `.env`). Token never enters shell history, command arguments, audit logs, or git (`architecture_storage.md`). Uses `--field` metadata (`0.8.19`) with non-secret labels only.
 - **Command:**
   ```bash
-  # Interactive secure read (no echo, cleared immediately after pipe)
-  # Path A: paste STAGING BotFather token now (swap to Hermes prod token in Phase 7)
-  # Path B: paste Hermes prod bot token now (ONLY enable gateway after stopping hermes-gateway!)
-  read -rs -p "Paste Telegram bot token: " TG_TOKEN; echo
-  printf '%s' "$TG_TOKEN" | nouride secret set telegram-nourider --stdin \
-    --field site=telegram.org \
-    --field used_by=telegram:nourider
-  unset TG_TOKEN
+  python3 - <<'PY'
+  import re, subprocess, sys
+  token = ""
+  with open("/root/.hermes/.env", encoding="utf-8") as f:
+      for line in f:
+          line = line.strip()
+          if not line or line.startswith("#") or "=" not in line:
+              continue
+          k, v = line.split("=", 1)
+          if k.strip() in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_TOKEN", "HERMES_TELEGRAM_TOKEN"):
+              val = v.strip().strip("'\"")
+              if re.match(r"^\d{8,11}:[A-Za-z0-9_-]{35}$", val):
+                  token = val
+                  break
+  if not token:
+      print("NO_TOKEN_IN_ENV", file=sys.stderr)
+      sys.exit(2)
+  subprocess.run(
+      ["nouride", "secret", "set", "telegram-nourider", "--stdin",
+       "--field", "site=telegram.org", "--field", "used_by=telegram:nourider"],
+      input=token, text=True, capture_output=True, check=True
+  )
+  print("Stored telegram-nourider from /root/.hermes/.env via --stdin")
+  PY
+  # Fallback ONLY if exit 2 above (token not in .env under standard key name):
+  # read -rs -p "Paste production Hermes Telegram bot token: " TG_TOKEN; echo
+  # printf '%s' "$TG_TOKEN" | nouride secret set telegram-nourider --stdin --field site=telegram.org --field used_by=telegram:nourider
+  # unset TG_TOKEN
   nouride secret | grep -F "telegram-nourider"
   ```
 - **Verify:** `nouride secret` lists `telegram-nourider` with its `site`/`used_by` fields (no value printed).
 
-### T4.4, Register native Telegram gateway `telegram:nourider` bound to agent `nourider`
+### T4.4: Register native Telegram gateway `telegram:nourider` as `--disabled` (Path B)
 - **Mode:** Sequential | **Depends on:** `T4.3`
-- **Safety:** **`confirm on this install first`** whether `nouride gateway add` accepts `--token-secret telegram-nourider` without `--stdin` (check `logs/t0.3-cli-help.txt`). If Path B and `hermes-gateway` is still running, pass `--disabled` until ready to stop Hermes!
+- **Safety:** Uses documented `gateway add --token-secret` and `--disabled` (`cli_reference.md`) so `telegram:nourider` is staged in `config.toml` with `enabled = false` and **cannot** poll Telegram while `hermes-gateway` is still running. Includes automatic `config.toml` fallback if the CLI rejects the flag combination.
 - **Command:**
   ```bash
-  # Check exact flags from T0.3 first:
-  # Option 1 (CLI with existing secret, confirm on this install first):
-  nouride gateway add --platform telegram --name nourider --agent nourider \
-    --token-secret telegram-nourider
-  # (If Path B while hermes-gateway is still running, append: --disabled)
-
-  # Option 2 (if --token-secret is unavailable, add to /srv/nouride/.nouride/config.toml directly):
-  # [gateways.telegram.nourider]
-  # enabled = true            # set false under Path B until hermes-gateway stops
-  # token = "telegram-nourider"
-  # agent = "nourider"
-  # mode = "polling"
-
+  if ! nouride gateway add --platform telegram --name nourider --agent nourider \
+    --token-secret telegram-nourider --disabled; then
+    echo "Fallback: writing disabled [gateways.telegram.nourider] directly to config.toml"
+    python3 - <<'PY'
+  import pathlib, re
+  p = pathlib.Path("/srv/nouride/.nouride/config.toml")
+  txt = p.read_text(encoding="utf-8")
+  if not re.search(r"^\[gateways\.telegram\.nourider\]", txt, re.M):
+      block = (
+          "\n[gateways.telegram.nourider]\n"
+          "enabled = false\n"
+          'token = "telegram-nourider"\n'
+          'agent = "nourider"\n'
+          'mode = "polling"\n'
+      )
+      p.write_text(txt.rstrip() + "\n" + block, encoding="utf-8")
+  PY
+  fi
+  grep -A 5 '\[gateways\.telegram\.nourider\]' /srv/nouride/.nouride/config.toml
   nouride config check
   ```
-- **Verify:** `nouride config check` exits `0`; `[gateways.telegram.nourider]` exists in `config.toml` with `token = "telegram-nourider"` (secret name, never raw token!) and `agent = "nourider"`.
+- **Verify:** `nouride config check` exits `0`; `[gateways.telegram.nourider]` exists in `config.toml` with `enabled = false`, `token = "telegram-nourider"` (secret name, never raw token!), and `agent = "nourider"`.
 
-### T4.5, Configure daemon `[alerts]` to report gateway/health issues to moo's Telegram DM
+### T4.5: Configure daemon `[alerts]` to report gateway/health issues to moo's Telegram DM
 - **Mode:** Sequential | **Depends on:** `T4.4`
-- **Safety:** Prevents silent dead-gateway failures and clears `nouride doctor` empty-alerts warning (`manual_maintenance.md`). **`confirm on this install first`** (`nouride config set` added in `0.8.73`).
+- **Safety:** Prevents silent dead-gateway failures and clears `nouride doctor` empty-alerts warning (`manual_maintenance.md`). Includes direct `config.toml` fallback if `nouride config set` fails.
 - **Command:**
   ```bash
   # Replace 599604156 if T4.1 identified a different primary DM chat ID for moo
-  nouride config set alerts.gateway "telegram:nourider"
-  nouride config set alerts.chat_id "599604156"
-  nouride config get alerts
+  if ! (nouride config set alerts.gateway "telegram:nourider" && nouride config set alerts.chat_id "599604156"); then
+    echo "Fallback: writing [alerts] directly to config.toml"
+    python3 - <<'PY'
+  import pathlib, re
+  p = pathlib.Path("/srv/nouride/.nouride/config.toml")
+  txt = p.read_text(encoding="utf-8")
+  if re.search(r"^\[alerts\]", txt, re.M):
+      txt = re.sub(r"^\[alerts\][\s\S]*?(?=\n\[|\Z)", '[alerts]\ngateway = "telegram:nourider"\nchat_id = "599604156"\n', txt, count=1, flags=re.M)
+  else:
+      txt = txt.rstrip() + '\n\n[alerts]\ngateway = "telegram:nourider"\nchat_id = "599604156"\n'
+  p.write_text(txt, encoding="utf-8")
+  PY
+  fi
+  nouride config get alerts || grep -A 3 '^\[alerts\]' /srv/nouride/.nouride/config.toml
   nouride config check
   ```
-- **Verify:** `nouride config get alerts` shows `gateway = "telegram:nourider"` and `chat_id = "599604156"`; `nouride config check` exits `0`.
+- **Verify:** `[alerts]` shows `gateway = "telegram:nourider"` and `chat_id = "599604156"`; `nouride config check` exits `0`.
 
-### T4.6, Bind moo's verified human Telegram IDs in `people/admin.toml` (`platform:account` format)
+### T4.6: Bind moo's verified human Telegram IDs in `people/admin.toml` (`platform:account` format)
 - **Mode:** Parallel Group `P4-B` (with `T4.7`, `T4.8`; max 3 concurrent) | **Depends on:** `T4.1`, `T4.4`
 - **Safety:** Per `manual_access.md` & `reference_config.md`, `people/admin.toml` `ids` MUST be `telegram:<uid>` (never bare numbers, never `telegram:nourider:<uid>`, and **never** bot ID `8291635011`). Edit preserves existing `web:` ID and `notes`; read at next restart.
 - **Command:**
@@ -1370,7 +1559,7 @@ nouride agent reload nourider
   ```
 - **Verify:** `people/admin.toml` shows `ids` containing existing web ID plus `"telegram:599604156"` and `"telegram:5030760003"` (all `platform:account` format), and `nouride config check` exits `0`.
 
-### T4.7, Pre-approve moo's Telegram IDs on `telegram:nourider` via dry-run list + allow
+### T4.7: Pre-approve moo's Telegram IDs on `telegram:nourider` via dry-run list + allow
 - **Mode:** Parallel Group `P4-B` (with `T4.6`, `T4.8`; max 3 concurrent) | **Depends on:** `T4.1`, `T4.4`
 - **Safety:** Staging allowlist file -> `--dry-run` first -> apply via stdin (`--from -`) so it works regardless of service user permissions (`manual_access.md`). Keeps `[security.access] mode = "pair"` during initial test, then hardens to `allowlist` in `T4.13`.
 - **Command:**
@@ -1388,7 +1577,7 @@ nouride agent reload nourider
   ```
 - **Verify:** Dry-run reports 0 unreadable lines; `nouride access approved` lists `telegram:nourider:599604156` and `telegram:nourider:5030760003`.
 
-### T4.8, Configure optional Telegram group bindings & mention rules (if groups exist in `T4.1`)
+### T4.8: Configure optional Telegram group bindings and mention rules (if groups exist in `T4.1`)
 - **Mode:** Parallel Group `P4-B` (with `T4.6`, `T4.7`; max 3 concurrent) | **Depends on:** `T4.1`, `T4.4`
 - **Safety:** Read-only check first; only adds `[channels]` or `groups_require_mention` if `T4.1` found active Telegram groups.
 - **Command:**
@@ -1404,39 +1593,34 @@ nouride agent reload nourider
   ```
 - **Verify:** Group policy matches intent and `nouride config check` exits `0`.
 
-### T4.9, Enforce Single-Poller Gate & restart Nouride daemon cleanly
-- **Mode:** Sequential | **Depends on:** `T4.5`, `T4.6`, `T4.7`, `T4.8`
-- **Safety:**
-  - Under **Path A** (staging token): `hermes-gateway` uses a DIFFERENT token -> safe to restart Nouride immediately.
-  - Under **Path B** (production Hermes token): **`[CONFIRM REQUIRED]`** stop `hermes-gateway` FIRST (`systemctl stop hermes-gateway`), then set `[gateways.telegram.nourider] enabled = true`, then restart Nouride!
+### T4.9: Verify staged disabled gateway config (Single-Poller Gate, Path B)
+- **Mode:** Sequential | **Depends on:** `T4.5`, `T4.6`, `T4.7`, `T4.8`, `T4.13`
+- **Safety:** Under DECIDED **D4b (Path B)**, `telegram:nourider` stays `enabled = false` here so `hermes-gateway` remains the sole Telegram poller through Phases 5–6. Enabling `telegram:nourider` and restarting Nouride runs in **`T7.3`** immediately after `T7.2` stops `hermes-gateway`.
 - **Command:**
   ```bash
-  # Path B ONLY [CONFIRM REQUIRED]:
-  # systemctl stop hermes-gateway && systemctl is-active hermes-gateway || true
-  # (enable [gateways.telegram.nourider] enabled = true in config.toml if --disabled was used)
-
+  grep -A 5 '\[gateways\.telegram\.nourider\]' /srv/nouride/.nouride/config.toml | grep -q 'enabled = false' \
+    || { echo "ABORT: telegram:nourider must remain enabled = false until T7.2 stops hermes-gateway!"; exit 1; }
   nouride config check
-  nouride restart --wait
   curl -fsS http://127.0.0.1:18254/health; echo
   nouride gateway
   ```
-- **Verify:** `nouride restart --wait` exits `0`, `/health` returns `"status":"ok"` with `"telegram:nourider":"connected"`, and `nouride gateway` shows `telegram:nourider` connected.
+- **Verify:** `enabled = false` confirmed, `nouride config check` exits `0`, `/health` returns `"status":"ok"`, and `hermes-gateway` continues serving Telegram uninterrupted.
 
-### T4.10, Check Telegram group privacy mode warning in daemon logs & apply BotFather setting
-- **Mode:** Sequential | **Depends on:** `T4.9`
+### T4.10: Check Telegram group privacy mode warning in daemon logs (executes during Phase 7 `T7.3` cutover)
+- **Mode:** Deferred to Phase 7 (runs immediately after `T7.3` brings `telegram:nourider` online) | **Depends on:** `T7.3`
 - **Safety:** Read-only log inspection (`gateways_telegram.md`: *"The daemon logs a warning at connect when privacy mode is on"*).
 - **Command:**
   ```bash
   nouride logs -n 100 --level warn | grep -iE 'telegram|privacy|gateway' || echo "No telegram/privacy warnings in last 100 warns"
   ```
-- **Manual step (if groups are used and privacy warning appeared):**
-  1. In Telegram, message `@BotFather` → `/setprivacy` → pick bot → **Disable**.
+- **Manual step (only if groups are used and privacy warning appeared):**
+  1. In Telegram, message `@BotFather` -> `/setprivacy` -> pick bot -> **Disable**.
   2. Remove the bot from each existing group and add it back (Telegram caches privacy mode per group membership), **OR** promote the bot to group admin.
-  3. Optionally sync bot name/bio/picture in Dashboard → **Agents → nourider → Connections → Profile** (`0.8.73`, **`confirm on this install first`**).
+  3. Optionally sync bot name/bio/picture in Dashboard -> **Agents -> nourider -> Connections -> Profile** (`gateways_telegram.md`, `0.8.73`).
 - **Verify:** Either no groups are used, or privacy mode is disabled/admin-granted and re-tested.
 
-### T4.11, Live DM verification: identity recognition, memory recall, slash menu & approval keyboard
-- **Mode:** Sequential | **Depends on:** `T4.9`
+### T4.11: Live DM verification: identity recognition, memory recall, slash menu and approval keyboard (executes during Phase 7 `T7.3` cutover)
+- **Mode:** Deferred to Phase 7 (runs immediately after `T7.3` brings `telegram:nourider` online) | **Depends on:** `T7.3`
 - **Safety:** Interactive live test from moo's pre-approved Telegram account (`599604156`).
 - **Steps & Command:**
   1. From Telegram account `599604156`, DM the bot: `"Who am I, what is my preferred timezone, and recall a fact from my Hermes history about TrueNAS?"`
@@ -1449,43 +1633,40 @@ nouride agent reload nourider
      ```
 - **Verify:** Bot answers as `nourider`, addresses `moo` by name (confirming `people/admin.toml` match), recalls `USER.md`/knowledge/episode data, slash command menu is populated, and `nouride access pending` is empty.
 
-### T4.12, Live Group verification (skip if bot is DM-only)
-- **Mode:** Sequential | **Depends on:** `T4.10`, `T4.11`
+### T4.12: Live Group verification (skip if bot is DM-only; executes during Phase 7 `T7.3` cutover)
+- **Mode:** Deferred to Phase 7 | **Depends on:** `T4.10`, `T4.11`
 - **Safety:** Test in a private test group containing moo + bot.
 - **Steps:**
   1. Tag `@<bot_username> ping` in the test group -> bot replies (confirms group privacy disabled or admin).
   2. Confirm per `architecture_memory.md` (`private_in_groups`): check `[memory] private_in_groups` setting (`nouride config get memory.private_in_groups`) and disable (`nouride config set memory.private_in_groups false`) if you do not want private DM facts surfaced on moo's messages in shared groups.
 - **Verify:** Group mention works; `private_in_groups` matches your privacy preference.
 
-### T4.13, Lock down access posture to `allowlist` mode
-- **Mode:** Sequential | **Depends on:** `T4.11`
-- **Safety:** Live switch, no restart needed (`manual_access.md`). Already-approved IDs keep talking; unknown senders are silently dropped instead of receiving pairing codes.
+### T4.13: Lock down access posture to `allowlist` mode (executes in Phase 4 before cutover)
+- **Mode:** Sequential (runs in Phase 4 right after `T4.7`) | **Depends on:** `T4.7`
+- **Safety:** Live switch, no restart needed and no active Telegram gateway required (`manual_access.md`). Hardening to `allowlist` before Phase 7 ensures `telegram:nourider` rejects unknown senders silently from the first second it connects in `T7.3`, while moo's pre-approved IDs (`T4.7`) pass immediately.
 - **Command:**
   ```bash
   nouride access mode allowlist
   nouride access
   nouride doctor
   ```
-- **Verify:** `nouride access` reports mode `allowlist` with moo's approved Telegram ID(s), and `nouride doctor` exits `0` (no missing `[alerts]` or gateway warnings).
+- **Verify:** `nouride access` reports mode `allowlist` with moo's approved Telegram ID(s), and `nouride doctor` reports no unexpected errors.
 
 ### Phase 4 Rollback
 ```bash
-# [CONFIRM REQUIRED] Remove Telegram gateway & restore pre-Phase-4 config/people
+# [CONFIRM REQUIRED] Remove staged Telegram gateway & restore pre-Phase-4 config/people
 nouride gateway rm telegram:nourider || true
 tar -xzf /srv/migrate/hermes-20261228/nouride-backup/pre-phase4-gateway.tar.gz -C /srv/nouride/.nouride
 nouride config check
 nouride restart --wait
-# If Path B stopped hermes-gateway, restart it:
-# systemctl start hermes-gateway
 ```
 
 ### Phase 4 Verification Checklist
 - [ ] `T4.1`: Human Telegram IDs verified; bot ID (`8291635011`) excluded from People and Access.
-- [ ] `T4.3`: Bot token stored via `nouride secret set telegram-nourider --stdin` (zero secrets in `config.toml` or shell history).
-- [ ] `T4.4`–`T4.5`: `telegram:nourider` bound to `nourider`; `[alerts]` points to `telegram:nourider` + moo's chat ID.
-- [ ] `T4.6`–`T4.7`: `people/admin.toml` uses `telegram:<uid>`; `nouride access approved` lists `telegram:nourider:<uid>`.
-- [ ] `T4.9`: Single-Poller Rule respected; `/health` shows `"telegram:nourider":"connected"`.
-- [ ] `T4.10`–`T4.13`: Group privacy checked, DM + recall + `/commands` verified, access mode hardened to `allowlist`.
+- [ ] `T4.3`: Production Hermes bot token stored via `nouride secret set telegram-nourider --stdin` (zero secrets in `config.toml` or shell history).
+- [ ] `T4.4`–`T4.5`: `telegram:nourider` staged with `enabled = false` bound to `nourider`; `[alerts]` points to `telegram:nourider` + moo's chat ID.
+- [ ] `T4.6`–`T4.7`, `T4.13`: `people/admin.toml` uses `telegram:<uid>`; `nouride access approved` lists `telegram:nourider:<uid>`; access mode already hardened to `allowlist`.
+- [ ] `T4.9`: Single-Poller Rule preserved (`enabled = false` confirmed while `hermes-gateway` runs); `T4.10`–`T4.12` queued for Phase 7 `T7.3` live cutover.
 
 ---
 
@@ -1496,7 +1677,7 @@ nouride restart --wait
 **Phase Execution Plan (max 3 concurrent):**
 `[P5-A: T5.1, T5.2]` -> `T5.3` -> `T5.4` -> `T5.5` -> `T5.6` -> `T5.7` -> `T5.8` -> `T5.9`
 
-### T5.1, Read-only audit of Hermes `cron/jobs.json` (resolve 8+4 vs 9+3 count discrepancy)
+### T5.1: Read-only audit of Hermes `cron/jobs.json` (resolve 8+4 vs 9+3 count discrepancy)
 - **Mode:** Parallel Group `P5-A` (with `T5.2`; max 3 concurrent) | **Depends on:** Phase 0
 - **Safety:** Read-only.
 - **Command:**
@@ -1522,7 +1703,7 @@ nouride restart --wait
   ```
 - **Verify:** Exact total (12), exact `no_agent` vs `agent` split, schedules, and referenced script paths documented.
 
-### T5.2, Audit `/root/.hermes/scripts/` for hardcoded `/root/.hermes` paths, binaries, and secrets (read-only)
+### T5.2: Audit `/root/.hermes/scripts/` for hardcoded `/root/.hermes` paths, binaries, and secrets (read-only)
 - **Mode:** Parallel Group `P5-A` (with `T5.1`; max 3 concurrent) | **Depends on:** Phase 0
 - **Safety:** Read-only. Ensures migrated scripts do not break when run in Nouride's workspace or under Nouride's service user.
 - **Command:**
@@ -1537,22 +1718,33 @@ nouride restart --wait
   ```
 - **Verify:** All script dependencies, paths, and any env/secret requirements are listed.
 
-### T5.3, Verify Nouride `[daemon] timezone` and `[cron]` guardrails
+### T5.3: Verify Nouride `[daemon] timezone` and `[cron]` guardrails
 - **Mode:** Sequential | **Depends on:** `T5.1`
-- **Safety:** Read-only check, then sets `[daemon] timezone = "Asia/Jakarta"` if not already set (**`confirm on this install first`**).
+- **Safety:** Read-only check, then sets `[daemon] timezone = "Asia/Jakarta"` if not already set (with automatic `config.toml` fallback if `nouride config set` fails).
 - **Command:**
   ```bash
-  nouride config get daemon.timezone
-  nouride config get cron
-  # If timezone is UTC and you want WIB default:
-  nouride config set daemon.timezone "Asia/Jakarta"
+  nouride config get daemon.timezone || true
+  nouride config get cron || true
+  if ! nouride config set daemon.timezone "Asia/Jakarta"; then
+    echo "Fallback: setting [daemon] timezone = Asia/Jakarta in config.toml"
+    python3 - <<'PY'
+  import pathlib, re
+  p = pathlib.Path("/srv/nouride/.nouride/config.toml")
+  txt = p.read_text(encoding="utf-8")
+  if re.search(r"^\s*timezone\s*=", txt, re.M):
+      txt = re.sub(r"^\s*timezone\s*=.*$", 'timezone = "Asia/Jakarta"', txt, count=1, flags=re.M)
+  else:
+      txt = re.sub(r"^(\[daemon\]\s*\n)", r'\1timezone = "Asia/Jakarta"\n', txt, count=1, flags=re.M)
+  p.write_text(txt, encoding="utf-8")
+  PY
+  fi
   nouride config check
   ```
 - **Verify:** `daemon.timezone` is `Asia/Jakarta`; `cron.enabled` is `true`; `cron.command_timeout_ms` (`600000` = 10 min) is sufficient for all script jobs.
 
-### T5.4, Stage scripts into `/srv/migrate/hermes-20261228/stage/p5/scripts/` and update internal paths
+### T5.4: Stage scripts into `/srv/migrate/hermes-20261228/stage/p5/scripts/`, update paths, and enforce mandatory D3(a) secret gate
 - **Mode:** Sequential | **Depends on:** `T5.2`
-- **Safety:** Staging only; rewrites `/root/.hermes/scripts` references to `/srv/nouride/.nouride/workspace/shared/scripts` and confirms zero embedded secrets (D3).
+- **Safety:** Staging only; rewrites `/root/.hermes/scripts` references to `/srv/nouride/.nouride/workspace/shared/scripts`. **Mandatory D3(a) gate before `T5.5`**: scans every staged script against all 7 secret patterns and exits non-zero if any embedded credential remains (move any real credential to `nouride secret set --stdin` in `T6.5` and reference via env).
 - **Command:**
   ```bash
   mkdir -p /srv/migrate/hermes-20261228/stage/p5/scripts
@@ -1561,29 +1753,55 @@ nouride restart --wait
   sed -i 's|/root/\.hermes/scripts|/srv/nouride/.nouride/workspace/shared/scripts|g' \
     /srv/migrate/hermes-20261228/stage/p5/scripts/* 2>/dev/null || true
   grep -rn '/root/\.hermes' /srv/migrate/hermes-20261228/stage/p5/scripts/ || echo "OK: no remaining /root/.hermes paths"
-  ```
-- **Verify:** Staged scripts contain zero broken `/root/.hermes` paths and zero hardcoded secrets.
 
-### T5.5, Backup Nouride DB and copy staged scripts into Nouride shared workspace
+  # Mandatory D3(a) secret scan gate before T5.5
+  python3 - <<'PY'
+  import glob, os, re
+  patterns = [
+      ("telegram_bot_token", re.compile(r"\b\d{8,11}:[A-Za-z0-9_-]{35}\b")),
+      ("openai_like_key",    re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b")),
+      ("github_token",       re.compile(r"\b(?:ghp|gho|ghu|ghs|github_pat)_[A-Za-z0-9_]{20,}\b")),
+      ("aws_access_key",     re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+      ("private_key_block",  re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+      ("bearer_token",       re.compile(r"Bearer\s+[A-Za-z0-9._-]{20,}")),
+      ("generic_assignment", re.compile(r"(?i)\b(api[_-]?key|secret|token|password)\s*[:=]\s*['\"]?[A-Za-z0-9._:/-]{16,}")),
+  ]
+  hits = []
+  for fp in sorted(glob.glob("/srv/migrate/hermes-20261228/stage/p5/scripts/**/*", recursive=True)):
+      if not os.path.isfile(fp): continue
+      with open(fp, encoding="utf-8", errors="ignore") as f:
+          for lineno, line in enumerate(f, 1):
+              for pname, rx in patterns:
+                  if rx.search(line):
+                      hits.append(f"{pname} at {fp}:{lineno}")
+                      break
+  assert not hits, "D3(a) script secret check FAILED:\n  " + "\n  ".join(hits)
+  print("Mandatory D3(a) script secret check: PASS")
+  PY
+  ```
+- **Verify:** Staged scripts contain zero broken `/root/.hermes` paths and print `Mandatory D3(a) script secret check: PASS`. Do not proceed to `T5.5` if any secret hit remains.
+
+### T5.5: Backup Nouride DB and copy staged scripts into Nouride shared workspace
 - **Mode:** Sequential | **Depends on:** `T5.4`
-- **Safety:** DB backup before creating cron rows; places scripts in `workspace/shared/scripts/` so `nourider` (even as its own Linux user `nr-nourider`) can execute them without needing `folder add`.
+- **Safety:** DB backup before creating cron rows; places scripts in `workspace/shared/scripts/` with canonical `VAULT_OWNER` from `T0.2b` so `nourider` (even as its own Linux user `nr-nourider`) can execute them without needing `folder add`.
 - **Command:**
   ```bash
+  source /srv/migrate/hermes-20261228/logs/t0.2-vault-owner.env
   nouride db backup
   DEST="/srv/nouride/.nouride/workspace/shared/scripts"
-  REF_OWNER=$(stat -c '%u:%g' /srv/nouride/.nouride/workspace/shared)
   mkdir -p "$DEST"
   cp -a /srv/migrate/hermes-20261228/stage/p5/scripts/. "$DEST/"
-  chown -R "$REF_OWNER" "$DEST"
+  chown -R "$VAULT_OWNER" "$DEST"
   chmod 0755 "$DEST"/*.sh "$DEST"/*.py 2>/dev/null || true
   ls -la "$DEST"
   ```
-- **Verify:** All scripts exist in `/srv/nouride/.nouride/workspace/shared/scripts/` with executable mode and proper ownership.
+- **Verify:** All scripts exist in `/srv/nouride/.nouride/workspace/shared/scripts/` with executable mode and `VAULT_OWNER` ownership.
 
-### T5.6, Generate and review `nouride cron add` script for all 12 jobs (initially disabled)
-- **Mode:** Sequential | **Depends on:** `T5.1`, `T5.3`, `T5.5`, Phase 4 (`telegram:nourider` exists)
+### T5.6: Generate and review `nouride cron add` script for all 12 jobs (initially disabled)
+- **Mode:** Sequential | **Depends on:** `T5.1`, `T5.3`, `T5.5`, Phase 4 (`telegram:nourider` staged)
 - **Safety:** Staging script first! Every job includes required `--gateway telegram:nourider --chat 599604156 --agent nourider --tz Asia/Jakarta`. Immediately disables each newly created job (`nouride cron disable <id>`) so **Hermes and Nouride never double-fire** before Phase 7 cutover.
-  - Note: For small self-contained scripts, you may alternatively use `--script <file> --about "<summary>" [--run sh|python3|bun] [--secrets <name,name>]` (`0.8.44`, `cli_cron.md`, **`confirm on this install first`**).
+  - Note: For small self-contained scripts, you may alternatively use `--script <file> --about "<summary>" [--run sh|python3|bun] [--secrets <name,name>]` (`0.8.44`, `cli_cron.md`).
+  - Note (Path B): If `nouride cron add` refuses to target a gateway that is currently `enabled = false`, keep the generated `stage/p5/create-cron-jobs.sh` ready and execute `T5.7` immediately after `T7.3` enables `telegram:nourider` (before `T7.4`).
 - **Command:**
   ```bash
   python3 - <<'PY' > /srv/migrate/hermes-20261228/stage/p5/create-cron-jobs.sh
@@ -1610,7 +1828,7 @@ nouride restart --wait
   ```
 - **Verify:** Operator reviews every generated `nouride cron add` line (schedules, flags, commands/prompts, no unintended secret strings).
 
-### T5.7, Execute staged cron job creation (all 12 jobs created disabled)
+### T5.7: Execute staged cron job creation (all 12 jobs created disabled)
 - **Mode:** Sequential | **Depends on:** `T5.6`
 - **Safety:** All jobs are disabled right after creation so Hermes remains sole live scheduler until Phase 7.
 - **Command:**
@@ -1621,19 +1839,24 @@ nouride restart --wait
   ```
 - **Verify:** `nouride cron --all` lists all 12 migrated jobs (all `disabled`), and `nouride cron` (enabled only) shows 0 newly active duplicates.
 
-### T5.8, Manually test 1 safe read-only script job (`nouride cron run <id>`)
-- **Mode:** Sequential | **Depends on:** `T5.7`
+### T5.8: Syntax-check scripts now; manually test 1 safe read-only script job during Phase 7 `T7.3` cutover
+- **Mode:** Phase 5 local syntax check; live Telegram `nouride cron run` deferred to Phase 7 `T7.3` (Path B, before `T7.4`) | **Depends on:** `T5.7` (local check), `T7.3` (live delivery)
 - **Safety:** Choose an idempotent read-only job (e.g., `proxmox-backup-status`) so running once causes no side effects.
 - **Command:**
   ```bash
-  # Replace <JOB_ID> with proxmox-backup-status ID from t5.7-cron-list.txt
-  nouride cron run "<JOB_ID>"
-  nouride cron runs "<JOB_ID>"
-  ```
-- **Verify:** Run completes with success status, output arrives in Telegram DM (`599604156`), and `nouride cron runs` records `ok`.
+  # Phase 5 local syntax check (no Telegram gateway needed):
+  for s in /srv/nouride/.nouride/workspace/shared/scripts/*.sh; do [ -f "$s" ] && bash -n "$s"; done
+  for s in /srv/nouride/.nouride/workspace/shared/scripts/*.py; do [ -f "$s" ] && python3 -m py_compile "$s"; done
 
-### T5.9, Manually test 1 safe agent job (`nouride cron run <id>`)
-- **Mode:** Sequential | **Depends on:** `T5.8`
+  # Phase 7 live delivery test (immediately after T7.3 connects telegram:nourider, before T7.4):
+  # Replace <JOB_ID> with proxmox-backup-status ID from t5.7-cron-list.txt
+  # nouride cron run "<JOB_ID>"
+  # nouride cron runs "<JOB_ID>"
+  ```
+- **Verify:** Phase 5 syntax checks pass with exit `0`; during Phase 7 `T7.3`, `nouride cron run` delivers output to Telegram DM (`599604156`) and `nouride cron runs` records `ok`.
+
+### T5.9: Manually test 1 safe agent job during Phase 7 `T7.3` cutover
+- **Mode:** Deferred to Phase 7 `T7.3` (Path B, immediately after `telegram:nourider` connects and before `T7.4`) | **Depends on:** `T5.8`, `T7.3`
 - **Safety:** Choose a read-only reporting agent job (e.g., `Daily Claude session report`).
 - **Command:**
   ```bash
@@ -1654,9 +1877,9 @@ rm -rf /srv/nouride/.nouride/workspace/shared/scripts
 
 ### Phase 5 Verification Checklist
 - [ ] `T5.1`: Exact job count (12) and `no_agent` vs `agent` breakdown confirmed from `cron/jobs.json`.
-- [ ] `T5.5`: Scripts copied to `workspace/shared/scripts/` with correct ownership and no `/root/.hermes` paths.
+- [ ] `T5.4`–`T5.5`: Scripts pass mandatory D3(a) secret gate, copied to `workspace/shared/scripts/` with `VAULT_OWNER` ownership and no `/root/.hermes` paths.
 - [ ] `T5.7`: `nouride cron --all` lists all 12 jobs (kept disabled until Phase 7 cutover).
-- [ ] `T5.8`–`T5.9`: One script job and one agent job tested manually and delivered cleanly to Telegram.
+- [ ] `T5.8`–`T5.9`: Local script syntax checks pass in Phase 5; live Telegram delivery of 1 script job and 1 agent job verified in Phase 7 `T7.3` before enabling all 12 jobs in `T7.4`.
 
 ---
 
@@ -1665,7 +1888,7 @@ rm -rf /srv/nouride/.nouride/workspace/shared/scripts
 **Phase Execution Plan (max 3 concurrent):**
 `[P6-A: T6.1, T6.2, T6.3]` -> `T6.4` -> `T6.5` -> `T6.6` -> `T6.7` -> `T6.8` -> `T6.9`
 
-### T6.1, Compare Hermes providers against Nouride providers (read-only)
+### T6.1: Compare Hermes providers against Nouride providers (read-only)
 - **Mode:** Parallel Group `P6-A` (with `T6.2`, `T6.3`; max 3 concurrent) | **Depends on:** Phase 0
 - **Safety:** Read-only; redacts any inline key fields.
 - **Command:**
@@ -1682,7 +1905,7 @@ rm -rf /srv/nouride/.nouride/workspace/shared/scripts
   ```
 - **Verify:** Confirms whether Nouride's existing `vercel` (`deepseek/deepseek-v4.1-flash`) provider covers everything or if any extra provider needs `nouride provider add <name> --kind openai|anthropic --url <base> --stdin`.
 
-### T6.2, Inventory Hermes MCP servers from `config.yaml` (read-only, redacted)
+### T6.2: Inventory Hermes MCP servers from `config.yaml` (read-only, redacted)
 - **Mode:** Parallel Group `P6-A` (with `T6.1`, `T6.3`; max 3 concurrent) | **Depends on:** Phase 0
 - **Safety:** Read-only; masks values inside `env` or `headers` so no secret is written to logs.
 - **Command:**
@@ -1706,9 +1929,9 @@ rm -rf /srv/nouride/.nouride/workspace/shared/scripts
   ```
 - **Verify:** Lists every Hermes MCP server name (check none contain `__` or end in `_`), transport (`stdio`/`streamable-http`/`sse`), command/args or URL, and required secret env/header names.
 
-### T6.3, List key names only from Hermes `.env` (read-only, zero values printed)
+### T6.3: List key names only from Hermes `.env` (read-only, zero values printed)
 - **Mode:** Parallel Group `P6-A` (with `T6.1`, `T6.2`; max 3 concurrent) | **Depends on:** Phase 0
-- **Safety:** Prints variable names ONLY (`cut -d= -f1`). Optionally previews with `nouride secret import` (dry-run without `--yes`, `0.8.64`), do **not** bulk-import without reviewing which keys are actually needed. Never copy `auth.json`.
+- **Safety:** Prints variable names ONLY (`cut -d= -f1`). Optionally previews with `nouride secret import` (dry-run without `--yes`, `0.8.64`), and do **not** bulk-import without reviewing which keys are actually needed. Never copy `auth.json`.
 - **Command:**
   ```bash
   grep -E '^[A-Za-z_][A-Za-z0-9_]*=' /root/.hermes/.env | cut -d= -f1 | sort -u \
@@ -1718,7 +1941,7 @@ rm -rf /srv/nouride/.nouride/workspace/shared/scripts
   ```
 - **Verify:** Key name list written with zero secret values anywhere in output.
 
-### T6.4, Backup Nouride `config.toml` and `agents/mcp.toml` before Phase 6 writes
+### T6.4: Backup Nouride `config.toml` and `agents/mcp.toml` before Phase 6 writes
 - **Mode:** Sequential | **Depends on:** `T6.1`, `T6.2`, `T6.3`
 - **Safety:** Pre-Phase-6 backup.
 - **Command:**
@@ -1732,7 +1955,7 @@ rm -rf /srv/nouride/.nouride/workspace/shared/scripts
   ```
 - **Verify:** Backup archive created (`0600`).
 
-### T6.5, Import required secrets selectively from Hermes `.env` via `--stdin`
+### T6.5: Import required secrets selectively from Hermes `.env` via `--stdin` (DECIDED D3 option a)
 - **Mode:** Sequential | **Depends on:** `T6.4`
 - **Safety:** Reads each selected key directly from `/root/.hermes/.env` into Python memory and pipes straight to `nouride secret set <name> --stdin` without printing or passing on any command line. Only imports keys explicitly listed in `stage/p6/needed-secrets.txt` (`ENV_KEY=nouride_secret_name`).
 - **Command:**
@@ -1775,7 +1998,7 @@ rm -rf /srv/nouride/.nouride/workspace/shared/scripts
   ```
 - **Verify:** `nouride secret` lists every intended secret name (no values printed).
 
-### T6.6, Add any missing LLM providers (skip if `T6.1` showed none needed)
+### T6.6: Add any missing LLM providers (skip if `T6.1` showed none needed)
 - **Mode:** Sequential | **Depends on:** `T6.5`
 - **Safety:** Uses `--stdin` for API key; probes endpoint before saving (`cli_reference.md`).
 - **Command:**
@@ -1788,7 +2011,7 @@ rm -rf /srv/nouride/.nouride/workspace/shared/scripts
   ```
 - **Verify:** `nouride provider` lists all required providers cleanly.
 
-### T6.7, Add Hermes MCP servers to Nouride library and enable for `nourider`
+### T6.7: Add Hermes MCP servers to Nouride library and enable for `nourider`
 - **Mode:** Sequential | **Depends on:** `T6.5`
 - **Safety:** Always passes `--agent nourider` so servers are enabled for `nourider`, and passes credentials ONLY via `--env-secret VAR=<secret_name>` or `--header Name=secret:<secret_name>` (`architecture_agents.md`). Runs sequentially to avoid concurrent edits to `agents/mcp.toml`.
 - **Command:**
@@ -1810,7 +2033,7 @@ rm -rf /srv/nouride/.nouride/workspace/shared/scripts
   ```
 - **Verify:** `nouride config check` validates `agents/mcp.toml` with exit `0`; `nouride mcp` shows each server connected for `nourider` with no missing-secret errors and no `>16KB` core-tool bloat warning.
 
-### T6.8, Seal secret store backup passphrase (recommended safety hardening)
+### T6.8: Seal secret store backup passphrase (recommended safety hardening)
 - **Mode:** Sequential | **Depends on:** `T6.5`
 - **Safety:** Per `manual_maintenance.md` & `architecture_storage.md`, without `nouride secret seal --stdin` (≥12 char passphrase kept **off-box**), scheduled Nouride config snapshots hold no secrets.
 - **Command:**
@@ -1824,7 +2047,7 @@ rm -rf /srv/nouride/.nouride/workspace/shared/scripts
   ```
 - **Verify:** `[daemon] backup_seal` present and config snapshot with `secrets.sealed` created.
 
-### T6.9, Run `nouride doctor` and `nouride config check`
+### T6.9: Run `nouride doctor` and `nouride config check`
 - **Mode:** Sequential | **Depends on:** `T6.6`, `T6.7`, `T6.8`
 - **Safety:** Read-only.
 - **Command:**
@@ -1856,7 +2079,7 @@ nouride config check
 **Phase Execution Plan (max 3 concurrent):**
 `T7.1` -> `T7.2` -> `T7.3` -> `T7.4` -> `T7.5` -> `[P7-A: T7.6, T7.7, T7.8]` -> `T7.9`
 
-### T7.1, Take pre-cutover Nouride backup and export
+### T7.1: Take pre-cutover Nouride backup and export
 - **Mode:** Sequential | **Depends on:** Phases 1–6 verified
 - **Safety:** Clean pre-cutover restore point.
 - **Command:**
@@ -1870,9 +2093,9 @@ nouride config check
   ```
 - **Verify:** `nouride db verify` exits `0` and pre-cutover export archive is `0600`.
 
-### T7.2, Stop and disable `hermes-gateway` service (keep all files/units intact)
+### T7.2: Stop and disable `hermes-gateway` service (keep all files/units intact)
 - **Mode:** Sequential | **Depends on:** `T7.1`
-- **Safety:** **`[CONFIRM REQUIRED]`**, Production cutover point. Stops polling and Hermes cron; leaves `/root/.hermes`, `/opt/hermes-source`, and systemd unit files untouched for ≥30-day rollback.
+- **Safety:** **`[CONFIRM REQUIRED]`** (production cutover point). Stops Hermes Telegram polling and Hermes cron; leaves `/root/.hermes`, `/opt/hermes-source`, and systemd unit files untouched for ≥30-day rollback. Per `gateways_telegram.md`, Telegram queues incoming messages during this <1-minute switchover and Nouride answers messages from the last 15 minutes upon connect.
 - **Command:**
   ```bash
   systemctl stop hermes-gateway
@@ -1881,26 +2104,44 @@ nouride config check
   ```
 - **Verify:** `systemctl is-active hermes-gateway` reports `inactive`.
 
-### T7.3, Swap Telegram secret to production Hermes bot token (Path A only; skip if Path B)
+### T7.3: Enable `telegram:nourider`, restart Nouride, and run deferred live verification (DECIDED D4b Path B)
 - **Mode:** Sequential | **Depends on:** `T7.2` (must run ONLY after `hermes-gateway` is confirmed stopped!)
-- **Safety:** Replaces `telegram-nourider` secret value via `--stdin`, then restarts Nouride cleanly.
+- **Safety:** Production bot token was already stored in `T4.3` and access mode was already hardened to `allowlist` in `T4.13`. Flips `[gateways.telegram.nourider] enabled = true`, validates config, restarts Nouride cleanly, then runs deferred `T4.10` (privacy-mode log check), `T4.11` (live DM test), optional `T4.12` (group test), and `T5.8`/`T5.9` (1 read-only script job + 1 safe agent job via `nouride cron run`) before enabling all 12 cron schedules in `T7.4`.
 - **Command:**
   ```bash
-  # Path A ONLY (after confirming hermes-gateway is inactive):
-  read -rs -p "Paste PRODUCTION Hermes Telegram bot token: " PROD_TG_TOKEN; echo
-  printf '%s' "$PROD_TG_TOKEN" | nouride secret set telegram-nourider --stdin \
-    --field site=telegram.org \
-    --field used_by=telegram:nourider
-  unset PROD_TG_TOKEN
+  # Guard: refuse to enable if hermes-gateway is still active
+  if systemctl is-active --quiet hermes-gateway; then
+    echo "ABORT: hermes-gateway is still running! Stop it in T7.2 first."
+    exit 1
+  fi
+  python3 - <<'PY'
+  import pathlib, re
+  p = pathlib.Path("/srv/nouride/.nouride/config.toml")
+  txt = p.read_text(encoding="utf-8")
+  def enable_gw(m):
+      blk = m.group(0)
+      if re.search(r"^\s*enabled\s*=", blk, re.M):
+          return re.sub(r"^\s*enabled\s*=.*$", "enabled = true", blk, count=1, flags=re.M)
+      return blk.rstrip() + "\nenabled = true\n"
+  new_txt, n = re.subn(r"^\[gateways\.telegram\.nourider\][\s\S]*?(?=\n\[|\Z)", enable_gw, txt, count=1, flags=re.M)
+  assert n == 1, "[gateways.telegram.nourider] section not found in config.toml!"
+  p.write_text(new_txt, encoding="utf-8")
+  PY
+  nouride config check
   nouride restart --wait
   curl -fsS http://127.0.0.1:18254/health; echo
   nouride gateway
+  # Run deferred checks:
+  # 1. T4.10 privacy-mode log check:
+  nouride logs -n 100 --level warn | grep -iE 'telegram|privacy|gateway' || echo "No telegram/privacy warnings"
+  # 2. If T5.7 was deferred due to disabled gateway, run create-cron-jobs.sh now
+  # 3. Execute T4.11 (live DM), T4.12 (optional group), and T5.8/T5.9 (1 script + 1 agent cron run) before T7.4
   ```
-- **Verify:** `/health` returns `"status":"ok"` and `"telegram:nourider":"connected"` on the production bot token with zero conflict errors in `nouride logs -n 50`.
+- **Verify:** `/health` returns `"status":"ok"` and `"telegram:nourider":"connected"` with zero conflict errors in `nouride logs -n 50`; `T4.10`–`T4.11` and `T5.8`–`T5.9` pass cleanly.
 
-### T7.4, Enable all 12 migrated Nouride cron jobs
+### T7.4: Enable all 12 migrated Nouride cron jobs
 - **Mode:** Sequential | **Depends on:** `T7.2`, `T7.3`
-- **Safety:** Safe now that `hermes-gateway` is stopped (no double execution).
+- **Safety:** Safe now that `hermes-gateway` is stopped (no double execution) and `T5.8`/`T5.9` single-job runs succeeded.
 - **Command:**
   ```bash
   grep -oE 'id=[^ )]+' /srv/migrate/hermes-20261228/logs/t5.7-cron-created.txt | cut -d= -f2 | while read -r id; do
@@ -1910,7 +2151,7 @@ nouride config check
   ```
 - **Verify:** `nouride cron` lists all 12 jobs as enabled.
 
-### T7.5, Live Telegram production end-to-end test (DM + memory recall + skill read)
+### T7.5: Live Telegram production end-to-end test (DM + memory recall + skill read)
 - **Mode:** Sequential | **Depends on:** `T7.3`, `T7.4`
 - **Safety:** Interactive verification on the live production Telegram bot.
 - **Steps:**
@@ -1922,7 +2163,7 @@ nouride config check
      ```
 - **Verify:** Production bot answers promptly, recalls Hermes episode + knowledge + `USER.md` prefs, and logs show no errors.
 
-### T7.6, Verify memory, knowledge, and people integrity (read-only)
+### T7.6: Verify memory, knowledge, and people integrity (read-only)
 - **Mode:** Parallel Group `P7-A` (with `T7.7`, `T7.8`; max 3 concurrent) | **Depends on:** `T7.5`
 - **Safety:** Read-only.
 - **Command:**
@@ -1933,7 +2174,7 @@ nouride config check
   ```
 - **Verify:** Episodes, `hermes-memory` collection, and `moo`'s People entry (notes + Telegram IDs) all intact.
 
-### T7.7, Verify skills, MCP servers, and one post-cutover manual cron run
+### T7.7: Verify skills, MCP servers, and one post-cutover manual cron run
 - **Mode:** Parallel Group `P7-A` (with `T7.6`, `T7.8`; max 3 concurrent) | **Depends on:** `T7.5`
 - **Safety:** Read-only checks + one idempotent cron job run.
 - **Command:**
@@ -1946,7 +2187,7 @@ nouride config check
   ```
 - **Verify:** Active skills, MCP connections, and 12 enabled cron jobs all healthy; manual cron run succeeds.
 
-### T7.8, Final health, doctor, and Hermes-stopped confirmation
+### T7.8: Final health, doctor, and Hermes-stopped confirmation
 - **Mode:** Parallel Group `P7-A` (with `T7.6`, `T7.7`; max 3 concurrent) | **Depends on:** `T7.5`
 - **Safety:** Read-only.
 - **Command:**
@@ -1959,7 +2200,7 @@ nouride config check
   ```
 - **Verify:** `/health` is `ok`, `nouride doctor` exits `0`, `hermes-gateway` is `inactive`, and Hermes files remain intact for rollback.
 
-### T7.9, 30-day soak & decommission hold (NO deletion until ≥2027-01-27)
+### T7.9: 30-day soak and decommission hold (NO deletion until ≥2027-01-27)
 - **Mode:** Sequential | **Depends on:** `T7.6`, `T7.7`, `T7.8`
 - **Safety:** **`[CONFIRM REQUIRED, DO NOT EXECUTE BEFORE 2027-01-27]`**. Keep `/root/.hermes`, `/opt/hermes-source`, and `/srv/migrate/hermes-20261228` intact for at least 30 days. Only after a clean 30-day soak decide whether to remove Hermes from `home-nixos` flake and scrub `/srv/migrate/hermes-20261228`.
 - **Command (record soak date only):**
@@ -1972,7 +2213,7 @@ nouride config check
 ### Phase 7 Rollback (Emergency Revert to Hermes)
 ```bash
 # [CONFIRM REQUIRED] Revert Telegram polling & cron back to Hermes cleanly
-# 1. Disable Nouride cron jobs and remove/disable Telegram gateway so tokens never collide
+# 1. Disable Nouride cron jobs and disable/remove Telegram gateway so tokens never collide
 grep -oE 'id=[^ )]+' /srv/migrate/hermes-20261228/logs/t5.7-cron-created.txt | cut -d= -f2 | while read -r id; do
   [ -n "$id" ] && nouride cron disable "$id"
 done
@@ -1986,7 +2227,7 @@ systemctl is-active hermes-gateway
 ### Phase 7 Verification Checklist
 - [ ] `T7.1`: Pre-cutover DB backup verified + export archive saved.
 - [ ] `T7.2`: `hermes-gateway` stopped and disabled; `/root/.hermes` and `/opt/hermes-source` untouched.
-- [ ] `T7.3`: Production Telegram bot connected in Nouride with zero dual-poller conflicts.
+- [ ] `T7.3`: `telegram:nourider` enabled (`enabled = true`) and connected in Nouride (Path B) with zero dual-poller conflicts; `T4.10`–`T4.11` and `T5.8`–`T5.9` verified.
 - [ ] `T7.4`: All 12 Nouride cron jobs enabled.
 - [ ] `T7.5`–`T7.8`: Live production DM, recall, knowledge, skills, MCP, cron, `/health`, and `nouride doctor` all pass.
 - [ ] `T7.9`: 30-day decommission hold recorded.
@@ -1995,13 +2236,14 @@ systemctl is-active hermes-gateway
 
 ## Final End-to-End Sign-Off Checklist
 
-- [ ] **Health & Diagnostics:** `curl -fsS http://127.0.0.1:18254/health` returns `"status":"ok"` with `"telegram:nourider":"connected"`; `nouride config check` and `nouride doctor` exit `0`.
-- [ ] **D1 Combined Profile:** All 11 profile DBs (41 sessions, 519 messages) and root DB sessions (per D2/D4) are merged into `default` under `nourider`; no extra per-profile agents created; profile `SOUL.md` notes folded into `nourider/SOUL.md` (`IDENTITY.md` headline ≤150 chars).
-- [ ] **Memory Vault & Retention:** `nouride memory episodes --limit 10` shows imported Hermes episodes; `nouride memory episodes "<known phrase>" --person admin` finds old Hermes history; `[memory] transcript_days = 0` prevents compaction of May–June 2026 transcripts.
+- [ ] **Health, Ownership & Diagnostics:** `curl -fsS http://127.0.0.1:18254/health` returns `"status":"ok"` with `"telegram:nourider":"connected"`; `nouride config check` and `nouride doctor` exit `0`; vault ownership normalized to canonical `VAULT_OWNER` (`T0.2b`).
+- [ ] **D1, D2(b), D4(a) History & Profile:** All 11 profile DBs (41 sessions, 519 messages) and root DB non-empty sessions (with `cron` at `importance: 1`, `subagent` excluded, and missing `sessions/*.jsonl` gap-filled with record 0 stripped) are merged into `default` under `nourider`; no extra per-profile agents created; profile `SOUL.md` notes folded into `nourider/SOUL.md` (`IDENTITY.md` headline ≤150 chars).
+- [ ] **D3(a) Mandatory Secret Scrubbing:** Zero secret hits survived validation in `T1.4`, `T2.7`, `T3.4`, and `T5.4`; all real credentials live solely in `data/secrets.enc` via `--stdin`.
+- [ ] **Memory Vault & Retention:** `nouride memory episodes --limit 10` shows imported Hermes episodes; `nouride memory episodes "<known phrase>" --person admin` finds old Hermes history (or `knowledge/hermes-history` fallback verified); `[memory] transcript_days = 0` prevents compaction of May–June 2026 transcripts.
 - [ ] **Knowledge Base:** `nouride knowledge` lists `hermes-memory` (and `hermes-history` if fallback was used); `nouride knowledge search` returns migrated infra/homelab facts.
 - [ ] **People & Access:** `nouride people` shows `admin` (`moo`) with `USER.md` notes and verified human `telegram:<uid>` IDs only (no bot ID `8291635011`); `nouride access` is in `allowlist` mode with `telegram:nourider:<uid>` approved.
-- [ ] **Telegram Native Gateway:** Bot token stored in `data/secrets.enc` via `--stdin`, bound to `nourider`, `[alerts]` configured to `telegram:nourider` + moo's chat ID, group privacy verified, `/commands` menu populated, live DM answered.
+- [ ] **D4b (Path B) Telegram Native Gateway:** Production bot token stored in `data/secrets.enc` via `--stdin`, staged `--disabled` through Phases 4–6, enabled in `T7.3` only after `hermes-gateway` stopped, `[alerts]` configured to `telegram:nourider` + moo's chat ID, group privacy verified, `/commands` menu populated, live DM answered.
 - [ ] **Skills:** `nouride skills --all` lists deduplicated Hermes skills with zero built-in shadowing, zero `author:` lines, zero secret leaks, and non-core skills disabled in `agents/nourider/skills.toml` to keep prompts lean.
-- [ ] **Cron & Scripts:** `nouride cron` lists all 12 enabled jobs with `--gateway`, `--chat`, `--agent`, `--tz Asia/Jakarta`; scripts reside in `workspace/shared/scripts/`; at least one script job and one agent job verified via `nouride cron run`.
+- [ ] **Cron & Scripts:** `nouride cron` lists all 12 enabled jobs with `--gateway`, `--chat`, `--agent`, `--tz Asia/Jakarta`; scripts reside in `workspace/shared/scripts/` with `VAULT_OWNER`; at least one script job and one agent job verified via `nouride cron run`.
 - [ ] **MCP & Secrets:** `nouride mcp` lists all Hermes MCP servers enabled and healthy for `nourider`; secrets stored exclusively via `--stdin` (`data/secrets.enc`), zero secrets in git/config/logs, backup seal configured.
 - [ ] **Cutover & Rollback Readiness:** `hermes-gateway` is stopped and disabled; `/root/.hermes`, `/opt/hermes-source`, and `/srv/migrate/hermes-20261228/nouride-backup/` are preserved intact for ≥30 days.

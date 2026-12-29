@@ -8,7 +8,7 @@ status: current
 
 # Cookie-authenticated BTECH reimbursement CLI with agent instructions
 
-How to build and run `btech-reimburse`, a small Python CLI that downloads the SharePoint shift workbook with exported browser cookies, counts the monthly shifts, and previews or files the two ERP reimbursements for Tassamu Akhsan Nugroho (`Transportasi WFO` and `Meal Allowance`).
+How to build and run `erp-reimburse`, a small Python CLI that downloads the SharePoint shift workbook with exported browser cookies, counts the monthly shifts, and previews or files the two ERP reimbursements for Tassamu Akhsan Nugroho (`Transportasi WFO` and `Meal Allowance`).
 
 ## Time estimate
 
@@ -20,13 +20,18 @@ About 15 minutes wall clock, approximate, based on command timestamps from the f
 
 ## Context
 
-- Project repo: `https://github.com/txtsamu/btech-reimburse` (private), branch `master`, commit `e56a236` ("Add BTECH monthly reimbursement CLI and agent instructions").
-- Local checkout: `~/code/projects/btech-reimburse`.
-- Installed command: `~/.local/bin/btech-reimburse` symlinked to `btech_reimburse.py`.
-- Global skill: `~/.agents/skills/btech-reimburse` symlinked to the repo's `skills/btech-reimburse`, and `~/.claude/skills/btech-reimburse` symlinked to `../../.agents/skills/btech-reimburse`.
+- Project repo: `https://github.com/txtsamu/erp-reimburse` (public), branch `master`, latest rename commit `6d6f55e` ("Add BTECH monthly reimbursement CLI and agent instructions").
+- Local checkout: `~/code/projects/erp-reimburse`.
+- Installed command: `~/.local/bin/erp-reimburse` symlinked to `erp_reimburse.py`.
+- Global skill: `~/.agents/skills/erp-reimburse` symlinked to the repo's `skills/erp-reimburse`, and `~/.claude/skills/erp-reimburse` symlinked to `../../.agents/skills/erp-reimburse`.
 - No credentials or cookie files are tracked. Test cookie exports live under `/tmp/opencode/` and are deleted after verification.
 
 ## Recipe
+
+## Repo rename update
+
+The repository was later renamed to `erp-reimburse` and made public. The CLI, script, tests, and skill were renamed from the old prefix, and the SharePoint and ERP hostnames were moved out of the tracked files into `~/.config/erp-reimburse/config.json` (`sp_url`, `odoo_url`, `employee_name`). The public repo has no hardcoded company/site hostnames and no credential files. Live dry-run after the refactor reached the ERP and correctly failed only because the exported session had expired.
+
 
 ### 1. Confirm the two authenticated endpoints
 
@@ -53,21 +58,21 @@ Important schema findings from live `fields_get` / `search_read`:
 
 ### 2. Build the CLI
 
-Files added in `~/code/projects/btech-reimburse`:
+Files added in `~/code/projects/erp-reimburse`:
 
-- `btech_reimburse.py`: cookie parser, URL-scoped cookie HTTP client, xlsx reader, schedule parser, ERP RPC client, preview/submit logic.
-- `tests/test_btech_reimburse.py`: offline unit and fake-server tests.
+- `erp_reimburse.py`: cookie parser, URL-scoped cookie HTTP client, xlsx reader, schedule parser, ERP RPC client, preview/submit logic.
+- `tests/test_erp_reimburse.py`: offline unit and fake-server tests.
 - `README.md`: user guide and troubleshooting.
 - `AGENTS.md`: agent-safe workflow rules.
-- `skills/btech-reimburse/SKILL.md`: discoverable skill summary.
+- `skills/erp-reimburse/SKILL.md`: discoverable skill summary.
 - `.gitignore`: blocks cookie exports, env files, and Python caches.
 
 Install and test:
 
 ```bash
-chmod +x ~/code/projects/btech-reimburse/btech_reimburse.py
-ln -sf ~/code/projects/btech-reimburse/btech_reimburse.py ~/.local/bin/btech-reimburse
-cd ~/code/projects/btech-reimburse
+chmod +x ~/code/projects/erp-reimburse/erp_reimburse.py
+ln -sf ~/code/projects/erp-reimburse/erp_reimburse.py ~/.local/bin/erp-reimburse
+cd ~/code/projects/erp-reimburse
 python3 -m unittest discover -s tests -v
 ```
 
@@ -88,7 +93,7 @@ chmod 600 /tmp/opencode/erp-cookies.txt /tmp/opencode/sp-cookies.txt
 Dry-run:
 
 ```bash
-btech-reimburse \
+erp-reimburse \
   --sp-cookies /tmp/opencode/sp-cookies.txt \
   --odoo-cookies /tmp/opencode/erp-cookies.txt \
   --dry-run
@@ -123,7 +128,7 @@ Cross-month checks with `--month 2026-11 --date 2026-11-29` and `--month 2026-09
 Submit:
 
 ```bash
-btech-reimburse \
+erp-reimburse \
   --sp-cookies /tmp/opencode/sp-cookies.txt \
   --odoo-cookies /tmp/opencode/erp-cookies.txt \
   --submit
@@ -139,7 +144,7 @@ ERROR: Existing ERP record(s) already found for this month: #52929 Transportasi 
 
 - `AGENTS.md` tells agents to use the installed CLI, ask for cookie exports without reading them, dry-run first, only submit when explicitly asked, and never bypass the duplicate guard.
 - `SKILL.md` is installed in the skill directories so OpenCode/Claude can discover it by the description "Preview or file the user's monthly BTECH ERP Transportasi WFO and Meal Allowance reimbursements...".
-- The repo was created private under `txtsamu/btech-reimburse` and pushed from `master`. Before commit, `git status` contained only `.gitignore`, `AGENTS.md`, `README.md`, `btech_reimburse.py`, `skills/btech-reimburse/SKILL.md`, and `tests/test_btech_reimburse.py`.
+- The repo was created private under `txtsamu/erp-reimburse` and pushed from `master`. Before commit, `git status` contained only `.gitignore`, `AGENTS.md`, `README.md`, `erp_reimburse.py`, `skills/erp-reimburse/SKILL.md`, and `tests/test_erp_reimburse.py`.
 
 ## Gotchas
 
@@ -160,4 +165,4 @@ ERROR: Existing ERP record(s) already found for this month: #52929 Transportasi 
 
 No external web search was used in this session. Protocol and workbook details came from live SharePoint/Odoo responses and the earlier write-up [[browser-excel-canvas-odoo-reimbursement-2026-12-29]]. Related prior ERP automation notes: [[odoo-payslip-bulk-download-2026-11-18]].
 
-Artifact repository (private): <https://github.com/txtsamu/btech-reimburse>
+Artifact repository (public): <https://github.com/txtsamu/erp-reimburse>

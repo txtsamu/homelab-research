@@ -6,7 +6,7 @@ Working notes from Claude Code sessions on the homelab — deployment write-ups,
 
 Flat, no folders. Research says metadata beats hierarchy for a collection this size — a deep PARA/Zettelkasten-style folder tree is overkill for a few dozen docs and just adds navigation cost. Each file has YAML frontmatter instead:
 
-Another code folder: **`hermes-to-evonic-migration/`** holds the converter, import and cutover scripts behind `hermes-to-evonic-migration.md`. Another code folder: **`evonic-hermes-benchmark/`** holds the agent benchmark harness and raw results behind `evonic-vs-hermes-agent-benchmark.md`. Another code folder: **`kt0211l-flasher/`** holds the Linux flasher (`ktflash_kt0211l.py`, tests, README) for KTMicro KT02H20/KT0211L dongles, documented in `fission-rational-hifi-firmware-upgrade-linux-flasher-ktmicro-kt0211l.md`.
+Another code folder: **`~/code/projects/ibasso-dc04u-flasher/`** holds the Linux DC04 Ultra flasher, tests, Z3 formal verification script and udev rule backed by `ibasso-dc04u-firmware-upgrade-linux-flasher-2026-12-30.md`. Another code folder: **`hermes-to-evonic-migration/`** holds the converter, import and cutover scripts behind `hermes-to-evonic-migration.md`. Another code folder: **`evonic-hermes-benchmark/`** holds the agent benchmark harness and raw results behind `evonic-vs-hermes-agent-benchmark.md`. Another code folder: **`kt0211l-flasher/`** holds the Linux flasher (`ktflash_kt0211l.py`, tests, README) for KTMicro KT02H20/KT0211L dongles, documented in `fission-rational-hifi-firmware-upgrade-linux-flasher-ktmicro-kt0211l.md`.
 
 One exception: **`samsung-tv-kants2-exploit/`** holds the buildable exploit sources for the KantS2 TV root chain (`hr.c`, the `.NET` payloads, the kernel-dump scanners, the launcher/debloat scripts). Code cannot live in a flat markdown archive.
 
@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-12-30 | [ibasso-dc04u-firmware-upgrade-linux-flasher-2026-12-30.md](ibasso-dc04u-firmware-upgrade-linux-flasher-2026-12-30.md) | how-to |
 | 2026-12-30 | [skp-etpp-ruang-gtk-verification-2026-12-30.md](skp-etpp-ruang-gtk-verification-2026-12-30.md) | how-to |
 | 2026-12-30 | [nouride-erp-reimburse-automation-2026-12-30.md](nouride-erp-reimburse-automation-2026-12-30.md) | how-to |
 | 2026-12-29 | [btech-reimburse-cookie-cli-2026-12-29.md](btech-reimburse-cookie-cli-2026-12-29.md) | how-to |
@@ -266,6 +267,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [ibasso-dc04u-firmware-upgrade-linux-flasher-2026-12-30.md](ibasso-dc04u-firmware-upgrade-linux-flasher-2026-12-30.md) | ibasso, dc04u, dc04-ultra, usb-dac, firmware, flash, reverse-engineering, dotnet, ilspy, hidraw, libusb, pyusb, z3, formal-verification, agy, fedora, linux | 2026-12-30 |
 | [skp-etpp-ruang-gtk-verification-2026-12-30.md](skp-etpp-ruang-gtk-verification-2026-12-30.md) | skp, e-tpp, ruang-gtk, kemendikdasmen, jakarta, browse, verification, kinerja | 2026-12-30 |
 | [nouride-erp-reimburse-automation-2026-12-30.md](nouride-erp-reimburse-automation-2026-12-30.md) | nouride, erp-reimburse, reimbursement, automation, odoo, sharepoint, cron, browse, cookies, fedora, home | 2026-12-30 |
 | [btech-reimburse-cookie-cli-2026-12-29.md](btech-reimburse-cookie-cli-2026-12-29.md) | odoo, sharepoint, reimbursement, automation, cookies, github, opencode | 2026-12-29 |

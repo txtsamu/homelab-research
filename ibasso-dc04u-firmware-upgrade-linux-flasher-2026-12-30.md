@@ -11,7 +11,8 @@ status: current
 iBasso ships only a Windows firmware updater for the DC04 Ultra. The official
 V3.76 package was downloaded, the .NET GUI and its protocol were reverse
 engineered, and a Linux Python flasher was built in
-`~/code/projects/ibasso-dc04u-flasher`. The flasher was reviewed and fixed with
+`~/code/projects/ibasso-dc04u-flasher` (code copy in this repo:
+[ibasso-dc04u-flasher/](ibasso-dc04u-flasher/)). The flasher was reviewed and fixed with
 `agy`, checked with Z3 SMT proofs, and then used to upgrade the device on
 2026-12-30 from `2.59.30` to `3.76.30`. CPU and MOD were read back and compared
 byte-for-byte before reboot.
@@ -206,8 +207,10 @@ PBK/EXT zero.
 
 ## 4. The Linux flasher
 
-Project: `~/code/projects/ibasso-dc04u-flasher` (single file
-`dc04u_flasher.py`, tests, formal script, udev rule, README, firmware folder).
+Project: `~/code/projects/ibasso-dc04u-flasher`, with the code and tests also
+in this repo at [ibasso-dc04u-flasher/](ibasso-dc04u-flasher/). The repo copy
+omits the official firmware binaries; `dc04u_flasher.py`, tests, formal
+script, udev rule, requirements and README are there.
 
 Setup:
 

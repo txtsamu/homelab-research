@@ -173,6 +173,19 @@ A follow-up attempt to fix the e-TPP gaps found that the UI blocks all of them:
 
 The workspace has a ready-to-send correction request at `/home/moo/code/projects/SKP/permintaan-perbaikan-skp.md`.
 
+## Ruang GTK follow-up
+
+After the user confirmed the Ruang GTK login, the guru menu showed:
+
+- Pelaksanaan Tugas Pokok: statement checkbox already checked and disabled.
+- Pengembangan Kompetensi: `Dokumen Refleksi sudah dikirim ke Kepala Sekolah`.
+- Praktik Kinerja: observation was complete with rating `Dilakukan Tapi Belum Efektif`, and RTL was already sent. The final `Refleksi dan Evaluasi Tindak Lanjut` form was empty (8 fields at 0/500).
+- Fix: filled all 8 reflection fields (main Pilihan Belajar plus the three Ruang GTK learning modules), clicked `Kirim` then `Kumpulkan`. Result: `Pelaksanaan Praktik Kinerja selesai!` and `Berhasil kirim Refleksi dan Evaluasi Tindak Lanjut!`.
+- E-Kinerja sync: clicking `Coba lagi` failed with `HTTP-Response : 405 Not Allowed err : error response from BKN service`, timestamp 31 December 2026 04:13 WIB. `https://kinerja.bkn.go.id/skp` returned 503 `SEDANG PEMELIHARAAN`. Retry after maintenance or use `Sinkro Ruang GTK` in E-Kinerja.
+- The 2026 Target Perilaku update banner was informational; the indicator was not changed because observation and RTL were already complete.
+
+The e-TPP blockers above are unchanged.
+
 ## Gotchas
 
 - `https://etpp.jakarta.go.id/` can fail with `ERR_CONNECTION_CLOSED` on a direct HTTPS navigation; opening `http://etpp.jakarta.go.id/` redirects to HTTPS and works.

@@ -161,6 +161,18 @@ What was not verified:
 
 To finish that check, the user must sign in to Ruang GTK with the correct belajar.id or linked Google account, then inspect the `Pengelolaan Kinerja` menu.
 
+## Fix attempt
+
+A follow-up attempt to fix the e-TPP gaps found that the UI blocks all of them:
+
+- Triwulan 1 `Input Realisasi` buttons are disabled for all 4 pending outputs. The `Lihat` detail modal has no edit control. The visible schedule only covers Triwulan 4 input.
+- Triwulan 4 validation is a Pejabat Penilai action, not available to the account owner.
+- `Kelola Data Kinerja` shows only `Lihat` buttons, with no edit, add, or delete controls, because `Jadwal Saat Ini sedang ditutup`. `Lampiran SKP` is also view-only.
+- Penilaian Perilaku for October 2026 is view-only.
+- Ruang GTK login still requires the user's Google password/verification.
+
+The workspace has a ready-to-send correction request at `/home/moo/code/projects/SKP/permintaan-perbaikan-skp.md`.
+
 ## Gotchas
 
 - `https://etpp.jakarta.go.id/` can fail with `ERR_CONNECTION_CLOSED` on a direct HTTPS navigation; opening `http://etpp.jakarta.go.id/` redirects to HTTPS and works.

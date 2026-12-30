@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-12-30 | [skp-etpp-ruang-gtk-verification-2026-12-30.md](skp-etpp-ruang-gtk-verification-2026-12-30.md) | how-to |
 | 2026-12-30 | [nouride-erp-reimburse-automation-2026-12-30.md](nouride-erp-reimburse-automation-2026-12-30.md) | how-to |
 | 2026-12-29 | [btech-reimburse-cookie-cli-2026-12-29.md](btech-reimburse-cookie-cli-2026-12-29.md) | how-to |
 | 2026-12-29 | [browser-excel-canvas-odoo-reimbursement-2026-12-29.md](browser-excel-canvas-odoo-reimbursement-2026-12-29.md) | how-to |
@@ -265,6 +266,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [skp-etpp-ruang-gtk-verification-2026-12-30.md](skp-etpp-ruang-gtk-verification-2026-12-30.md) | skp, e-tpp, ruang-gtk, kemendikdasmen, jakarta, browse, verification, kinerja | 2026-12-30 |
 | [nouride-erp-reimburse-automation-2026-12-30.md](nouride-erp-reimburse-automation-2026-12-30.md) | nouride, erp-reimburse, reimbursement, automation, odoo, sharepoint, cron, browse, cookies, fedora, home | 2026-12-30 |
 | [btech-reimburse-cookie-cli-2026-12-29.md](btech-reimburse-cookie-cli-2026-12-29.md) | odoo, sharepoint, reimbursement, automation, cookies, github, opencode | 2026-12-29 |
 | [browser-excel-canvas-odoo-reimbursement-2026-12-29.md](browser-excel-canvas-odoo-reimbursement-2026-12-29.md) | odoo, browse, browser-automation, sharepoint, excel-web, opencode, reimbursement | 2026-12-29 |

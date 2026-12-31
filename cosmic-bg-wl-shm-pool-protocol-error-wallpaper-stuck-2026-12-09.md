@@ -2,7 +2,7 @@
 type: troubleshooting
 tags: [cosmic-desktop, cosmic-bg, cosmic-session, fedora, wayland, wallpaper, wl_shm, journald, oom, system76]
 created: 2026-12-09
-last_verified: 2026-12-09
+last_verified: 2026-12-31
 status: current
 ---
 
@@ -167,6 +167,53 @@ done
 Verified after the change: configs read `rotation_frequency: 0`, `journalctl | grep -c wl_shm_pool` → 0, state still maps `DP-2` to the Ado image.
 
 Caveat: COSMIC Settings may write `rotation_frequency: 300` back the next time the wallpaper settings page is used, so re-check the value if the problem returns.
+
+## Recurrence 2026-12-31: same loop seen as "CPU temp high"
+
+The bug came back, this time reported as "why is CPU temp quite high, what process uses it". On this 32-thread Ryzen 9 7950X (performance governor, ~5.2 GHz), the same `wl_shm_pool` spin loop was burning roughly three cores and pushing CPU package temps up. The process names in `ps %CPU` were misleading because that column is a lifetime average; `top -b -n1` showed the real instantaneous load:
+
+```
+$ top -b -n1 -o %CPU | head -n 14
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  19063 moo       20   0   13180  11760   4700 R 100.0   0.0  17:31.37 cosmic-session
+ 172933 moo       20   0 3166444  85744  78400 R  98.1   0.1  18:05.90 cosmic-bg
+    852 root      20   0  314460 151136 148352 R  88.7   0.2  17:04.40 systemd-journald
+```
+
+`cosmic-session` was relaying the flood, `cosmic-bg` was producing it, and `systemd-journald` was draining it. The queue was the same line many times per second:
+
+```
+$ journalctl _PID=19063 --since '10 min ago' --no-pager | sed -E 's/^[A-Za-z]+ [0-9]+ [0-9:]+ [^ ]+ [^ ]+ //' | sort | uniq -c | sort -rn | head -n 3
+ 250000 Protocol error 2 on object wl_shm_pool@417
+```
+
+The first occurrence was 08:35:47, and by 08:46:47 there were 292,760 copies (about 27k lines/min). `sensors` before the fix:
+
+```
+Tctl:         +79.5°C
+Tccd1:        +74.4°C
+Tccd2:        +50.2°C
+```
+
+The Dark theme config had `rotation_frequency: 300` again; COSMIC Settings had written it back, exactly as the caveat above warned. Light and shared configs were still 0.
+
+Fix applied, same as before plus re-applying the config mitigation:
+
+```
+pkill -x cosmic-bg
+sed -i 's/rotation_frequency: 300,/rotation_frequency: 0,/' ~/.config/cosmic/com.system76.CosmicBackground.Dark/v1/all
+grep -H rotation_frequency ~/.config/cosmic/com.system76.CosmicBackground*/v1/all
+```
+
+`cosmic-bg` respawned as PID 653541 within 3 s. After 5 s of settle time the journal produced zero new `Protocol error 2` lines, `top` showed no runaway processes and `97.7%` idle CPU, and the temperatures dropped:
+
+```
+Tctl:         +60.4°C
+Tccd1:        +52.6°C
+Tccd2:        +46.2°C
+```
+
+The GPU was never the hot part: `amdgpu` edge was 43-48 °C, well under the 100 °C crit. The 74 °C Tctl on a 7950X under light boost is not dangerous by itself (Tjmax is 95 °C), but here it was caused entirely by the idle spin loop, not by Brave or Firefox.
 
 ## Gotchas
 

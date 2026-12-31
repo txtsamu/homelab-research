@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-12-31 | [cosmic-bg-wl-shm-pool-protocol-error-wallpaper-stuck-2026-12-09.md](cosmic-bg-wl-shm-pool-protocol-error-wallpaper-stuck-2026-12-09.md) | troubleshooting |
 | 2026-12-30 | [ibasso-dc04u-firmware-upgrade-linux-flasher-2026-12-30.md](ibasso-dc04u-firmware-upgrade-linux-flasher-2026-12-30.md) | how-to |
 | 2026-12-30 | [skp-etpp-ruang-gtk-verification-2026-12-30.md](skp-etpp-ruang-gtk-verification-2026-12-30.md) | how-to |
 | 2026-12-30 | [nouride-erp-reimburse-automation-2026-12-30.md](nouride-erp-reimburse-automation-2026-12-30.md) | how-to |
@@ -412,6 +413,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [cosmic-bg-wl-shm-pool-protocol-error-wallpaper-stuck-2026-12-09.md](cosmic-bg-wl-shm-pool-protocol-error-wallpaper-stuck-2026-12-09.md) | cosmic-desktop, cosmic-bg, cosmic-session, fedora, wayland, wallpaper, wl_shm, journald, oom, system76 | 2026-12-31 |
 | [cosmic-term-fractional-scaling-horizontal-lines-2026-12-26.md](cosmic-term-fractional-scaling-horizontal-lines-2026-12-26.md) | cosmic-desktop, cosmic-term, fractional-scaling, opencode, tui, fedora, wayland, rpm, rendering | 2026-12-26 |
 | [gaming-pc-aaa-capability-2026-12-18.md](gaming-pc-aaa-capability-2026-12-18.md) | gaming, hardware, radeon, rx-7800-xt, ryzen-7950x, fedora, steam, proton, aaa | 2026-12-18 |
 | [cosmic-xwayland-dead-steam-x11-apps-2026-12-12.md](cosmic-xwayland-dead-steam-x11-apps-2026-12-12.md) | cosmic-desktop, cosmic-comp, xwayland, steam, gamescope, fedora, wayland, x11, gaming | 2026-12-12 |
@@ -419,7 +421,6 @@ One combined view across all three tables below, so the latest work is visible a
 | [rtl8188eus-usb-wifi-missing-firmware-fedora-2026-12-10.md](rtl8188eus-usb-wifi-missing-firmware-fedora-2026-12-10.md) | fedora, fedora44, wifi, usb, realtek, rtl8188eus, rtl8xxxu, firmware, linux-firmware, networkmanager | 2026-12-10 |
 | [mikrotik-pc-usb-tether-loop-guard-and-tls-stall-2026-12-10.md](mikrotik-pc-usb-tether-loop-guard-and-tls-stall-2026-12-10.md) | mikrotik, routeros, usb-tethering, wan-backup, routing-loop, blackhole-route, systemd, tcp, retransmissions, packet-loss, xl-axiata, rndis, technitium | 2026-12-10 |
 | [px2-unreachable-arp-failed-wol-not-woken-2026-12-07.md](px2-unreachable-arp-failed-wol-not-woken-2026-12-07.md) | proxmox, px2, homelab, networking, arp, wake-on-lan, wol, victoriametrics, blackbox-exporter, node-exporter, outage, monitoring | 2026-12-09 |
-| [cosmic-bg-wl-shm-pool-protocol-error-wallpaper-stuck-2026-12-09.md](cosmic-bg-wl-shm-pool-protocol-error-wallpaper-stuck-2026-12-09.md) | cosmic-desktop, cosmic-bg, cosmic-session, fedora, wayland, wallpaper, wl_shm, journald, oom, system76 | 2026-12-09 |
 | [cosmic-volume-keys-dead-settings-daemon-socket-unlinked-2026-12-06.md](cosmic-volume-keys-dead-settings-daemon-socket-unlinked-2026-12-06.md) | cosmic, fedora, fedora44, wayland, audio, pipewire, volume-keys, media-keys, cosmic-settings-daemon, varlink, unix-socket, logitech | 2026-12-06 |
 | [cosmic-applet-audio-high-cpu-pipewire-pulse-down-2026-12-06.md](cosmic-applet-audio-high-cpu-pipewire-pulse-down-2026-12-06.md) | cosmic, fedora, pipewire, pipewire-pulse, audio, cpu, iced, systemd, wayland, malloc_trim | 2026-12-06 |
 | [hermes-update-failed-dev-null-not-a-device-2026-12-05.md](hermes-update-failed-dev-null-not-a-device-2026-12-05.md) | hermes, hermes-agent, home, nixos, git, dev-null, devtmpfs, systemd, logrotate, update | 2026-12-05 |

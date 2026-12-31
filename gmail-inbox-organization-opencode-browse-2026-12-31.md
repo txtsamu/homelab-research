@@ -291,6 +291,58 @@ Read-only searches in the new u/1 Gmail UI (search via direct `#search/<encoded 
 
 Conclusion: yes, there is a large backlog of old subscription receipts/cancellations in `category:purchases` and old promos in the built-in Promotions category, much of it outside the custom labels. Nothing was modified during this check.
 
+## Follow-up: sort u/1 purchases and promotions, trash dead promos
+
+The user agreed to sort the u/1 backlog into labels and trash dead items.
+
+### UI setup
+
+The u/1 Gmail view uses the simpler toolbar by default, which puts labels under `More` > `Label as`. To expose a direct `Labels` button:
+
+1. Open `More email options` with messages selected.
+2. Click `Switch to advanced toolbar`.
+
+Bulk labeling then works with:
+
+1. Search a `-label:` query via direct `#search/<encoded query>` URL.
+2. Select all visible rows with the header checkbox.
+3. Click toolbar `Labels`.
+4. Click the matching `role=menuitemcheckbox` label in the menu. Clicking the checkbox applies the label immediately (no separate Apply click needed).
+5. Verify the toast, for example `50 conversations added to "Subscriptions".`
+
+### Subscriptions
+
+- `category:purchases` had 104 conversations.
+- Searched `category:purchases -label:Subscriptions`, applied `Subscriptions` in batches of 50 + 49 = 99 added.
+- Existing `Subscriptions` label already covered some purchases.
+- Verified `category:purchases -label:Subscriptions` returns `No matches`.
+
+### Promo Deals
+
+- u/1 had an existing custom label `Promotions` with 60 conversations, separate from the built-in `category:promotions`.
+- Renamed the custom label to `Promo Deals` via `Settings` > `Labels` > edit on the `Promotions` custom row, preserving its 60 conversations. Built-in category Promotions remains untouched.
+- Searched `category:promotions -label:"Promo Deals"`, which had 1,427 unlabeled conversations.
+- Applied `Promo Deals` in batches until none remained (1,449 additions; 1,487 total in `category:promotions`).
+- Verified `category:promotions -label:"Promo Deals"` returns `No matches`.
+- Custom `Promo Deals` label total is 1,509; the extra 22 were already in the old custom `Promotions` label but outside the built-in promotions category.
+
+### Trash old promos
+
+- Searched `category:promotions older_than:1y`, which returned 887 conversations.
+- Repeated select all + toolbar `Delete` (moves to Trash, recoverable) in 18 batches: 17 batches of 50 plus one batch of 37.
+- Verified `category:promotions older_than:1y` returns `No matches`.
+- 600 recent promotion conversations remain archived under `Promo Deals`.
+- Two conversations also carried `Subscriptions`, so the final `Subscriptions` count is 105.
+
+### Final u/1 verification
+
+- `in:inbox` -> `No matches` (0 visible rows)
+- Settings label counts: `Promo Deals` 622, `Subscriptions` 105, `Security` 32, `Services` 43, `Personal` 6, `Newsletters` 21, `Digests` 4, `Marketing` 9, `Cold outreach` 1
+- `category:promotions older_than:1y` -> `No matches`
+- `category:purchases -label:Subscriptions` -> `No matches`
+- `category:promotions -label:"Promo Deals"` -> `No matches`
+- Tab `gmail-sort1` closed after verification
+
 ## Spawned subagent for u/1
 
 A general subagent was spawned in the background with a scoped prompt: use its own tab `gmail-u1` and group `gmail-organize-u1`, handle only `https://mail.google.com/mail/u/1/#inbox`, and follow the same label-plus-archive plan. It reported:

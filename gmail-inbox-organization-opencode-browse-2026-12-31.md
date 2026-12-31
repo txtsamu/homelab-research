@@ -278,6 +278,19 @@ Queries and actions:
 
 Nothing was reported as spam; deletion moves messages to Trash, not permanent removal. Both tabs were closed after verification.
 
+## Follow-up: audit old subscription/promo mail on u/1
+
+The user asked to check whether there were old subscription emails or promos on `u/1` beyond the current labels.
+
+Read-only searches in the new u/1 Gmail UI (search via direct `#search/<encoded query>` URL because the new UI uses an "Ask Gmail" box instead of the classic `Search mail` input):
+
+- `label:Subscriptions` -> 8 conversations (Vercel, OpenCode Console renewal, Cloudra x2, Netflix, Google One welcome, Google Play trial receipt, OpenCode receipt)
+- `label:Promotions` -> 60 conversations across 2 pages (10 on page 2). Recent examples: Vercel, Dicoding Bootcamp, Maya, Grok Build Team, IDCloudHost, GismaPro, ether.fi, AI Camp, Zorin OS, Netflix promos, Ollama, OpenRouter, OpenKodo, Cloudra, PikaPods, Google AI Pro, Pijak, Sales Dicoding, Superlogical.
+- `category:purchases` -> **104 conversations** across 3 pages, far beyond the 8 in Subscriptions. 86 match subscription/billing keywords. Examples: Google Play receipts/renewals/cancellations (64), Seakun.id + Xendit Google Gemini subscription (12), Netflix (5), OpenAI/ChatGPT (3), OpenRouter receipt, Vercel, OpenCode (4 total), Cloudflare Registrar domain renewal, YouTube Premium cancellation, Apple Music family invites, plus one-off purchases (Domino's, Optik Melawai, Lynk.id, Udemy, games).
+- `category:promotions` -> at least **300 conversations** in 6 pages and still not done. Many are NOT in the custom `Promotions` label: `category:promotions -label:Promotions` returned at least **200 conversations** in 4 pages and still not done. Senders include Gramedia Digital (67 in first 6 pages), Netflix (37), Dicoding/Dicoding Bootcamp/Sales Dicoding, Ollama (12), Instagram (14), IBM, Pijak, AI Camp, Akademi Digital Nusantara, Termius News, Microsoft Elevate.
+
+Conclusion: yes, there is a large backlog of old subscription receipts/cancellations in `category:purchases` and old promos in the built-in Promotions category, much of it outside the custom labels. Nothing was modified during this check.
+
 ## Spawned subagent for u/1
 
 A general subagent was spawned in the background with a scoped prompt: use its own tab `gmail-u1` and group `gmail-organize-u1`, handle only `https://mail.google.com/mail/u/1/#inbox`, and follow the same label-plus-archive plan. It reported:

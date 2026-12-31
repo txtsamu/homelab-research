@@ -10,7 +10,9 @@ status: current
 
 The user asked to "use opencode browse then manage my gmail", clarified "organize", and then added a second Gmail account with "also spawn and organize this https://mail.google.com/mail/u/1/#inbox". The work was done through the real browser (Brave on Fedora) with the `browse` MCP tools. Two accounts were handled: account `u/0` in the main session, and account `u/1` in a spawned general subagent using its own tab (`gmail-u1`) and group (`gmail-organize-u1`).
 
-Nothing was deleted, marked spam, sent, or replied to. Only labels were created/applied, and two low-value label groups (promos and newsletters) were archived.
+Nothing was deleted, marked spam, sent, or replied to. Only labels were created/applied, and low-value label groups (promos, newsletters, and in a follow-up social updates on both accounts) were archived.
+
+A follow-up request ("archive not important email", then "Do it on both accounts") archived the `Social Updates` conversations on `u/0` and the `Social` conversations on `u/1`, leaving only Security, Services, Subscriptions (and Personal on `u/1`) in the inboxes.
 
 For account `u/0` the user picked the plan: **"Labels, then archive low-value (Recommended)"**. The same plan was given to the subagent handling `u/1`.
 
@@ -134,7 +136,7 @@ Then additional senders found in the remainder scan:
 in:inbox from:(twitter OR threads OR twitch) -label:"Security"
 ```
 
-Total after verification: **1,813** conversations labeled. Kept in inbox.
+Total after verification: **1,813** conversations labeled. Initially kept in inbox; in the follow-up all 1,813 were archived from the inbox (see the follow-up section below).
 
 ### Promo Deals
 
@@ -203,6 +205,42 @@ Verification after archiving:
 - `in:inbox label:Newsletters` -> 0
 - `in:inbox -label:Subscriptions -label:Security -label:"Social Updates" -label:"Promo Deals" -label:Newsletters -label:Services` -> 0
 
+## Follow-up: archive social mail on both accounts
+
+After reviewing the remaining inbox volume, the user asked to archive the non-important social mail on both accounts.
+
+### u/0: archive Social Updates
+
+Repeated loop until no matches:
+
+1. Search `in:inbox label:"Social Updates"`.
+2. Wait for results to settle (the search for older 2023-era messages loaded noticeably slower; waiting about 5 seconds before selecting avoided selection getting cleared by a late page refresh).
+3. Select all with the header checkbox.
+4. Click `Archive` from a fresh snapshot and read the toast.
+5. Repeat. The last batch was 34 conversations.
+
+Verification:
+
+- `in:inbox label:"Social Updates"` -> No matches (0 visible rows)
+- `in:inbox -label:Subscriptions -label:Security -label:Services` -> No matches (0 visible rows)
+- `in:inbox` read-only pagination -> 4 pages, total 164 conversations (50 + 50 + 50 + 14)
+- Remaining inbox labels: Subscriptions 39, Security 79, Services 46
+
+### u/1: archive Social
+
+A second general subagent was spawned for `u/1` with its own `gmail-u1` tab. It searched `in:inbox label:Social`, selected all 18 conversations, archived once, and saw the toast `18 conversations archived.`
+
+Verification:
+
+- Inbox before: 103 conversations; after: 85 conversations (confirmed by pagination page 2 showing `51–85 of 85`)
+- `in:inbox label:Social` -> 0 rows
+- Other inbox labels unchanged: Security 32, Subscriptions 9, Services 43, Personal 1
+- Subagent closed its tab
+
+### Follow-up gotcha: stale Gmail DOM after a search finishes empty
+
+After archiving all matching conversations, Gmail showed `No matches` but stale hidden DOM rows and stale count text (`1–50 of 164`) from the prior results remained. Check visible rows (`offsetParent !== null`) plus the visible `No matches` text, not stale count labels. The read-only `in:inbox` pagination check gave the trustworthy total of 164.
+
 ## Spawned subagent for u/1
 
 A general subagent was spawned in the background with a scoped prompt: use its own tab `gmail-u1` and group `gmail-organize-u1`, handle only `https://mail.google.com/mail/u/1/#inbox`, and follow the same label-plus-archive plan. It reported:
@@ -215,6 +253,7 @@ A general subagent was spawned in the background with a scoped prompt: use its o
 - Built-in `Social` label used because Gmail reserves the name as a system label
 - Labeled: Promotions 60 (archived), Newsletters 13 (archived), Security 32, Subscriptions 9, Services 43, Social 18, Personal 1
 - Verification queries showed inbox labels summing to the 103 remaining inbox conversations
+- Follow-up: the 18 Social conversations were archived, leaving 85 inbox conversations (Security 32, Subscriptions 9, Services 43, Personal 1)
 - The subagent closed its `gmail-u1` tab at the end
 
 ## Files and tabs

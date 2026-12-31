@@ -215,6 +215,38 @@ Tccd2:        +46.2°C
 
 The GPU was never the hot part: `amdgpu` edge was 43-48 °C, well under the 100 °C crit. The 74 °C Tctl on a 7950X under light boost is not dangerous by itself (Tjmax is 95 °C), but here it was caused entirely by the idle spin loop, not by Brave or Firefox.
 
+## Permanent local mitigation (2026-12-31): watchdog + config guard
+
+Fedora's latest package is still `cosmic-bg-1.12.0-2.fc44` (no upstream fix shipped), so to stop this recurring without waiting on an update, two user units were installed and enabled:
+
+- `~/.local/bin/shm-watchdog.sh` + `~/.config/systemd/user/shm-watchdog.service`: follows the journal for `invalid wl_shm_pool size|Protocol error 2 on object wl_shm_pool`. On the first match it samples every direct child of `cosmic-session` for 1 second, excludes `cosmic-comp`, `cosmic-session` and `Xwayland`, and kills the busiest child only if it is at or above 50% of one core. `cosmic-session` respawns the killed child. It logs to `~/.local/state/shm-watchdog.log` only. This is the v2 watchdog from pop-os/cosmic-files#2195, with the journal scope widened to plain `journalctl -f` so it sees both system and user journal entries. The unit description avoids the literal `wl_shm_pool` string so it cannot match its own start message.
+- `~/.local/bin/cosmic-bg-config-guard.sh` + `cosmic-bg-config-guard.path`: watches the three `CosmicBackground` config directories/files and rewrites any non-zero `rotation_frequency:` back to `0`, covering COSMIC Settings writing `300` back.
+
+Enable and test:
+
+```
+chmod +x ~/.local/bin/shm-watchdog.sh ~/.local/bin/cosmic-bg-config-guard.sh
+systemctl --user daemon-reload
+systemctl --user enable --now shm-watchdog.service cosmic-bg-config-guard.path
+```
+
+Verification in this session:
+
+```
+$ sed -i 's/rotation_frequency: 0,/rotation_frequency: 300,/' ~/.config/cosmic/com.system76.CosmicBackground.Dark/v1/all; sleep 3; grep rotation_frequency .../Dark/v1/all
+    rotation_frequency: 0,
+$ cat ~/.local/state/cosmic-bg-config-guard.log
+2026-12-31T08:56:03+07:00 reset rotation_frequency to 0 in /home/moo/.config/cosmic/com.system76.CosmicBackground.Dark/v1/all
+
+$ logger -t watchdog-test 'Protocol error 2 on object wl_shm_pool@999'; sleep 4; cat ~/.local/state/shm-watchdog.log
+2026-12-31T08:55:59+07:00 start live=1
+2026-12-31T08:56:08+07:00 trigger: Protocol error 2 on object wl_shm_pool@999
+2026-12-31T08:56:08+07:00 cpu: cosmic-notifica/19270=0% ... cosmic-bg/653541=0% ...
+2026-12-31T08:56:08+07:00 no child above 50% cpu: no action
+```
+
+Both units were `active` (watchdog `running`, path unit `waiting`) after the tests. The kill path itself was not exercised in this session because no real child was spinning at 50%+ CPU; only trigger detection and the no-busy-child branch ran.
+
 ## Gotchas
 
 - The journal line names `cosmic-session`, not the failing client. Any direct child can be the source. Identify it by mapping `cosmic-session`'s read fd to the pipe inode and then to the writer's fd 2 (commands above). Do not trust `pgrep` + guesswork; the numbers in the upstream thread show people mis-attributing this to `cosmic-files-applet`.

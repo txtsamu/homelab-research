@@ -247,6 +247,8 @@ $ logger -t watchdog-test 'Protocol error 2 on object wl_shm_pool@999'; sleep 4;
 
 Both units were `active` (watchdog `running`, path unit `waiting`) after the tests. The kill path itself was not exercised in this session because no real child was spinning at 50%+ CPU; only trigger detection and the no-busy-child branch ran.
 
+Reported this recurrence, the Settings rewrite caveat, and the watchdog/config-guard backstop on the existing upstream issue: https://github.com/pop-os/cosmic-bg/issues/155#issuecomment-8241223744
+
 ## Gotchas
 
 - The journal line names `cosmic-session`, not the failing client. Any direct child can be the source. Identify it by mapping `cosmic-session`'s read fd to the pipe inode and then to the writer's fd 2 (commands above). Do not trust `pgrep` + guesswork; the numbers in the upstream thread show people mis-attributing this to `cosmic-files-applet`.

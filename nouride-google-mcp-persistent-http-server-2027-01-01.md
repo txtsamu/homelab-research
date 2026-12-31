@@ -128,7 +128,7 @@ During the first Nouride connection cycle, JSON-RPC notifications with no respon
 ssh moo@home 'sudo -n systemctl restart google-mcp-proxy'
 ```
 
-The NixOS module was rebuilt again with the Nouride ordering dependency. A local commit was created in `/root/home-nixos`: `4ba8fbb nouride: add persistent HTTP Google Workspace MCP proxy`. The push to GitHub from the root shell failed because no HTTPS credentials were available there, so the NixOS commit remains local unless pushed from an authenticated shell.
+The NixOS module was rebuilt again with the Nouride ordering dependency. The change was committed in `/root/home-nixos` as `4ba8fbb nouride: add persistent HTTP Google Workspace MCP proxy`. The root shell had no GitHub HTTPS credentials, so the patch was applied to a fresh authenticated clone on the workstation and pushed to `txtsamu/home-nixos` `main` as `6cc125c`.
 
 ## Verification
 
@@ -249,7 +249,7 @@ Proxy journal showed the six refreshes:
 - No write operations were made to Drive, Docs, Sheets, Slides, Calendar, or Gmail during this deployment verification.
 - No refresh-token revocation or `invalid_grant` recovery was tested.
 - The Nouride web dashboard was not rechecked; verification used the `nouride` CLI, service logs, systemd state, and direct HTTP MCP calls.
-- The NixOS config commit was not pushed because the root shell had no GitHub HTTPS credentials.
+- The `/root/home-nixos` checkout is based on a different local history than the current GitHub `main`; the equivalent patch was pushed in commit `6cc125c` from a fresh clone, not by pushing the `/root/home-nixos` branch directly.
 
 ## References
 

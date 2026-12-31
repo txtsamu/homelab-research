@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-12-31 | [gmail-inbox-organization-opencode-browse-2026-12-31.md](gmail-inbox-organization-opencode-browse-2026-12-31.md) | how-to |
 | 2026-12-31 | [cosmic-bg-wl-shm-pool-protocol-error-wallpaper-stuck-2026-12-09.md](cosmic-bg-wl-shm-pool-protocol-error-wallpaper-stuck-2026-12-09.md) | troubleshooting |
 | 2026-12-30 | [ibasso-dc04u-firmware-upgrade-linux-flasher-2026-12-30.md](ibasso-dc04u-firmware-upgrade-linux-flasher-2026-12-30.md) | how-to |
 | 2026-12-30 | [skp-etpp-ruang-gtk-verification-2026-12-30.md](skp-etpp-ruang-gtk-verification-2026-12-30.md) | how-to |
@@ -268,6 +269,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [gmail-inbox-organization-opencode-browse-2026-12-31.md](gmail-inbox-organization-opencode-browse-2026-12-31.md) | gmail, browser-automation, opencode, browse, gmail-labels, inbox-triage, subagent | 2026-12-31 |
 | [ibasso-dc04u-firmware-upgrade-linux-flasher-2026-12-30.md](ibasso-dc04u-firmware-upgrade-linux-flasher-2026-12-30.md) | ibasso, dc04u, dc04-ultra, usb-dac, firmware, flash, reverse-engineering, dotnet, ilspy, hidraw, libusb, pyusb, z3, formal-verification, agy, fedora, linux | 2026-12-30 |
 | [skp-etpp-ruang-gtk-verification-2026-12-30.md](skp-etpp-ruang-gtk-verification-2026-12-30.md) | skp, e-tpp, ruang-gtk, kemendikdasmen, jakarta, browse, verification, kinerja | 2026-12-30 |
 | [nouride-erp-reimburse-automation-2026-12-30.md](nouride-erp-reimburse-automation-2026-12-30.md) | nouride, erp-reimburse, reimbursement, automation, odoo, sharepoint, cron, browse, cookies, fedora, home | 2026-12-30 |

@@ -8,6 +8,8 @@ status: current
 
 # Connect a Google account to Nouride with Google's Workspace MCP servers
 
+> Update (2026-12-31): the remote HTTP logins described below expired after about one hour because Nouride 0.8.73's MCP login does not request Google offline access. The current setup uses a local refresh-token stdio bridge; see [[nouride-google-mcp-refresh-token-bridge-2026-12-31]] for the diagnosis, bridge commands, and current Nouride server entries. The OAuth client creation and initial remote setup below remain the record for how the Google Cloud client was made.
+
 Request: create a Google OAuth client with OpenCode browser use (`browse`) and connect the user's personal Google account to Nouride on `home` so the `nourider` agent can manage Google Drive, Calendar, Docs, Sheets and Slides. On follow-up ("why gmail not connected?") Gmail was added through its own Workspace MCP server as well.
 
 Nouride v0.8.73 has no native Google connector. Its supported path is remote MCP servers with OAuth, so this uses Google's generally available Workspace MCP servers (`drive`, `docs`, `sheets`, `slides`, `calendar`, plus `gmail` after the follow-up) with one Personal-mode Web application OAuth client and Nouride's shared library login.

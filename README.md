@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2026-12-31 | [nouride-google-mcp-refresh-token-bridge-2026-12-31.md](nouride-google-mcp-refresh-token-bridge-2026-12-31.md) | troubleshooting |
 | 2026-12-31 | [google-workspace-mcp-oauth-nouride-2026-12-31.md](google-workspace-mcp-oauth-nouride-2026-12-31.md) | how-to |
 | 2026-12-31 | [arcane-update-v3-6-0-home-nixos-2026-12-31.md](arcane-update-v3-6-0-home-nixos-2026-12-31.md) | how-to |
 | 2026-12-31 | [gmail-inbox-organization-opencode-browse-2026-12-31.md](gmail-inbox-organization-opencode-browse-2026-12-31.md) | how-to |
@@ -419,6 +420,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [nouride-google-mcp-refresh-token-bridge-2026-12-31.md](nouride-google-mcp-refresh-token-bridge-2026-12-31.md) | nouride, google-workspace, google-sheets, google-drive, google-calendar, google-docs, google-slides, google-gmail, oauth, refresh-token, mcp, bridge, home | 2026-12-31 |
 | [cosmic-bg-wl-shm-pool-protocol-error-wallpaper-stuck-2026-12-09.md](cosmic-bg-wl-shm-pool-protocol-error-wallpaper-stuck-2026-12-09.md) | cosmic-desktop, cosmic-bg, cosmic-session, fedora, wayland, wallpaper, wl_shm, journald, oom, system76 | 2026-12-31 |
 | [cosmic-term-fractional-scaling-horizontal-lines-2026-12-26.md](cosmic-term-fractional-scaling-horizontal-lines-2026-12-26.md) | cosmic-desktop, cosmic-term, fractional-scaling, opencode, tui, fedora, wayland, rpm, rendering | 2026-12-26 |
 | [gaming-pc-aaa-capability-2026-12-18.md](gaming-pc-aaa-capability-2026-12-18.md) | gaming, hardware, radeon, rx-7800-xt, ryzen-7950x, fedora, steam, proton, aaa | 2026-12-18 |

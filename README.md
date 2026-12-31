@@ -41,6 +41,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Date | Doc | Type |
 |---|---|---|
+| 2027-01-01 | [nouride-google-mcp-persistent-http-server-2027-01-01.md](nouride-google-mcp-persistent-http-server-2027-01-01.md) | how-to |
 | 2027-01-01 | [google-workspace-mcp-persistence-audit-2027-01-01.md](google-workspace-mcp-persistence-audit-2027-01-01.md) | investigation |
 | 2026-12-31 | [nouride-google-mcp-refresh-token-bridge-2026-12-31.md](nouride-google-mcp-refresh-token-bridge-2026-12-31.md) | troubleshooting |
 | 2026-12-31 | [google-workspace-mcp-oauth-nouride-2026-12-31.md](google-workspace-mcp-oauth-nouride-2026-12-31.md) | how-to |
@@ -273,6 +274,7 @@ One combined view across all three tables below, so the latest work is visible a
 
 | Doc | Tags | Last verified |
 |---|---|---|
+| [nouride-google-mcp-persistent-http-server-2027-01-01.md](nouride-google-mcp-persistent-http-server-2027-01-01.md) | nouride, google-workspace, google-drive, google-docs, google-sheets, google-slides, google-calendar, google-gmail, oauth, refresh-token, mcp, persistence, home, nixos, systemd | 2027-01-01 |
 | [google-workspace-mcp-oauth-nouride-2026-12-31.md](google-workspace-mcp-oauth-nouride-2026-12-31.md) | nouride, google-workspace, google-drive, google-calendar, google-docs, google-sheets, google-slides, google-gmail, oauth, mcp, opencode-browse, browse, home | 2026-12-31 |
 | [arcane-update-v3-6-0-home-nixos-2026-12-31.md](arcane-update-v3-6-0-home-nixos-2026-12-31.md) | arcane, podman, quadlet, nixos, home-nixos, home, update, manager | 2026-12-31 |
 | [gmail-inbox-organization-opencode-browse-2026-12-31.md](gmail-inbox-organization-opencode-browse-2026-12-31.md) | gmail, browser-automation, opencode, browse, gmail-labels, inbox-triage, subagent | 2026-12-31 |

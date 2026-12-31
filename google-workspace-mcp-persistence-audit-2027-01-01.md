@@ -97,6 +97,8 @@ Google's official documentation clarifies the persistence layers:
 
 ## Recommendation
 
+> Follow-up on 2027-01-01: the user chose the persistent remote MCP server option. The bridge logic now also runs behind a standalone systemd HTTP front end on `127.0.0.1:8765`, and Nouride connects over Streamable HTTP. See [[nouride-google-mcp-persistent-http-server-2027-01-01]]. The OAuth client, Personal mode setting, and refresh tokens remain the same.
+
 Keep the existing Personal mode OAuth client and refresh-token bridge. The current design is already persistent across token expiry, Nouride restarts, host reboot, and normal access-token rotation. Do not create a duplicate OAuth client or switch the project to External Testing.
 
 Optional hardening if a truly hands-off setup is wanted later:
@@ -126,6 +128,7 @@ If the Nouride dashboard still visually shows the Google servers as offline whil
 
 ## Related
 
+- [[nouride-google-mcp-persistent-http-server-2027-01-01]]
 - [[nouride-google-mcp-refresh-token-bridge-2026-12-31]]
 - [[google-workspace-mcp-oauth-nouride-2026-12-31]]
 - [[nouride-erp-reimburse-automation-2026-12-30]]

@@ -266,6 +266,18 @@ Handled by a spawned subagent in its own `gmail-u1` tab.
 - Nothing deleted, marked spam, marked read, or sent; no labels were removed
 - Subagent closed its `gmail-u1` tab
 
+## Follow-up: clear promo/seller spam from Subscriptions
+
+The user asked to list the `Subscriptions` label on both accounts and identify which were pure selling/promo spam, then said "Clear promo/seller spam".
+
+Queries and actions:
+
+- **u/0:** searched `label:Subscriptions from:patreon (subject:"Get exclusive access" OR subject:"Last chance for 40%" OR subject:"Get 40% off your first month" OR subject:"and 2 more")`. This matched exactly 14 messages: 10 Patreon offer/upsell emails plus 4 Maplestar-via-Patreon "and 2 more" digest emails. Selected all 14 and clicked Delete; toast: `14 conversations moved to Trash.`
+  - Remaining `label:Subscriptions`: 25 (23 Maplestar content posts + 2 Patreon account notices).
+- **u/1:** searched `label:Subscriptions from:"Google One" subject:"Get started with the Gemini app"`, matched 1 message, selected it, clicked Delete, and verified `No matches`. The remaining 8 Subscriptions are receipts, invoices, renewals, and account notices.
+
+Nothing was reported as spam; deletion moves messages to Trash, not permanent removal. Both tabs were closed after verification.
+
 ## Spawned subagent for u/1
 
 A general subagent was spawned in the background with a scoped prompt: use its own tab `gmail-u1` and group `gmail-organize-u1`, handle only `https://mail.google.com/mail/u/1/#inbox`, and follow the same label-plus-archive plan. It reported:

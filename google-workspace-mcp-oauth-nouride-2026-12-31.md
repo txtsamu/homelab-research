@@ -1,6 +1,6 @@
 ---
 type: how-to
-tags: [nouride, google-workspace, google-drive, google-calendar, google-docs, google-sheets, google-slides, oauth, mcp, opencode-browse, browse, home]
+tags: [nouride, google-workspace, google-drive, google-calendar, google-docs, google-sheets, google-slides, google-gmail, oauth, mcp, opencode-browse, browse, home]
 created: 2026-12-31
 last_verified: 2026-12-31
 status: current
@@ -8,9 +8,9 @@ status: current
 
 # Connect a Google account to Nouride with Google's Workspace MCP servers
 
-Request: create a Google OAuth client with OpenCode browser use (`browse`) and connect the user's personal Google account to Nouride on `home` so the `nourider` agent can manage Google Drive, Calendar, Docs, Sheets and Slides.
+Request: create a Google OAuth client with OpenCode browser use (`browse`) and connect the user's personal Google account to Nouride on `home` so the `nourider` agent can manage Google Drive, Calendar, Docs, Sheets and Slides. On follow-up ("why gmail not connected?") Gmail was added through its own Workspace MCP server as well.
 
-Nouride v0.8.73 has no native Google connector. Its supported path is remote MCP servers with OAuth, so this uses Google's generally available Workspace MCP servers (`drive`, `docs`, `sheets`, `slides`, `calendar`) with one Personal-mode Web application OAuth client and Nouride's shared library login.
+Nouride v0.8.73 has no native Google connector. Its supported path is remote MCP servers with OAuth, so this uses Google's generally available Workspace MCP servers (`drive`, `docs`, `sheets`, `slides`, `calendar`, plus `gmail` after the follow-up) with one Personal-mode Web application OAuth client and Nouride's shared library login.
 
 ## Time estimate
 
@@ -34,6 +34,7 @@ No long builds or restarts were involved.
   - `google-sheets` — `https://sheetsmcp.googleapis.com/mcp/v1` (9 tools)
   - `google-slides` — `https://slidesmcp.googleapis.com/mcp/v1` (4 tools)
   - `google-calendar` — `https://calendarmcp.googleapis.com/mcp/v1` (9 tools)
+  - `google-gmail` — `https://gmailmcp.googleapis.com/mcp/v1` (30 tools; added after the follow-up question)
 
 Nouride stores each server's OAuth client and access/refresh tokens in its secret store as `mcp-oauth-shared-google-<server>-client` and `mcp-oauth-shared-google-<server>-access`. Its metadata rows are in the `mcp_oauth` table of `/srv/nouride/.nouride/data/nouride.db`.
 
@@ -74,7 +75,8 @@ ssh moo@home 'for pair in \
   "google-docs https://docsmcp.googleapis.com/mcp/v1" \
   "google-sheets https://sheetsmcp.googleapis.com/mcp/v1" \
   "google-slides https://slidesmcp.googleapis.com/mcp/v1" \
-  "google-calendar https://calendarmcp.googleapis.com/mcp/v1"; do
+  "google-calendar https://calendarmcp.googleapis.com/mcp/v1" \
+  "google-gmail https://gmailmcp.googleapis.com/mcp/v1"; do
     set -- $pair
     sudo -n /srv/nouride/nouride mcp add --name "$1" --url "$2" --agent nourider
   done'
@@ -114,7 +116,15 @@ python3 -c 'import json; print(json.load(open("/tmp/cb.json")))' | \
   ssh moo@home 'sudo -n tee /tmp/gl/google-drive.in >/dev/null'
 ```
 
-7. Confirm the output ends with `✓ <server> is logged in for the library` and repeat for `google-docs`, `google-sheets`, `google-slides`, `google-calendar`.
+7. Confirm the output ends with `✓ <server> is logged in for the library` and repeat for `google-docs`, `google-sheets`, `google-slides`, `google-calendar`, `google-gmail`.
+
+For a later login after the temporary `/root` JSON was deleted, reconstruct the client credentials from the Nouride secret store into a root-only temp file, read `client_id` and `client_secret` from `google_workspace_oauth_client_json` inside the script (never print them), and delete the temp file afterward:
+
+```bash
+ssh moo@home 'sudo -n /srv/nouride/nouride secret decrypt --out /tmp/gl/secrets.json'
+```
+
+The Gmail consent screen (follow-up) requested 21 scopes covering Gmail read, send, drafts, labels, filters, settings and permanent delete. All were ticked via `Select all`; the Google consent checkboxes again started unchecked. The Gmail MCP service was already enabled by the project's Personal mode setup.
 
 Nouride reconnects the MCP servers automatically after login; no daemon restart was needed.
 
@@ -143,7 +153,7 @@ A tool response in `nouride chat` looks like:
 
 - Close the browser tabs opened for this task (`browse tabs close --group google-mcp`).
 - Delete the temporary `/tmp/gl` FIFOs/logs and the temporary plaintext JSON copy on `home` and `fedora`.
-- Keep the downloaded JSON only in the Nouride secret store (`google_workspace_oauth_client_json`). To add another Google Workspace MCP server later, reuse the same client: register it with `nouride mcp add`, then run `nouride mcp login --server <name> --client-id <client_id>` with the secret from that stored JSON. The same Web application client works for Gmail, Tasks, Chat and People too, provided those MCP services were enabled on the project.
+- Keep the downloaded JSON only in the Nouride secret store (`google_workspace_oauth_client_json`). To add another Google Workspace MCP server later, reuse the same client: register it with `nouride mcp add`, then run `nouride mcp login --server <name> --client-id <client_id>` with the secret from that stored JSON. The same Web application client works for Gmail, Tasks, Chat and People too, provided those MCP services were enabled on the project. Gmail was added this way on the follow-up.
 
 ## Verification summary
 
@@ -156,6 +166,7 @@ A tool response in `nouride chat` looks like:
 | Live Docs read | Succeeded: `read_doc` returned the document content |
 | Live Sheets read | Succeeded: `get_spreadsheet` returned the spreadsheet and both sheets |
 | Live Slides read | Succeeded: `read_presentation` returned title and three slides |
+| Live Gmail read (follow-up) | `list_labels` returned 30 labels and `search_threads` (`in:inbox`, pageSize 1) returned one thread |
 | Server logs | `mcp server connected` and `mcp server ready` for all five Google servers, no errors in the checked tail |
 | Plaintext client JSON removed | Removed from `home` and `fedora`; encrypted copy remains in Nouride's secret store |
 
@@ -173,8 +184,9 @@ A tool response in `nouride chat` looks like:
 
 ## What was not verified
 
-- Write operations (create/update/delete/share) on Drive, Docs, Sheets, Slides and Calendar were not exercised; only read-only calls were run. The granted scopes include write access.
-- Gmail, Tasks, Chat and People MCP servers were not registered or logged in.
+- Write operations (create/update/delete/share) on Drive, Docs, Sheets, Slides, Calendar and Gmail were not exercised; only read-only calls were run. The granted scopes include write and send/delete access.
+- Tasks, Chat and People MCP servers were not registered or logged in.
+- Gmail was not included in the first pass because the initial request named Drive, Calendar, Sheets, Docs and Slides and said "etc."; it is a separate MCP server and was added only after the follow-up question. Its full write/send scopes were granted but only label and inbox reads were verified.
 - Token refresh after the one-hour access-token expiry was not waited out; the logged-in sessions were verified within the same session.
 - Nouride dashboard's own OAuth callback page was not inspected; the CLI login flow only used the callback URL text.
 

@@ -143,12 +143,12 @@ The 24-32 ms ping to the chosen Singapore speedtest servers and the `colo=SIN` t
 
 ## Related notes
 
-- [[mikrotik-hex-s-sqm-cake-fq-codel-cpu-ceiling]] — raw line baseline ~630/282 Mbps and the hEX S CPU/SQM ceiling.
-- [[network-audit-mikrotik-altos-tplink-2026-12-11]] — router and Wi-Fi audit; PPPoE MTU raised 1480 to 1492.
-- [[altos-ap-slow-internet-fiber-pppoe-down-lte-tether-2026-12-10]] — earlier fiber/PPPoE outage and hotspot failover measurements.
-- [[fedora-memory-audit-warp-svc-leak-daily-restart]] — prior WARP-on-fedora operational history.
+- [[mikrotik-hex-s-sqm-cake-fq-codel-cpu-ceiling]]: raw line baseline ~630/282 Mbps and the hEX S CPU/SQM ceiling.
+- [[network-audit-mikrotik-altos-tplink-2026-12-11]]: router and Wi-Fi audit; PPPoE MTU raised 1480 to 1492.
+- [[altos-ap-slow-internet-fiber-pppoe-down-lte-tether-2026-12-10]]: earlier fiber/PPPoE outage and hotspot failover measurements.
+- [[fedora-memory-audit-warp-svc-leak-daily-restart]]: prior WARP-on-fedora operational history.
 
 ## References
 
-- [Speedtest CLI — Ookla official](https://www.speedtest.net/apps/cli) — documents the separate official Linux `speedtest` binary; this host instead has the Python `speedtest-cli`.
-- [How to Test Internet Speed from the Linux Terminal — LinuxConfig](https://linuxconfig.org/how-to-run-a-speed-test-from-command-line-using-speedtest-cli) — background and usage for the Python `speedtest-cli`.
+- [Speedtest CLI: Ookla official](https://www.speedtest.net/apps/cli): documents the separate official Linux `speedtest` binary; this host instead has the Python `speedtest-cli`.
+- [How to Test Internet Speed from the Linux Terminal: LinuxConfig](https://linuxconfig.org/how-to-run-a-speed-test-from-command-line-using-speedtest-cli): background and usage for the Python `speedtest-cli`.
